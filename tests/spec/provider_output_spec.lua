@@ -1,0 +1,58 @@
+local H = require("tests.helpers")
+
+describe("Provider (compuesto)", function()
+    local ns
+    before_each(function()
+        ns = H.load({ "Data/Provider.lua" })
+    end)
+
+    local function mk(name, prio, avail, quests)
+        local p = H.fakeProvider(quests)
+        p.name, p.priority = name, prio
+        function p:IsAvailable() return avail end
+        return p
+    end
+
+    it("consulta por prioridad y cae al siguiente", function()
+        ns.Provider.Register(mk("bajo", 1, true, { [1] = { id = 1, name = "de bajo" }, [2] = { id = 2, name = "solo bajo" } }))
+        ns.Provider.Register(mk("alto", 9, true, { [1] = { id = 1, name = "de alto" } }))
+        local p = ns.Provider.Initialize()
+        assert.are.equal("de alto", p:GetQuest(1).name)
+        assert.are.equal("solo bajo", p:GetQuest(2).name)
+    end)
+
+    it("ignora proveedores no disponibles", function()
+        ns.Provider.Register(mk("off", 9, false, { [1] = { id = 1, name = "off" } }))
+        ns.Provider.Register(mk("on", 1, true, { [1] = { id = 1, name = "on" } }))
+        assert.are.equal("on", ns.Provider.Initialize():GetQuest(1).name)
+    end)
+
+    it("sin proveedores → nil", function()
+        assert.is_nil(ns.Provider.Initialize())
+    end)
+
+    it("ForEachQuest no repite IDs", function()
+        ns.Provider.Register(mk("a", 2, true, { [1] = { id = 1, name = "x" } }))
+        ns.Provider.Register(mk("b", 1, true, { [1] = { id = 1, name = "x" }, [2] = { id = 2, name = "y" } }))
+        local count = 0
+        ns.Provider.Initialize():ForEachQuest(function() count = count + 1 end)
+        assert.are.equal(2, count)
+    end)
+end)
+
+describe("Output.ToLines", function()
+    it("genera líneas para un resultado completo", function()
+        local ns = H.load({ "Locales/enUS.lua", "Logic/Requirements.lua", "UI/Output.lua" })
+        local quests = {
+            [1] = { id = 1, name = "A", level = 1 },
+            [2] = { id = 2, name = "B", level = 6, minLevel = 5, preAll = { 1 }, repMin = { factionId = 72, value = 3000 } },
+        }
+        local r = ns.Requirements.Evaluate(quests[2], H.fakePlayer({ level = 4, completed = { 1 } }), H.fakeProvider(quests))
+        local lines = ns.Output.ToLines(r)
+        local all = table.concat(lines, "\n")
+        assert(#lines >= 4, "esperaba al menos 4 líneas")
+        assert(all:find("Level 5", 1, true), "falta la línea de nivel")
+        assert(all:find("A [1]", 1, true), "falta la misión previa en el árbol")
+        assert(all:find("cannot accept", 1, true), "falta el veredicto")
+    end)
+end)

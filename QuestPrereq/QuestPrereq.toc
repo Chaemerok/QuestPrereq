@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: QuestPrereq
+## Notes: Muestra los requisitos para aceptar una misión (nivel, cadena previa, raza, clase, profesión, reputación).
+## Notes-esES: Muestra los requisitos para aceptar una misión (nivel, cadena previa, raza, clase, profesión, reputación).
+## Author: TU_NOMBRE
+## Version: 0.1.0-dev
+## Category: Quests
+## SavedVariables: QuestPrereqDB
+## OptionalDeps: Questie
+
+Locales\enUS.lua
+Locales\esES.lua
+
+Core.lua
+
+Data\Provider.lua
+Data\StaticQuests.lua
+Data\StaticProvider.lua
+Data\QuestieProvider.lua
+
+Game\PlayerState.lua
+
+Logic\Search.lua
+Logic\Requirements.lua
+
+UI\Output.lua
+UI\MainFrame.lua

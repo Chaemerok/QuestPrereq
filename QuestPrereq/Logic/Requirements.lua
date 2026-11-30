@@ -1,0 +1,216 @@
+local _, ns = ...
+
+--[[
+Evaluación de requisitos. Lua PURO: no llama a la API de WoW.
+
+Evaluate(quest, player, provider) -> result
+
+  quest    : quest normalizado (ver CLAUDE.md)
+  player   : objeto con GetLevel, GetRaceId, GetClassId, GetFaction, IsQuestCompleted,
+             GetSkill, GetSkillName, GetReputation, GetFactionName  (Game/PlayerState.lua o un mock)
+  provider : proveedor compuesto (para resolver nombres y la cadena de misiones previas)
+
+result = {
+  quest       = quest,
+  alreadyDone = bool|nil,
+  status      = true | false | nil      -- nil = algún requisito desconocido y ninguno fallido
+  checks      = { {kind=..., ok=true|false|nil, ...datos...}, ... },
+  chain       = nodo raíz del árbol de misiones previas (ver buildChain)
+}
+
+Estado triple: true = cumple, false = no cumple, nil = no se puede saber.
+]]
+
+local Requirements = {}
+ns.Requirements = Requirements
+
+Requirements.MAX_DEPTH = 30
+
+--- ¿Está activo el bit n (1-based) de mask? Sin depender de la librería bit.
+local function hasBit(mask, n)
+    return math.floor(mask / 2 ^ (n - 1)) % 2 == 1
+end
+Requirements.HasBit = hasBit
+
+-- OJO: los estados pueden ser nil, así que las listas llevan su tamaño en `.n`
+-- (ipairs se pararía en el primer nil y perderíamos los "desconocidos").
+
+--- Combina estados triples con AND.
+local function all(states)
+    local unknown = false
+    for i = 1, states.n or #states do
+        local s = states[i]
+        if s == false then return false end
+        if s == nil then unknown = true end
+    end
+    if unknown then return nil end
+    return true
+end
+
+--- Combina estados triples con OR.
+local function any(states)
+    local unknown = false
+    for i = 1, states.n or #states do
+        local s = states[i]
+        if s == true then return true end
+        if s == nil then unknown = true end
+    end
+    if unknown then return nil end
+    return false
+end
+
+Requirements.All, Requirements.Any = all, any
+
+--- cond ? value : nil  respetando false (evita la trampa `a and false or nil`).
+local function ifKnown(known, value)
+    if known == nil then return nil end
+    return value
+end
+
+local function questName(provider, id)
+    if provider and provider.GetQuestName then return provider:GetQuestName(id) end
+    local q = provider and provider:GetQuest(id)
+    return q and q.name or ("#" .. tostring(id))
+end
+
+---------------------------------------------------------------------------
+-- Árbol de misiones previas
+---------------------------------------------------------------------------
+--[[
+nodo = {
+  id, name, completed (bool|nil),
+  groups = {                     -- grupos de prerequisitos de esta misión
+    { mode = "all"|"any", ok = bool|nil, children = {nodo, ...} },
+  },
+  cycle = true|nil,              -- ya visitado en esta rama → se corta
+  truncated = true|nil,          -- se alcanzó MAX_DEPTH
+  missing = true|nil,            -- el proveedor no conoce esta misión
+}
+]]
+local function buildChain(id, provider, player, visited, depth)
+    local node = {
+        id = id,
+        name = questName(provider, id),
+        completed = player.IsQuestCompleted(id),
+        groups = {},
+    }
+
+    if visited[id] then node.cycle = true; return node end
+    if depth > Requirements.MAX_DEPTH then node.truncated = true; return node end
+
+    local quest = provider and provider:GetQuest(id)
+    if not quest then node.missing = true; return node end
+
+    visited[id] = true
+    -- Si la misión ya está completada no hace falta expandir su cadena,
+    -- pero la expandimos igualmente para que el usuario vea la historia completa.
+    for _, spec in ipairs({ { "all", quest.preAll }, { "any", quest.preAny } }) do
+        local mode, ids = spec[1], spec[2]
+        if ids and #ids > 0 then
+            local group = { mode = mode, children = {} }
+            local states = { n = #ids }
+            for i, preId in ipairs(ids) do
+                local child = buildChain(preId, provider, player, visited, depth + 1)
+                group.children[i] = child
+                states[i] = child.completed
+            end
+            if mode == "all" then group.ok = all(states) else group.ok = any(states) end
+            node.groups[#node.groups + 1] = group
+        end
+    end
+    visited[id] = nil -- permitir que la misma misión aparezca en ramas distintas
+
+    return node
+end
+Requirements.BuildChain = function(id, provider, player)
+    return buildChain(id, provider, player, {}, 0)
+end
+
+---------------------------------------------------------------------------
+-- Comprobaciones individuales
+---------------------------------------------------------------------------
+local function checkLevel(quest, player)
+    if not quest.minLevel or quest.minLevel <= 1 then return nil end
+    local lvl = player.GetLevel()
+    return { kind = "level", required = quest.minLevel, current = lvl,
+             ok = ifKnown(lvl, lvl and lvl >= quest.minLevel) }
+end
+
+local function checkMask(kind, mask, currentId)
+    if not mask then return nil end
+    return { kind = kind, mask = mask, current = currentId,
+             ok = ifKnown(currentId, currentId and hasBit(mask, currentId)) }
+end
+
+local function checkFaction(quest, player)
+    if not quest.faction then return nil end
+    local f = player.GetFaction()
+    return { kind = "faction", required = quest.faction, current = f,
+             ok = ifKnown(f, f == quest.faction) }
+end
+
+local function checkQuestList(kind, ids, player, provider, wantCompleted, combine)
+    if not ids or #ids == 0 then return nil end
+    local items, states = {}, { n = #ids }
+    for i, id in ipairs(ids) do
+        local done = player.IsQuestCompleted(id)
+        local ok
+        if done == nil then ok = nil elseif wantCompleted then ok = done else ok = not done end
+        items[i] = { id = id, name = questName(provider, id), completed = done, ok = ok }
+        states[i] = ok
+    end
+    return { kind = kind, quests = items, ok = combine(states) }
+end
+
+local function checkSkill(quest, player)
+    if not quest.skill then return nil end
+    local cur = player.GetSkill(quest.skill.id)
+    return { kind = "skill", skillId = quest.skill.id, name = player.GetSkillName(quest.skill.id),
+             required = quest.skill.value, current = cur,
+             ok = ifKnown(cur, cur and cur >= quest.skill.value) }
+end
+
+local function checkRep(kind, rep, player)
+    if not rep then return nil end
+    local cur = player.GetReputation(rep.factionId)
+    local ok = nil
+    if cur then
+        if kind == "repMin" then ok = cur >= rep.value else ok = cur < rep.value end
+    end
+    return { kind = kind, factionId = rep.factionId, name = player.GetFactionName(rep.factionId),
+             required = rep.value, current = cur, ok = ok }
+end
+
+---------------------------------------------------------------------------
+-- API pública
+---------------------------------------------------------------------------
+function Requirements.Evaluate(quest, player, provider)
+    local checks = {}
+    local function add(c) if c then checks[#checks + 1] = c end end
+
+    add(checkLevel(quest, player))
+    add(checkMask("race", quest.races, player.GetRaceId()))
+    add(checkMask("class", quest.classes, player.GetClassId()))
+    add(checkFaction(quest, player))
+    add(checkQuestList("preAll", quest.preAll, player, provider, true, all))
+    add(checkQuestList("preAny", quest.preAny, player, provider, true, any))
+    add(checkQuestList("exclusive", quest.exclusiveTo, player, provider, false, all))
+    add(checkSkill(quest, player))
+    add(checkRep("repMin", quest.repMin, player))
+    add(checkRep("repMax", quest.repMax, player))
+
+    local states = { n = #checks }
+    for i, c in ipairs(checks) do states[i] = c.ok end
+
+    local result = {
+        quest = quest,
+        alreadyDone = player.IsQuestCompleted(quest.id),
+        checks = checks,
+        status = all(states),
+        chain = Requirements.BuildChain(quest.id, provider, player),
+    }
+    if quest.breadcrumbOf then
+        result.breadcrumbOf = { id = quest.breadcrumbOf, name = questName(provider, quest.breadcrumbOf) }
+    end
+    return result
+end

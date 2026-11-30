@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: "5.1"
+      - uses: leafo/gh-actions-luarocks@v4
+      - name: Instalar herramientas
+        run: |
+          luarocks install luacheck
+          luarocks install busted
+      - name: Lint
+        run: luacheck QuestPrereq tests
+      - name: Tests
+        run: busted

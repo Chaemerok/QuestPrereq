@@ -1,0 +1,41 @@
+local _, ns = ...
+
+-- Tabla de textos. enUS es la base: cualquier clave que falte en otro idioma cae aquí.
+-- Si se pide una clave inexistente, se devuelve la propia clave (así se ve rápido qué falta).
+local L = setmetatable({}, {
+    __index = function(_, key) return key end,
+})
+ns.L = L
+
+L["ADDON_LOADED"] = "loaded. Type /qp <quest name>."
+L["USAGE"] = "Usage: /qp <quest name> | /qp id <questID> | /qp debug"
+L["NO_PROVIDER"] = "No quest database available. Install Questie for full data."
+L["NOT_FOUND"] = "No quest found matching \"%s\"."
+L["MULTIPLE_FOUND"] = "%d quests match \"%s\". Showing the first %d:"
+L["IN_COMBAT"] = "Not available in combat."
+L["DEBUG_ON"] = "Debug enabled."
+L["DEBUG_OFF"] = "Debug disabled."
+
+L["HEADER"] = "Requirements for %s"
+L["CAN_ACCEPT"] = "You can accept this quest."
+L["CANNOT_ACCEPT"] = "You cannot accept this quest yet."
+L["UNKNOWN_RESULT"] = "Some requirements could not be checked."
+L["ALREADY_DONE"] = "You have already completed this quest."
+
+L["REQ_LEVEL"] = "Level %d (you: %d)"
+L["REQ_RACE"] = "Race allowed"
+L["REQ_CLASS"] = "Class allowed"
+L["REQ_FACTION"] = "Faction: %s"
+L["REQ_PRE_ALL"] = "Complete ALL of:"
+L["REQ_PRE_ANY"] = "Complete ONE of:"
+L["REQ_EXCLUSIVE"] = "Must NOT have completed:"
+L["REQ_SKILL"] = "Skill %s %d (you: %s)"
+L["REQ_REP_MIN"] = "Reputation with %s at least %d (you: %s)"
+L["REQ_REP_MAX"] = "Reputation with %s at most %d (you: %s)"
+L["REQ_BREADCRUMB"] = "Optional breadcrumb leading to: %s"
+L["NONE"] = "none"
+L["UNKNOWN"] = "?"
+L["CHAIN_CYCLE"] = "(cycle)"
+L["CHAIN_TRUNCATED"] = "(...)"
+L["CHAIN_NO_DATA"] = "(no data)"
+L["SEARCH"] = "Search"

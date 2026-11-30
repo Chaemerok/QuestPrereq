@@ -1,0 +1,40 @@
+local _, ns = ...
+
+-- esES y esMX comparten traducción.
+local locale = GetLocale and GetLocale()
+if locale ~= "esES" and locale ~= "esMX" then return end
+
+local L = ns.L
+
+L["ADDON_LOADED"] = "cargado. Escribe /qp <nombre de misión>."
+L["USAGE"] = "Uso: /qp <nombre de misión> | /qp id <questID> | /qp debug"
+L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala Questie para tener datos completos."
+L["NOT_FOUND"] = "No se ha encontrado ninguna misión que coincida con \"%s\"."
+L["MULTIPLE_FOUND"] = "%d misiones coinciden con \"%s\". Mostrando las %d primeras:"
+L["IN_COMBAT"] = "No disponible en combate."
+L["DEBUG_ON"] = "Depuración activada."
+L["DEBUG_OFF"] = "Depuración desactivada."
+
+L["HEADER"] = "Requisitos de %s"
+L["CAN_ACCEPT"] = "Puedes aceptar esta misión."
+L["CANNOT_ACCEPT"] = "Todavía no puedes aceptar esta misión."
+L["UNKNOWN_RESULT"] = "Algunos requisitos no se han podido comprobar."
+L["ALREADY_DONE"] = "Ya has completado esta misión."
+
+L["REQ_LEVEL"] = "Nivel %d (tú: %d)"
+L["REQ_RACE"] = "Raza permitida"
+L["REQ_CLASS"] = "Clase permitida"
+L["REQ_FACTION"] = "Facción: %s"
+L["REQ_PRE_ALL"] = "Completar TODAS:"
+L["REQ_PRE_ANY"] = "Completar UNA de:"
+L["REQ_EXCLUSIVE"] = "NO haber completado:"
+L["REQ_SKILL"] = "Habilidad %s %d (tú: %s)"
+L["REQ_REP_MIN"] = "Reputación con %s al menos %d (tú: %s)"
+L["REQ_REP_MAX"] = "Reputación con %s como máximo %d (tú: %s)"
+L["REQ_BREADCRUMB"] = "Misión opcional que lleva a: %s"
+L["NONE"] = "ninguna"
+L["UNKNOWN"] = "?"
+L["CHAIN_CYCLE"] = "(ciclo)"
+L["CHAIN_TRUNCATED"] = "(...)"
+L["CHAIN_NO_DATA"] = "(sin datos)"
+L["SEARCH"] = "Buscar"

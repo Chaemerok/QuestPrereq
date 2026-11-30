@@ -1,0 +1,32 @@
+std = "lua51"
+max_line_length = 140
+codes = true
+exclude_files = { ".luarocks", "lua_modules", "QuestPrereq/Libs" }
+
+ignore = {
+    "212/self",   -- argumento self sin usar
+}
+
+-- Globales que el addon escribe
+globals = {
+    "QuestPrereqDB",
+    "SLASH_QUESTPREREQ1", "SLASH_QUESTPREREQ2",
+    "SlashCmdList",
+}
+
+-- API de WoW que se lee (ampliar según se use; verificar en warcraft.wiki.gg)
+read_globals = {
+    "bit", "strtrim", "wipe", "tinsert",
+    "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME",
+    "UnitLevel", "UnitRace", "UnitClass", "UnitFactionGroup",
+    "GetLocale", "InCombatLockdown",
+    "GetProfessions", "GetProfessionInfo",
+    "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer",
+    "Questie", "QuestieLoader",
+    "UISpecialFrames",
+}
+
+files["tests/**"] = {
+    std = "+busted",
+    globals = { "_G", "bit" },
+}

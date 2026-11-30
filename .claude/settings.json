@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(luacheck:*)",
+      "Bash(busted:*)",
+      "Bash(lua:*)",
+      "Bash(luajit:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git clone https://github.com/Questie/Questie:*)",
+      "WebFetch(domain:warcraft.wiki.gg)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:raw.githubusercontent.com)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Bash(git push:*)"
+    ]
+  }
+}
