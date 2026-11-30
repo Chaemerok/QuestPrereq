@@ -1,6 +1,6 @@
 {
   "Lua.runtime.version": "Lua 5.1",
-  "Lua.diagnostics.globals": ["QuestPrereqDB", "Questie", "QuestieLoader"],
+  "Lua.diagnostics.globals": ["QuestPrereqDB", "LibQuestieDB"],
   "Lua.workspace.ignoreDir": [".release", "lua_modules"],
   "files.encoding": "utf8"
 }

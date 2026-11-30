@@ -10,6 +10,8 @@ function M.load(files, ns)
         ns.L = setmetatable({}, { __index = function(_, k) return k end })
     end
     ns.Debug = ns.Debug or function() end
+    ns.printed = ns.printed or {}
+    ns.Print = ns.Print or function(self, msg) self.printed[#self.printed + 1] = msg end
     for _, f in ipairs(files) do
         local chunk = assert(loadfile(ROOT .. f))
         chunk("QuestPrereq", ns)
@@ -46,6 +48,60 @@ function M.fakePlayer(opts)
         GetSkillName = function(id) return "skill" .. id end,
         GetReputation = function(id) return (opts.reps or {})[id] end,
         GetFactionName = function(id) return "faction" .. id end,
+    }
+end
+
+-- Campos numéricos del esquema de QuestieDB que usamos: si faltan, QuestieDB devuelve 0 (nunca nil).
+local QDB_NUMERIC = {
+    questLevel = true, requiredLevel = true, requiredRaces = true,
+    requiredClasses = true, breadcrumbForQuestId = true,
+}
+
+--- LibQuestieDB falso que imita la API pública documentada (docs/api.md de QuestieDB):
+--- números ausentes → 0, ID desconocido → nil, GetAll empaquetado con `.n`, RequireContract por rango.
+--- quests: { [id] = { name = ..., requiredRaces = ..., ... } } con los nombres de campo de QuestieDB.
+--- opts.contract: versión de contrato que "ofrece" (por defecto 5).
+function M.fakeQuestieDB(quests, opts)
+    opts = opts or {}
+    local contract = opts.contract or 5
+    local function field(id, key)
+        local q = quests[id]
+        if not q then return nil end
+        local v = q[key]
+        if v == nil and QDB_NUMERIC[key] then return 0 end
+        return v
+    end
+    local Quest = {}
+    function Quest.Get(id, key) return field(id, key) end
+    function Quest.name(id) return field(id, "name") end
+    function Quest.questLevel(id) return field(id, "questLevel") end
+    function Quest.GetAll(id, keys)
+        if not quests[id] then return nil end
+        local out = { n = #keys }
+        for i, k in ipairs(keys) do out[i] = field(id, k) end
+        return out
+    end
+    function Quest.GetAllIds()
+        local ids = {}
+        for id in pairs(quests) do ids[#ids + 1] = id end
+        table.sort(ids)
+        return ids
+    end
+    return {
+        Quest = Quest,
+        contractVersion = contract,
+        minSupportedContract = 1,
+        RequireContract = function(v)
+            if v >= 1 and v <= contract then return true end
+            return false, "QuestieDB contract " .. contract .. " < " .. v
+        end,
+        Enum = {
+            -- Valores documentados en docs/api.md ("Race mask encoding").
+            raceMaskById = {
+                [1] = 1, [2] = 2, [3] = 4, [4] = 8, [5] = 16, [6] = 32, [7] = 64, [8] = 128,
+                [95] = 4294967296, [96] = 8589934592,
+            },
+        },
     }
 end
 

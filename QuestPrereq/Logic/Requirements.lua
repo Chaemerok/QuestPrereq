@@ -142,6 +142,15 @@ local function checkMask(kind, mask, currentId)
              ok = ifKnown(currentId, currentId and hasBit(mask, currentId)) }
 end
 
+--- quest.races es un conjunto { [raceId] = true }: cada proveedor traduce su propia
+--- codificación (p.ej. la máscara de QuestieDB, donde Skyborne usa los bits 32/33).
+local function checkRace(quest, player)
+    if not quest.races then return nil end
+    local raceId = player.GetRaceId()
+    return { kind = "race", races = quest.races, current = raceId,
+             ok = ifKnown(raceId, raceId ~= nil and quest.races[raceId] == true) }
+end
+
 local function checkFaction(quest, player)
     if not quest.faction then return nil end
     local f = player.GetFaction()
@@ -189,7 +198,7 @@ function Requirements.Evaluate(quest, player, provider)
     local function add(c) if c then checks[#checks + 1] = c end end
 
     add(checkLevel(quest, player))
-    add(checkMask("race", quest.races, player.GetRaceId()))
+    add(checkRace(quest, player))
     add(checkMask("class", quest.classes, player.GetClassId()))
     add(checkFaction(quest, player))
     add(checkQuestList("preAll", quest.preAll, player, provider, true, all))

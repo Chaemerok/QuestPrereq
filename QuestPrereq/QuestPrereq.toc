@@ -6,7 +6,7 @@
 ## Version: 0.1.0-dev
 ## Category: Quests
 ## SavedVariables: QuestPrereqDB
-## OptionalDeps: Questie
+## OptionalDeps: QuestieDB
 
 Locales\enUS.lua
 Locales\esES.lua
@@ -16,7 +16,7 @@ Core.lua
 Data\Provider.lua
 Data\StaticQuests.lua
 Data\StaticProvider.lua
-Data\QuestieProvider.lua
+Data\QuestieDBProvider.lua
 
 Game\PlayerState.lua
 

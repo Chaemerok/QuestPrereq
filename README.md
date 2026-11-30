@@ -12,7 +12,7 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 
 ## Requisitos
 - WoW: Forever (Interface 16001)
-- Recomendado: **Questie** (aporta la base de datos de misiones)
+- Recomendado: el addon **QuestieDB** (aporta la base de datos de misiones; se instala aparte, este addon no incluye sus datos)
 
 ## Desarrollo
 Ver [CLAUDE.md](CLAUDE.md) y [docs/ROADMAP.md](docs/ROADMAP.md).

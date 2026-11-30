@@ -9,7 +9,8 @@ ns.L = L
 
 L["ADDON_LOADED"] = "loaded. Type /qp <quest name>."
 L["USAGE"] = "Usage: /qp <quest name> | /qp id <questID> | /qp debug"
-L["NO_PROVIDER"] = "No quest database available. Install Questie for full data."
+L["NO_PROVIDER"] = "No quest database available. Install the QuestieDB addon for full data."
+L["QUESTIEDB_OUTDATED"] = "Your QuestieDB version is too old for QuestPrereq. Update QuestieDB."
 L["NOT_FOUND"] = "No quest found matching \"%s\"."
 L["MULTIPLE_FOUND"] = "%d quests match \"%s\". Showing the first %d:"
 L["IN_COMBAT"] = "Not available in combat."

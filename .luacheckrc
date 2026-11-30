@@ -22,11 +22,11 @@ read_globals = {
     "GetLocale", "InCombatLockdown",
     "GetProfessions", "GetProfessionInfo",
     "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer",
-    "Questie", "QuestieLoader",
+    "LibQuestieDB",
     "UISpecialFrames",
 }
 
 files["tests/**"] = {
     std = "+busted",
-    globals = { "_G", "bit" },
+    globals = { "_G", "bit", "LibQuestieDB" },
 }

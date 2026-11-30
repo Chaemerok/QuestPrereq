@@ -26,16 +26,19 @@ Antes de usar cualquier función de la API de WoW, **verificarla en https://warc
 ## Fuente de datos de misiones
 El cliente **no expone** los prerrequisitos de una misión vía API. Hace falta una base de datos.
 
-Estrategia actual (MVP): **adaptador sobre Questie** (dependencia opcional, `## OptionalDeps: Questie`).
-- Questie tiene build para Forever (`QuestieDB_Forever.toc`) con datos de Forever.
-- Acceso: módulo `QuestieDB` vía `QuestieLoader:ImportModule("QuestieDB")` y API pública `Questie.API` (`isReady`, `RegisterOnReady`). Docs: https://github.com/Questie/Questie/tree/master/Public
-- Campos de Questie relevantes (VERIFICAR nombres exactos en el código fuente de Questie antes de depender de ellos): `name`, `requiredLevel`, `questLevel`, `requiredRaces` (bitmask), `requiredClasses` (bitmask), `preQuestSingle` (basta con UNA), `preQuestGroup` (hacen falta TODAS), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `nextQuestInChain`.
-- Licencia: Questie es GPL-3.0. Leer datos en tiempo de ejecución está bien; **no copiar su base de datos dentro de este repo** sin decidir antes la licencia del proyecto.
+Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBProvider.lua`, `## OptionalDeps: QuestieDB`).
+- QuestieDB es un addon independiente de Questie (la base de datos que Questie consume), con datos de Forever y una **API pública para otros addons**: https://github.com/Questie/QuestieDB/blob/master/docs/api.md . Tipos/campos: `src/types/Quest.t.lua` de ese repo.
+- Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
+- Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
+- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`.
+- Semántica de nulos de QuestieDB: número ausente → `0` (nunca nil), tabla vacía → nil, par `{0,0}` → nil, ID desconocido → nil. El adaptador convierte los `0` en nil.
+- **Razas**: la máscara de QuestieDB pasa de 32 bits (Skyborne 95 = bit 32, 96 = bit 33). Nunca usar `bit.band` ni suponer bit = raceId − 1: el adaptador la convierte en un conjunto `{[raceId]=true}` con `Enum.raceMaskById`.
+- Licencia: **no se incluye ni se copia ningún dato de QuestieDB/Questie** en este repo ni en el zip del addon; solo se leen en tiempo de ejecución. Así la licencia de este proyecto es libre. Al publicar en CurseForge, declarar QuestieDB como dependencia en "Relations" (`.pkgmeta`: `required-dependencies` o `optional-dependencies` → `questiedb`).
 
-Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten.
+Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`). La lógica nunca habla con Questie directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -44,7 +47,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Core.lua                   ← namespace, eventos, slash commands (/qp, /questprereq)
   Locales/                   ← enUS (base) + esES
   Data/Provider.lua          ← interfaz + registro de proveedores (prioridad)
-  Data/QuestieProvider.lua   ← adaptador Questie
+  Data/QuestieDBProvider.lua ← adaptador sobre la librería QuestieDB
   Data/StaticProvider.lua    ← proveedor con datos propios
   Data/StaticQuests.lua
   Game/PlayerState.lua       ← ÚNICO sitio que llama a la API del juego para el personaje
@@ -67,14 +70,16 @@ Principios:
 ```lua
 {
   id = 123, name = "Nombre", level = 10, minLevel = 8,
-  races = nil|bitmask, classes = nil|bitmask, faction = nil|"Alliance"|"Horde",
+  races = nil|{[raceId]=true},  -- conjunto de IDs de raza (NO máscara: cada proveedor traduce la suya)
+  classes = nil|bitmask,        -- bit classId - 1
+  faction = nil|"Alliance"|"Horde",
   preAll = {ids} | nil,  -- todas obligatorias
   preAny = {ids} | nil,  -- basta una
   exclusiveTo = {ids} | nil,
   skill = {id=, value=} | nil,
   repMin = {factionId=, value=} | nil, repMax = {factionId=, value=} | nil,
   breadcrumbOf = id | nil,
-  source = "Questie"|"Static",
+  source = "QuestieDB"|"Static",
 }
 ```
 

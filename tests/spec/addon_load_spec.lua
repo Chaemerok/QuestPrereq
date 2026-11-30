@@ -14,10 +14,22 @@ describe("Carga completa del addon (mock)", function()
         assert(_G.SlashCmdList.QUESTPREREQ, "slash command no registrado")
     end)
 
-    it("usa el proveedor estático cuando no hay Questie", function()
+    it("usa el proveedor estático cuando no hay QuestieDB", function()
         local p = ns.Provider.GetActive()
         assert(p, "sin proveedor")
         assert.are.equal("Static", p.providers[1].name)
+    end)
+
+    it("con QuestieDB cargado, QuestieDB va primero y Static queda de respaldo", function()
+        local H = require("tests.helpers")
+        WoW.install({ level = 10 })
+        _G.LibQuestieDB = H.fakeQuestieDB({ [500] = { name = "Misión de QuestieDB", requiredLevel = 5 } })
+        ns = WoW.loadAddon()
+        local p = ns.Provider.GetActive()
+        _G.LibQuestieDB = nil
+        assert.are.equal("QuestieDB", p.providers[1].name)
+        assert.are.equal("Static", p.providers[2].name)
+        assert.are.equal("Misión de QuestieDB", p:GetQuest(500).name)
     end)
 
     it("/qp <nombre> imprime requisitos en el chat", function()

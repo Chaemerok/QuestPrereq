@@ -13,6 +13,7 @@ describe("Requirements", function()
         [7] = { id = 7, name = "Ciclo A", preAll = { 8 } },
         [8] = { id = 8, name = "Ciclo B", preAll = { 7 } },
         [9] = { id = 9, name = "Alternativa", minLevel = 1 },
+        [10] = { id = 10, name = "Solo Skyborne", races = { [95] = true, [96] = true } },
     }
     local provider = H.fakeProvider(quests)
 
@@ -61,6 +62,18 @@ describe("Requirements", function()
         assert.is_false(wrong.status)
         local right = R.Evaluate(quests[3], H.fakePlayer({ level = 10, class = 1, completed = { 2 } }), provider)
         assert.is_true(right.status)
+    end)
+
+    it("raza: conjunto de IDs de raza, incluidas las de Forever (Skyborne 95/96)", function()
+        assert.is_true(R.Evaluate(quests[10], H.fakePlayer({ race = 95 }), provider).status)
+        assert.is_true(R.Evaluate(quests[10], H.fakePlayer({ race = 96 }), provider).status)
+        local human = R.Evaluate(quests[10], H.fakePlayer({ race = 1 }), provider)
+        assert.is_false(human.status)
+        assert.are.equal("race", human.checks[1].kind)
+    end)
+
+    it("raza del jugador desconocida → nil", function()
+        assert.is_nil(R.Evaluate(quests[10], H.fakePlayer({}), provider).status)
     end)
 
     it("preAny: basta con una", function()

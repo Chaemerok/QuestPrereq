@@ -8,7 +8,8 @@ local L = ns.L
 
 L["ADDON_LOADED"] = "cargado. Escribe /qp <nombre de misión>."
 L["USAGE"] = "Uso: /qp <nombre de misión> | /qp id <questID> | /qp debug"
-L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala Questie para tener datos completos."
+L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala el addon QuestieDB para tener datos completos."
+L["QUESTIEDB_OUTDATED"] = "Tu versión de QuestieDB es demasiado antigua para QuestPrereq. Actualiza QuestieDB."
 L["NOT_FOUND"] = "No se ha encontrado ninguna misión que coincida con \"%s\"."
 L["MULTIPLE_FOUND"] = "%d misiones coinciden con \"%s\". Mostrando las %d primeras:"
 L["IN_COMBAT"] = "No disponible en combate."

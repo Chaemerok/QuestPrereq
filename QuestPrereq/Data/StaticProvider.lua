@@ -2,7 +2,7 @@ local _, ns = ...
 
 local StaticProvider = {
     name = "Static",
-    priority = 10, -- por debajo de Questie; subir si se quiere que los datos propios corrijan a Questie
+    priority = 10, -- por debajo de QuestieDB; subir si se quiere que los datos propios corrijan a QuestieDB
 }
 
 function StaticProvider:IsAvailable()
