@@ -61,7 +61,7 @@ end
 
 --- "¿Qué me falta?" para un result de Evaluate.
 function ns:BuildPlan(result)
-    return ns.Plan.Build(result, ns.Provider.GetActive())
+    return ns.Plan.Build(result, ns.Provider.GetActive(), ns.PlayerState)
 end
 
 -- Acciones del slash command: salida al chat (y a la ventana si ya está abierta).

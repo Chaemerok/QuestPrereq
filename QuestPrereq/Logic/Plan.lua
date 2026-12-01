@@ -3,9 +3,10 @@ local _, ns = ...
 --[[
 "¿Qué me falta?": orden sugerido de misiones para desbloquear la objetivo. Lua PURO (testeable).
 
-Plan.Build(result, provider) -> plan
+Plan.Build(result, provider, player) -> plan
   result   : lo que devuelve Requirements.Evaluate (usa result.chain y result.checks)
-  provider : para leer el nivel mínimo de cada paso (opcional)
+  provider : para leer el nivel mínimo y quién da cada paso (opcional)
+  player   : para el nombre de la zona de cada paso (opcional; Logic/Starters.lua)
 
 plan = {
   steps   = { step, ... },   -- en orden: cada misión después de sus requisitos; la objetivo al final
@@ -13,7 +14,8 @@ plan = {
   blocked = true|nil,        -- hay una misión excluyente completada: la objetivo ya no es posible
   unknown = true|nil,        -- algún paso sin datos (ciclo, profundidad máxima o desconocido para la BD)
 }
-step = { id, name, minLevel, inLog, unknown, alternatives (nº de opciones si salió de un "UNA de"), target }
+step = { id, name, minLevel, inLog, unknown, alternatives (nº de opciones si salió de un "UNA de"), target,
+         starter (el primero de Starters.Describe, si hay) }
 
 Reglas:
   - Las misiones completadas no salen; una misión compartida por varias ramas sale una vez.
@@ -105,11 +107,16 @@ local function emit(node, plan, ctx, alternatives, isTarget)
         inLog = node.inLog or nil, alternatives = alternatives,
     }
     if isUnknown(node) then step.unknown = true; plan.unknown = true end
+    local provider = ctx.provider
+    if ns.Starters and provider and provider.GetQuest then
+        local quest = provider:GetQuest(node.id)
+        if quest then step.starter = ns.Starters.Describe(quest, provider, ctx.player)[1] end
+    end
     if isTarget then step.target = true end
     plan.steps[#plan.steps + 1] = step
 end
 
-function Plan.Build(result, provider)
+function Plan.Build(result, provider, player)
     local plan = { steps = {} }
     for _, c in ipairs(result.checks or {}) do
         if c.kind == "exclusive" and c.ok == false then plan.blocked = true end
@@ -119,7 +126,7 @@ function Plan.Build(result, provider)
         return plan
     end
     if result.chain then
-        emit(result.chain, plan, { emitted = {}, memo = {}, provider = provider }, nil, true)
+        emit(result.chain, plan, { emitted = {}, memo = {}, provider = provider, player = player }, nil, true)
     end
     return plan
 end

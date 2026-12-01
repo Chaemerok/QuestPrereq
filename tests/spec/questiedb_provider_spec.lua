@@ -17,6 +17,7 @@ describe("QuestieDBProvider", function()
             requiredMinRep = { 72, 3000 },
             requiredMaxRep = { 76, 9000 },
             breadcrumbForQuestId = 15,
+            startedBy = { { 500 }, { 600 }, { 700 } },
         },
         [20] = { name = "Skyborne", requiredRaces = 4294967296 + 8589934592 }, -- 95 + 96
         [21] = { name = "" },
@@ -75,6 +76,21 @@ describe("QuestieDBProvider", function()
             assert.are.equal("QuestieDB", q.source)
         end)
 
+        it("startedBy posicional → starters {npcs, objects, items}", function()
+            assert.are.same({ npcs = { 500 }, objects = { 600 }, items = { 700 } }, P:GetQuest(11).starters)
+        end)
+
+        it("startedBy vacío ({} o listas vacías) → sin starters", function()
+            _G.LibQuestieDB.Quest.GetAll = (function(orig)
+                return function(id, keys)
+                    local r = orig(id, keys)
+                    if r then r[13] = { {}, {} } end
+                    return r
+                end
+            end)(_G.LibQuestieDB.Quest.GetAll)
+            assert.is_nil(P:GetQuest(11).starters)
+        end)
+
         it("los 0 de QuestieDB se convierten en nil (sin restricción)", function()
             local q = P:GetQuest(10)
             assert.is_nil(q.races)
@@ -82,6 +98,7 @@ describe("QuestieDBProvider", function()
             assert.is_nil(q.breadcrumbOf)
             assert.is_nil(q.preAll)
             assert.is_nil(q.skill)
+            assert.is_nil(q.starters)
         end)
 
         it("máscaras de raza de más de 32 bits (Skyborne 95/96)", function()
@@ -107,5 +124,38 @@ describe("QuestieDBProvider", function()
         assert.are.same({ "Primera", 5 }, seen[10])
         assert.are.same({ "Skyborne" }, seen[20]) -- nivel 0 → nil
         assert.is_nil(seen[21])                   -- nombre vacío se omite
+    end)
+
+    describe("NPC, objetos e ítems", function()
+        before_each(function()
+            load(H.fakeQuestieDB(quests, {
+                npcs = {
+                    [500] = { name = "Yeh'kinya", subName = "Sabio", zoneID = 440,
+                              spawns = { [440] = { { 66.5, 22.1 } } } },
+                    [501] = { name = "Sin datos", zoneID = 0, spawns = {} },
+                },
+                objects = { [600] = { name = "Huevo", zoneID = 0, spawns = { [1] = { { 10, 20 } } } } },
+                items = { [700] = { name = "Carta arrugada" } },
+            }))
+            ns.Provider.Initialize()
+        end)
+
+        it("GetNpc normaliza nombre, subnombre, zona y apariciones", function()
+            assert.are.same({ id = 500, name = "Yeh'kinya", subName = "Sabio", zoneId = 440,
+                              spawns = { [440] = { { 66.5, 22.1 } } } }, P:GetNpc(500))
+        end)
+
+        it("zona 0 y apariciones vacías → nil; ID desconocido → nil", function()
+            local n = P:GetNpc(501)
+            assert.is_nil(n.zoneId)
+            assert.is_nil(n.spawns)
+            assert.is_nil(P:GetNpc(999))
+        end)
+
+        it("GetObject y GetItemName", function()
+            assert.are.equal("Huevo", P:GetObject(600).name)
+            assert.are.equal("Carta arrugada", P:GetItemName(700))
+            assert.is_nil(P:GetItemName(999))
+        end)
     end)
 end)

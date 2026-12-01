@@ -95,3 +95,13 @@ function PlayerState.GetFactionName(factionId)
     end
     return "#" .. tostring(factionId)
 end
+
+--- Nombre de una zona por su AreaId (el que usa QuestieDB en spawns/zoneID), en el idioma del cliente.
+--- C_Map.GetAreaInfo(areaID) -> name verificada en warcraft.wiki.gg (12.x). La wiki no dice qué devuelve
+--- con un ID desconocido: se trata cualquier cosa que no sea un texto no vacío como "no se sabe".
+function PlayerState.GetZoneName(areaId)
+    if not (areaId and C_Map and C_Map.GetAreaInfo) then return nil end
+    local ok, name = pcall(C_Map.GetAreaInfo, areaId)
+    if ok and type(name) == "string" and name ~= "" then return name end
+    return nil
+end

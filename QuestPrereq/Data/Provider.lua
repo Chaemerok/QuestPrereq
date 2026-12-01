@@ -9,6 +9,10 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:Init()              -> nil       (opcional, se llama en PLAYER_LOGIN)
     provider:GetQuest(id)        -> quest normalizado | nil   (formato en CLAUDE.md)
     provider:ForEachQuest(fn)    -> nil   llama fn(id, name, level) por cada misión conocida
+  Opcionales (quién da la misión, ver Logic/Starters.lua):
+    provider:GetNpc(id)          -> { id, name, subName, zoneId (AreaId), spawns = {[AreaId]={{x,y},...}} } | nil
+    provider:GetObject(id)       -> { id, name, zoneId, spawns } | nil
+    provider:GetItemName(id)     -> string | nil
 
 La lógica (Logic/) solo usa el proveedor COMPUESTO que devuelve Provider.GetActive(),
 que consulta los proveedores disponibles por orden de prioridad.
@@ -58,6 +62,18 @@ local function buildComposite(list)
                     fn(id, fixName(id, name), level)
                 end
             end)
+        end
+    end
+
+    -- Métodos opcionales: el primer proveedor que los tenga y devuelva algo.
+    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName" }) do
+        composite[method] = function(self, id)
+            for _, p in ipairs(self.providers) do
+                if p[method] then
+                    local v = p[method](p, id)
+                    if v ~= nil then return v end
+                end
+            end
         end
     end
 

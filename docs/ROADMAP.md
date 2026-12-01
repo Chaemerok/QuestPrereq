@@ -44,12 +44,15 @@
   `/qp plan <nombre|ID>` en el chat y botón "¿Qué falta?" en la ventana. En los "UNA de" elige la alternativa
   con menos pasos (empate: la que está en el registro). Incluye los requisitos que no son misiones (nivel, profesión…).
   - [x] Probado en el juego (2026-12-01).
-- [ ] Ubicación del NPC que da cada misión previa + waypoint TomTom. Investigado 2026-12-01:
+- [x] Quién da cada misión (NPC, objeto del mundo o ítem) con zona y coordenadas: sección "Se consigue de:" en los
+  requisitos y una subfila por paso en "¿Qué me falta?" (`Logic/Starters.lua`, puro y testeado).
+  - [x] Probado en el juego (2026-12-01): coordenadas 0–100 y nombres de zona (`C_Map.GetAreaInfo` con AreaId) correctos.
+- [ ] Waypoint TomTom. Investigado 2026-12-01:
   - QuestieDB público: `QuestDB.startedBy(id)` = `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla),
     `NpcDB.name/subName/zoneID/spawns`; `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}` (coordenadas 0–100, sin confirmar).
   - Problema: las zonas son **AreaId**, y TomTom necesita **UiMapID**. QuestieDB no expone conversor público
     (solo `Support.Get("ZoneDB").private.areaIdToUiMapId`, privado). API de TomTom sin verificar (repo 404).
-  - Plan: primero mostrar NPC + zona + coordenadas; TomTom cuando se pueda verificar.
+  - Pendiente: conversión AreaId → UiMapID y verificar la API de TomTom.
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
   (WoW no deja escribir en el portapapeles) para copiarla con Ctrl+C.

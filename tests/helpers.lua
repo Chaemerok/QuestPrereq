@@ -31,7 +31,7 @@ function M.fakeProvider(quests)
 end
 
 --- Jugador falso. opts: level, race, class, faction, completed = {ids}, inLog = {ids},
---- skills = {[id]=v}, reps = {[id]=v}
+--- skills = {[id]=v}, reps = {[id]=v}, zones = {[areaId]=nombre}
 function M.fakePlayer(opts)
     opts = opts or {}
     local completed = {}
@@ -56,6 +56,7 @@ function M.fakePlayer(opts)
         GetSkillName = function(id) return "skill" .. id end,
         GetReputation = function(id) return (opts.reps or {})[id] end,
         GetFactionName = function(id) return "faction" .. id end,
+        GetZoneName = function(id) return (opts.zones or {})[id] end,
     }
 end
 
@@ -69,6 +70,7 @@ local QDB_NUMERIC = {
 --- números ausentes → 0, ID desconocido → nil, GetAll empaquetado con `.n`, RequireContract por rango.
 --- quests: { [id] = { name = ..., requiredRaces = ..., ... } } con los nombres de campo de QuestieDB.
 --- opts.contract: versión de contrato que "ofrece" (por defecto 5).
+--- opts.npcs / opts.objects / opts.items: { [id] = { name = ..., zoneID = ..., spawns = ... } } (LibQuestieDB.Npc...).
 function M.fakeQuestieDB(quests, opts)
     opts = opts or {}
     local contract = opts.contract or 5
@@ -95,8 +97,25 @@ function M.fakeQuestieDB(quests, opts)
         table.sort(ids)
         return ids
     end
+    -- Entidades genéricas (Npc, Object, Item) con la misma forma de acceso: Get/GetAll/<campo>(id).
+    local function entity(data)
+        data = data or {}
+        local E = {}
+        function E.Get(id, key) return data[id] and data[id][key] end
+        function E.GetAll(id, keys)
+            if not data[id] then return nil end
+            local out = { n = #keys }
+            for i, k in ipairs(keys) do out[i] = data[id][k] end
+            return out
+        end
+        function E.name(id) return E.Get(id, "name") end
+        return E
+    end
     return {
         Quest = Quest,
+        Npc = entity(opts.npcs),
+        Object = entity(opts.objects),
+        Item = entity(opts.items),
         contractVersion = contract,
         minSupportedContract = 1,
         RequireContract = function(v)

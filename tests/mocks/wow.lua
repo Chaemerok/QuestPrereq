@@ -59,6 +59,7 @@ function M.install(opts)
         GetLogIndexForQuestID = function() return nil end,
     }
     _G.C_Reputation = { GetFactionDataByID = function() return nil end }
+    _G.C_Map = { GetAreaInfo = function(id) return (opts.zones or {})[id] end }
     -- Temporizador síncrono: el callback se ejecuta al momento (salvo que opts.deferTimers).
     M.timers = {}
     _G.C_Timer = {

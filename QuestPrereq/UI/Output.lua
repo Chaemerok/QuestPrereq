@@ -78,6 +78,23 @@ local function questLabel(name, id)
     return ("%s [%d]"):format(name or "?", id)
 end
 
+--- "Ana <Herrera> - Tanaris (40.3, 60.5) (+2 more)" / "Item: Carta" / "Cofre (object) - ..."
+local function describeStarter(s)
+    if s.kind == "item" then return L["STARTER_ITEM"]:format(s.name) end
+    local text = s.name
+    if s.kind == "object" then text = L["STARTER_OBJECT"]:format(s.name) end
+    if s.subName then text = text .. " <" .. s.subName .. ">" end
+    if s.zoneId then
+        text = text .. " - " .. (s.zoneName or ("#" .. tostring(s.zoneId)))
+        if s.x then text = text .. (" (%.1f, %.1f)"):format(s.x, s.y) end
+    end
+    if s.more then text = text .. " " .. L["STARTER_MORE"]:format(s.more) end
+    return text
+end
+Output.DescribeStarter = describeStarter
+
+local MAX_STARTERS = 3
+
 local function verdict(result)
     if result.inLog and not result.alreadyDone then
         -- El juego ya dejó aceptarla: un [X] aquí es un dato incorrecto, no un requisito real.
@@ -138,6 +155,19 @@ function Output.ToRows(result, expanded)
         rows[#rows + 1] = { kind = "status", depth = 0, state = true, text = L["IN_LOG"] }
     end
 
+    local starters = result.starters
+    if starters and starters[1] then
+        rows[#rows + 1] = { kind = "group", depth = 0, state = NO_ICON, text = L["STARTED_BY"] }
+        for i = 1, math.min(#starters, MAX_STARTERS) do
+            rows[#rows + 1] = { kind = "starter", depth = 1, state = NO_ICON, text = describeStarter(starters[i]),
+                                starter = starters[i] }
+        end
+        if #starters > MAX_STARTERS then
+            rows[#rows + 1] = { kind = "starter", depth = 1, state = NO_ICON,
+                                text = L["STARTER_MORE"]:format(#starters - MAX_STARTERS) }
+        end
+    end
+
     for _, c in ipairs(result.checks) do
         -- las misiones previas se muestran en el árbol de abajo
         if c.kind ~= "preAll" and c.kind ~= "preAny" then
@@ -189,6 +219,10 @@ function Output.PlanRows(result, plan)
         if step.inLog then text = text .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
         if step.unknown then text = text .. " " .. L["CHAIN_NO_DATA"] end
         add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text })
+        if step.starter then
+            add({ kind = "starter", depth = 2, state = NO_ICON, text = describeStarter(step.starter),
+                  starter = step.starter })
+        end
     end
 
     local also = {}

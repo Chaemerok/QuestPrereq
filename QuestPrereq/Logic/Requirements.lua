@@ -18,6 +18,7 @@ result = {
   status      = true | false | nil      -- nil = algún requisito desconocido y ninguno fallido
   checks      = { {kind=..., ok=true|false|nil, ...datos...}, ... },
   chain       = nodo raíz del árbol de misiones previas (ver buildChain)
+  starters    = quién la da y dónde (Logic/Starters.lua), si está cargado
 }
 
 Estado triple: true = cumple, false = no cumple, nil = no se puede saber.
@@ -226,6 +227,8 @@ function Requirements.Evaluate(quest, player, provider)
     if player.IsQuestInLog then
         result.inLog = player.IsQuestInLog(quest.id)
     end
+    -- Quién da la misión y dónde (Logic/Starters.lua; opcional para poder testear Requirements solo).
+    if ns.Starters then result.starters = ns.Starters.Describe(quest, provider, player) end
     if quest.breadcrumbOf then
         result.breadcrumbOf = { id = quest.breadcrumbOf, name = questName(provider, quest.breadcrumbOf) }
     end

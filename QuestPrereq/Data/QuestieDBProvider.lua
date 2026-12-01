@@ -39,7 +39,12 @@ local FIELDS = {
     "requiredMinRep",       -- 10 {factionId, valor}
     "requiredMaxRep",       -- 11 {factionId, valor}
     "breadcrumbForQuestId", -- 12 id; 0 = ninguna
+    "startedBy",            -- 13 {[1]=npcIds, [2]=objectIds, [3]=itemIds} (General.t.lua); {} si no hay
 }
+
+-- Campos de NPC / objeto del mundo (src/types/Npc.t.lua, Object.t.lua).
+local NPC_FIELDS = { "name", "subName", "zoneID", "spawns" }
+local OBJECT_FIELDS = { "name", "zoneID", "spawns" }
 
 local lib          -- LibQuestieDB, se resuelve en Init()
 local warnedContract = false
@@ -59,6 +64,20 @@ local function pair(v, a, b)
         return { [a] = v[1], [b] = v[2] }
     end
     return nil
+end
+
+--- startedBy posicional de QuestieDB → { npcs, objects, items } (nil si no hay ninguno).
+local function starters(v)
+    if type(v) ~= "table" then return nil end
+    local s = { npcs = list(v[1]), objects = list(v[2]), items = list(v[3]) }
+    if not (s.npcs or s.objects or s.items) then return nil end
+    return s
+end
+
+--- spawns {[AreaId] = {{x, y[, fase]}, ...}} → igual, o nil si no hay ninguno.
+local function spawnList(v)
+    if type(v) ~= "table" or next(v) == nil then return nil end
+    return v
 end
 
 --- requiredRaces (máscara de QuestieDB) → { [raceId] = true }.
@@ -119,8 +138,44 @@ function QuestieDBProvider:GetQuest(id)
         repMin = pair(r[10], "factionId", "value"),
         repMax = pair(r[11], "factionId", "value"),
         breadcrumbOf = num(r[12]),
+        starters = starters(r[13]),
         source = "QuestieDB",
     }
+end
+
+--- Lee una entidad (Npc u Object) con GetAll protegido. @return tabla empaquetada o nil
+local function getAll(entity, id, fields)
+    if not (lib and type(lib[entity]) == "table" and lib[entity].GetAll) then return nil end
+    local ok, r = pcall(lib[entity].GetAll, id, fields)
+    if not ok then
+        ns:Debug("QuestieDB %s.GetAll(%s) error: %s", entity, tostring(id), tostring(r))
+        return nil
+    end
+    if type(r) ~= "table" or type(r[1]) ~= "string" or r[1] == "" then return nil end
+    return r
+end
+
+--- NPC normalizado: { id, name, subName, zoneId (AreaId), spawns = {[AreaId] = {{x, y}, ...}} }
+function QuestieDBProvider:GetNpc(id)
+    local r = getAll("Npc", id, NPC_FIELDS)
+    if not r then return nil end
+    local sub = r[2]
+    if sub == "" then sub = nil end
+    return { id = id, name = r[1], subName = sub, zoneId = num(r[3]), spawns = spawnList(r[4]) }
+end
+
+--- Objeto del mundo normalizado: { id, name, zoneId, spawns }
+function QuestieDBProvider:GetObject(id)
+    local r = getAll("Object", id, OBJECT_FIELDS)
+    if not r then return nil end
+    return { id = id, name = r[1], zoneId = num(r[2]), spawns = spawnList(r[3]) }
+end
+
+function QuestieDBProvider:GetItemName(id)
+    if not (lib and type(lib.Item) == "table" and lib.Item.name) then return nil end
+    local ok, name = pcall(lib.Item.name, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+    return nil
 end
 
 function QuestieDBProvider:ForEachQuest(fn)

@@ -31,7 +31,8 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 - QuestieDB es un addon independiente de Questie (la base de datos que Questie consume), con datos de Forever y una **API pública para otros addons**: https://github.com/Questie/QuestieDB/blob/master/docs/api.md . Tipos/campos: `src/types/Quest.t.lua` de ese repo.
 - Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
 - Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
-- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`.
+- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla).
+- NPC/objetos/ítems: `LibQuestieDB.Npc.GetAll(id, {name, subName, zoneID, spawns})`, `.Object` (sin subName), `.Item.name(id)`. `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}`; las zonas son **AreaId** (no UiMapID): el nombre se saca con `C_Map.GetAreaInfo` (`PlayerState.GetZoneName`; comprobado en el juego). Coordenadas 0–100 (comprobado). No hay conversor público AreaId → UiMapID.
 - Semántica de nulos de QuestieDB: número ausente → `0` (nunca nil), tabla vacía → nil, par `{0,0}` → nil, ID desconocido → nil. El adaptador convierte los `0` en nil.
 - **Razas**: la máscara de QuestieDB pasa de 32 bits (Skyborne 95 = bit 32, 96 = bit 33). Nunca usar `bit.band` ni suponer bit = raceId − 1: el adaptador la convierte en un conjunto `{[raceId]=true}` con `Enum.raceMaskById`.
 - Licencia: **no se incluye ni se copia ningún dato de QuestieDB/Questie** en este repo ni en el zip del addon; solo se leen en tiempo de ejecución. Así la licencia de este proyecto es libre. Al publicar en CurseForge, declarar QuestieDB como dependencia en "Relations" (`.pkgmeta`: `required-dependencies` o `optional-dependencies` → `questiedb`).
@@ -39,7 +40,7 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`). La lógica nunca habla con QuestieDB directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject` y `GetItemName` son opcionales). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -56,6 +57,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Search.lua           ← nombre → IDs (normaliza acentos/mayúsculas, coincidencia parcial)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido de misiones (PURO)
+  Logic/Starters.lua         ← quién da cada misión, zona y coordenadas (PURO)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
   UI/MainFrame.lua           ← ventana: buscador con autocompletado + árbol plegable y navegable
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
@@ -84,6 +86,7 @@ Principios:
   skill = {id=, value=} | nil,
   repMin = {factionId=, value=} | nil, repMax = {factionId=, value=} | nil,
   breadcrumbOf = id | nil,
+  starters = { npcs = {ids}|nil, objects = {ids}|nil, items = {ids}|nil } | nil,  -- quién da la misión
   source = "QuestieDB"|"Static",
 }
 ```

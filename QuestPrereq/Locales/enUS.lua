@@ -64,3 +64,7 @@ L["PLAN_BLOCKED"] = "Not possible any more: you completed a mutually exclusive q
 L["PLAN_UNKNOWN"] = "Some steps have no data: the order may be incomplete."
 L["PLAN_BUTTON"] = "Missing?"
 L["COPY_HINT"] = "Press Ctrl+C to copy the link, then Escape."
+L["STARTED_BY"] = "Starts at:"
+L["STARTER_MORE"] = "(+%d more)"
+L["STARTER_ITEM"] = "Item: %s"
+L["STARTER_OBJECT"] = "%s (object)"

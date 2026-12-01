@@ -24,6 +24,7 @@ Game\PlayerState.lua
 Logic\Search.lua
 Logic\Requirements.lua
 Logic\Plan.lua
+Logic\Starters.lua
 
 UI\Output.lua
 UI\MainFrame.lua

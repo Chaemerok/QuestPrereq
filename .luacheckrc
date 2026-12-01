@@ -21,7 +21,7 @@ read_globals = {
     "UnitLevel", "UnitRace", "UnitClass", "UnitFactionGroup",
     "GetLocale", "InCombatLockdown",
     "GetProfessions", "GetProfessionInfo",
-    "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer",
+    "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer", "C_Map",
     "LibQuestieDB",
     "UISpecialFrames",
     "TooltipDataProcessor", "Enum", "ItemRefTooltip", "NUM_CHAT_WINDOWS", "IsModifiedClick",
