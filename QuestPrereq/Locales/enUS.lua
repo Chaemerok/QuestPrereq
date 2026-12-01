@@ -6,6 +6,8 @@ local L = setmetatable({}, {
     __index = function(_, key) return key end,
 })
 ns.L = L
+-- Idioma del cliente (lo usan Locales/* y Data/Overrides.lua). GetLocale verificada en warcraft.wiki.gg.
+ns.locale = GetLocale and GetLocale() or "enUS"
 
 L["ADDON_LOADED"] = "loaded. Type /qp <quest name>."
 L["USAGE"] = "Usage: /qp <quest name> | /qp id <questID> | /qp debug"
@@ -22,6 +24,8 @@ L["CAN_ACCEPT"] = "You can accept this quest."
 L["CANNOT_ACCEPT"] = "You cannot accept this quest yet."
 L["UNKNOWN_RESULT"] = "Some requirements could not be checked."
 L["ALREADY_DONE"] = "You have already completed this quest."
+L["IN_LOG"] = "You already have this quest in your log."
+L["IN_LOG_DATA_WARNING"] = "Requirements marked [X] are probably wrong in the quest database."
 
 L["REQ_LEVEL"] = "Level %d (you: %d)"
 L["REQ_RACE"] = "Race allowed"

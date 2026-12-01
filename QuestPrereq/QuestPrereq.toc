@@ -13,6 +13,7 @@ Locales\esES.lua
 
 Core.lua
 
+Data\Overrides.lua
 Data\Provider.lua
 Data\StaticQuests.lua
 Data\StaticProvider.lua

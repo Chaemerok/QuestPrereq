@@ -21,6 +21,8 @@ L["CAN_ACCEPT"] = "Puedes aceptar esta misión."
 L["CANNOT_ACCEPT"] = "Todavía no puedes aceptar esta misión."
 L["UNKNOWN_RESULT"] = "Algunos requisitos no se han podido comprobar."
 L["ALREADY_DONE"] = "Ya has completado esta misión."
+L["IN_LOG"] = "Ya tienes esta misión en el registro."
+L["IN_LOG_DATA_WARNING"] = "Los requisitos marcados con [X] probablemente están mal en la base de datos."
 
 L["REQ_LEVEL"] = "Nivel %d (tú: %d)"
 L["REQ_RACE"] = "Raza permitida"

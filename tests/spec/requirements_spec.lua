@@ -72,6 +72,19 @@ describe("Requirements", function()
         assert.are.equal("race", human.checks[1].kind)
     end)
 
+    it("misión en el registro: inLog = true aunque fallen requisitos", function()
+        local r = R.Evaluate(quests[10], H.fakePlayer({ race = 1, inLog = { 10 } }), provider)
+        assert.is_true(r.inLog)
+        assert.is_false(r.status) -- el veredicto de requisitos no se toca
+        assert.is_false(R.Evaluate(quests[10], H.fakePlayer({ race = 1 }), provider).inLog)
+    end)
+
+    it("jugador sin IsQuestInLog → inLog nil", function()
+        local p = H.fakePlayer({ race = 95 })
+        p.IsQuestInLog = nil
+        assert.is_nil(R.Evaluate(quests[10], p, provider).inLog)
+    end)
+
     it("raza del jugador desconocida → nil", function()
         assert.is_nil(R.Evaluate(quests[10], H.fakePlayer({}), provider).status)
     end)

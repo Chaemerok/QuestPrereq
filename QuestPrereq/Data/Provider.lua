@@ -28,13 +28,24 @@ function Provider.Register(p)
     active = nil
 end
 
+-- Correcciones propias (Data/Overrides.lua) sobre lo que devuelva cualquier proveedor.
+local function fixQuest(q)
+    if ns.Overrides then return ns.Overrides.Apply(q, ns.locale) end
+    return q
+end
+
+local function fixName(id, name)
+    if ns.Overrides then return ns.Overrides.Name(id, name, ns.locale) end
+    return name
+end
+
 local function buildComposite(list)
     local composite = { name = "Composite", providers = list }
 
     function composite:GetQuest(id)
         for _, p in ipairs(self.providers) do
             local q = p:GetQuest(id)
-            if q then return q end
+            if q then return fixQuest(q) end
         end
     end
 
@@ -44,7 +55,7 @@ local function buildComposite(list)
             p:ForEachQuest(function(id, name, level)
                 if not seen[id] then
                     seen[id] = true
-                    fn(id, name, level)
+                    fn(id, fixName(id, name), level)
                 end
             end)
         end

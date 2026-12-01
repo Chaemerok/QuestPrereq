@@ -6,13 +6,15 @@ Evaluación de requisitos. Lua PURO: no llama a la API de WoW.
 Evaluate(quest, player, provider) -> result
 
   quest    : quest normalizado (ver CLAUDE.md)
-  player   : objeto con GetLevel, GetRaceId, GetClassId, GetFaction, IsQuestCompleted,
+  player   : objeto con GetLevel, GetRaceId, GetClassId, GetFaction, IsQuestCompleted, IsQuestInLog (opcional),
              GetSkill, GetSkillName, GetReputation, GetFactionName  (Game/PlayerState.lua o un mock)
   provider : proveedor compuesto (para resolver nombres y la cadena de misiones previas)
 
 result = {
   quest       = quest,
   alreadyDone = bool|nil,
+  inLog       = bool|nil,               -- ya está en el registro de misiones
+
   status      = true | false | nil      -- nil = algún requisito desconocido y ninguno fallido
   checks      = { {kind=..., ok=true|false|nil, ...datos...}, ... },
   chain       = nodo raíz del árbol de misiones previas (ver buildChain)
@@ -218,6 +220,11 @@ function Requirements.Evaluate(quest, player, provider)
         status = all(states),
         chain = Requirements.BuildChain(quest.id, provider, player),
     }
+    -- true si ya está en el registro: el juego dejó aceptarla, así que cualquier [X] es un dato dudoso.
+    -- (if explícito: `f() or nil` convertiría un false en nil)
+    if player.IsQuestInLog then
+        result.inLog = player.IsQuestInLog(quest.id)
+    end
     if quest.breadcrumbOf then
         result.breadcrumbOf = { id = quest.breadcrumbOf, name = questName(provider, quest.breadcrumbOf) }
     end

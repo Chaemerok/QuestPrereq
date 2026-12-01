@@ -46,6 +46,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   QuestPrereq.toc
   Core.lua                   ← namespace, eventos, slash commands (/qp, /questprereq)
   Locales/                   ← enUS (base) + esES
+  Data/Overrides.lua         ← correcciones propias (razas, nombres) aplicadas sobre cualquier proveedor
   Data/Provider.lua          ← interfaz + registro de proveedores (prioridad)
   Data/QuestieDBProvider.lua ← adaptador sobre la librería QuestieDB
   Data/StaticProvider.lua    ← proveedor con datos propios

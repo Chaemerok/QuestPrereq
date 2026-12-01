@@ -30,7 +30,8 @@ function M.fakeProvider(quests)
     return p
 end
 
---- Jugador falso. opts: level, race, class, faction, completed = {ids}, skills = {[id]=v}, reps = {[id]=v}
+--- Jugador falso. opts: level, race, class, faction, completed = {ids}, inLog = {ids},
+--- skills = {[id]=v}, reps = {[id]=v}
 function M.fakePlayer(opts)
     opts = opts or {}
     local completed = {}
@@ -43,6 +44,13 @@ function M.fakePlayer(opts)
         IsQuestCompleted = function(id)
             if opts.unknownQuests then return nil end
             return completed[id] == true
+        end,
+        IsQuestInLog = function(id)
+            if opts.unknownQuests then return nil end
+            for _, logId in ipairs(opts.inLog or {}) do
+                if logId == id then return true end
+            end
+            return false
         end,
         GetSkill = function(id) return (opts.skills or {})[id] or 0 end,
         GetSkillName = function(id) return "skill" .. id end,

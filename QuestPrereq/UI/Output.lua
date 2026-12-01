@@ -72,6 +72,8 @@ function Output.ToLines(result)
 
     if result.alreadyDone then
         lines[#lines + 1] = "  " .. ICON[true] .. " " .. L["ALREADY_DONE"]
+    elseif result.inLog then
+        lines[#lines + 1] = "  " .. ICON[true] .. " " .. L["IN_LOG"]
     end
 
     for _, c in ipairs(result.checks) do
@@ -92,7 +94,12 @@ function Output.ToLines(result)
         lines[#lines + 1] = "  " .. L["REQ_BREADCRUMB"]:format(result.breadcrumbOf.name)
     end
 
-    if result.status == true then
+    if result.inLog and not result.alreadyDone then
+        -- El juego ya dejó aceptarla: un [X] aquí es un dato incorrecto, no un requisito real.
+        if result.status == false then
+            lines[#lines + 1] = "|cffffff00" .. L["IN_LOG_DATA_WARNING"] .. "|r"
+        end
+    elseif result.status == true then
         lines[#lines + 1] = "|cff00ff00" .. L["CAN_ACCEPT"] .. "|r"
     elseif result.status == false then
         lines[#lines + 1] = "|cffff3333" .. L["CANNOT_ACCEPT"] .. "|r"
