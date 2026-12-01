@@ -138,6 +138,93 @@ function ns:CardFor(questId, memo)
     return card
 end
 
+--- Construye en segundo plano (por tramos, un tramo por frame) el índice misión → objetos de QuestieDB
+--- y, al terminar, repinta la ficha abierta.
+local REWARD_INDEX_BUDGET = 2000
+local indexing = false
+function ns:EnsureRewardIndex()
+    local provider = ns.Provider.GetActive()
+    if indexing or not (provider and provider.RewardIndexStep) then return end
+    indexing = true
+    local function step()
+        if provider:RewardIndexStep(REWARD_INDEX_BUDGET) then
+            indexing = false
+            if ns.MainFrame and ns.MainFrame.RefreshDetail then ns.MainFrame:RefreshDetail() end
+        else
+            C_Timer.After(0, step)
+        end
+    end
+    step()
+end
+
+--- Filas de la ficha (objetivos y recompensas) de una misión. Pide al servidor los datos que falten:
+--- cuando llegan (QUEST_DATA_LOAD_RESULT / ITEM_DATA_LOAD_RESULT) la ventana vuelve a pintar la ficha.
+--- Cada misión y cada objeto se piden UNA vez por sesión: si no, repintar → pedir → evento → repintar
+--- sería un bucle.
+local requestedQuests, requestedItems = {}, {}
+local MAX_QUEST_REQUESTS = 3
+function ns:DetailRows(questId)
+    local provider = ns.Provider.GetActive()
+    local quest = provider and provider:GetQuest(questId)
+    local P = ns.PlayerState
+    if not requestedQuests[questId] then
+        requestedQuests[questId] = 1
+        P.RequestQuestData(questId)
+    end
+    local rewards = P.GetQuestRewards(questId)
+    -- objetos de recompensa aún sin datos: se vuelve a pedir la misión, con tope (evita el bucle)
+    if rewards.pending and requestedQuests[questId] < MAX_QUEST_REQUESTS then
+        requestedQuests[questId] = requestedQuests[questId] + 1
+        P.RequestQuestData(questId)
+    end
+    for _, list in ipairs({ rewards.items or {}, rewards.choices or {} }) do
+        for _, it in ipairs(list) do
+            if it.id and not it.name and not requestedItems[it.id] then
+                requestedItems[it.id] = true
+                P.RequestItemData(it.id)
+            end
+        end
+    end
+    -- El juego no da objetos de muchas misiones fuera del registro: se buscan en QuestieDB.
+    if not (rewards.items or rewards.choices) and provider and provider.GetQuestRewardItems then
+        local db = provider:GetQuestRewardItems(questId)
+        if db and not db.ready then
+            ns:EnsureRewardIndex()
+            db = provider:GetQuestRewardItems(questId)
+        end
+        if db and db.ready then
+            rewards.dbItems = db.items
+        elseif db then
+            rewards.dbLoading = true
+        end
+    end
+    local function entityName(method)
+        return function(id)
+            local e = provider and provider[method] and provider[method](provider, id)
+            return e and e.name
+        end
+    end
+    local details = provider and provider.GetQuestDetails and provider:GetQuestDetails(questId)
+    -- dónde se consigue (y, si la inicia un objeto, quién lo suelta) y dónde se entrega
+    local starts = quest and ns.Starters.Describe(quest, provider, P) or {}
+    for _, s in ipairs(starts) do
+        if s.kind == "item" and provider and provider.GetItemSources then
+            local src = provider:GetItemSources(s.id)
+            if src then s.drops = ns.Starters.Describe({ starters = src }, provider, P) end
+        end
+    end
+    local ends = details and details.enders and ns.Starters.Describe({ starters = details.enders }, provider, P) or {}
+    return ns.Output.DetailRows(quest, details, rewards, P.GetQuestProgress(questId), {
+            where = { starts = starts, ends = ends },
+            itemIcon = P.GetItemIcon,
+            npcName = entityName("GetNpc"),
+            objectName = entityName("GetObject"),
+            itemName = function(id) return provider and provider:GetItemName(id) end,
+            factionName = P.GetFactionName,
+            money = P.FormatMoney,
+        })
+end
+
 --- Texto de una coincidencia para listas: "[icono] Nombre (nivel) [id] - Zona".
 function ns:MatchText(m)
     local text = ("%s %s (%s) [%d]"):format(ns.Output.StatusIcon(self:QuestStatus(m.id)),

@@ -15,6 +15,12 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:GetObject(id)       -> { id, name, zoneId, spawns } | nil
     provider:GetItemName(id)     -> string | nil
     provider:GetZoneAliases(id)  -> { "nombre en inglés", ... } | nil   (AreaId → nombres para buscar)
+    provider:GetQuestDetails(id) -> { objectivesText = {líneas}, objectives = {{kind, id, text}, ...} } | nil
+                                    kind: "npc" | "object" | "item" | "rep" (factionId, value) | "spell"
+                                    (itemId) | "event" (solo texto). Para la ficha; no va en GetQuest.
+    provider:RewardIndexStep(n)  -> boolean  (construye por tramos el índice misión → objetos; true = listo)
+    provider:GetQuestRewardItems(id) -> { ready = bool, items = {itemIds} | nil }
+    provider:GetItemSources(id)  -> { npcs = {ids}, objects = {ids} } | nil   (quién suelta un objeto)
 
 La lógica (Logic/) solo usa el proveedor COMPUESTO que devuelve Provider.GetActive(),
 que consulta los proveedores disponibles por orden de prioridad.
@@ -76,7 +82,8 @@ local function buildComposite(list)
     end
 
     -- Métodos opcionales: el primer proveedor que los tenga y devuelva algo.
-    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName", "GetZoneAliases" }) do
+    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName", "GetZoneAliases", "GetQuestDetails",
+                            "GetQuestRewardItems", "RewardIndexStep", "GetItemSources" }) do
         composite[method] = function(self, id)
             for _, p in ipairs(self.providers) do
                 if p[method] then

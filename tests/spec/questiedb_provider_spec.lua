@@ -22,6 +22,22 @@ describe("QuestieDBProvider", function()
         },
         [20] = { name = "Skyborne", requiredRaces = 4294967296 + 8589934592, zoneOrSort = -82 }, -- 95 + 96
         [21] = { name = "" },
+        -- ficha (src/types/General.t.lua): objectives posicional, triggerEnd {texto, spawns}
+        [30] = {
+            name = "Con objetivos",
+            objectivesText = { "Mata 10 buitres y trae 3 piedras.", "" },
+            objectives = {
+                { { 1001, nil, 0 }, { 0, "id 0 se ignora", 0 } },  -- [1] criaturas
+                { { 2001, "Abre el cofre", 0 } },                 -- [2] objetos
+                { { 3001, nil, 0 } },                             -- [3] ítems
+                { 529, 3000 },                                    -- [4] reputación
+                { { { 1002, 1003 }, 1004, "Explora", 0 } },        -- [5] créditos
+                { { 555, "Usa el bastón", 3002 } },               -- [6] hechizos
+            },
+            triggerEnd = { "Llega a la cima", { [12] = { { 45, 60 } } } },
+            finishedBy = { { 500 }, {} },
+        },
+        [31] = { name = "Sin objetivos", objectives = {} },
     }
 
     local function load(lib)
@@ -145,6 +161,73 @@ describe("QuestieDBProvider", function()
         assert.is_nil(seen[21])                   -- nombre vacío se omite
     end)
 
+    describe("GetQuestDetails", function()
+        before_each(function()
+            load(H.fakeQuestieDB(quests))
+            ns.Provider.Initialize()
+        end)
+
+        it("normaliza textos y objetivos posicionales", function()
+            local d = P:GetQuestDetails(30)
+            assert.are.same({ "Mata 10 buitres y trae 3 piedras." }, d.objectivesText)
+            assert.are.same({
+                { kind = "npc", id = 1001 },
+                { kind = "object", id = 2001, text = "Abre el cofre" },
+                { kind = "item", id = 3001 },
+                { kind = "rep", factionId = 529, value = 3000 },
+                { kind = "npc", id = 1004, text = "Explora" },
+                { kind = "spell", id = 555, text = "Usa el bastón", itemId = 3002 },
+                { kind = "event", text = "Llega a la cima" },
+            }, d.objectives)
+        end)
+
+        it("finishedBy → enders (quién recoge la misión)", function()
+            assert.are.same({ npcs = { 500 } }, P:GetQuestDetails(30).enders)
+            assert.is_nil(P:GetQuestDetails(31).enders)
+        end)
+
+        it("sin objetivos ({}) → nil; ID desconocido → nil", function()
+            local d = P:GetQuestDetails(31)
+            assert.is_nil(d.objectives)
+            assert.is_nil(d.objectivesText)
+            assert.is_nil(P:GetQuestDetails(999))
+        end)
+
+        it("el compuesto la reenvía", function()
+            assert.are.equal(1001, ns.Provider.GetActive():GetQuestDetails(30).objectives[1].id)
+        end)
+    end)
+
+    describe("índice de objetos de recompensa", function()
+        before_each(function()
+            load(H.fakeQuestieDB(quests, { items = {
+                [701] = { name = "Espada", questRewards = { 30, 31 } },
+                [702] = { name = "Escudo", questRewards = { 30 } },
+                [703] = { name = "Nada" },
+                [704] = { name = "Poción", questRewards = { 31 } },
+            } }))
+            P._ResetRewardIndex()
+            ns.Provider.Initialize()
+        end)
+
+        it("se construye por tramos y luego responde misión → objetos", function()
+            assert.is_false(P:GetQuestRewardItems(30).ready)
+            assert.is_false(P:RewardIndexStep(2))   -- 701, 702
+            assert.is_false(P:GetQuestRewardItems(30).ready)
+            assert.is_true(P:RewardIndexStep(2))    -- 703, 704
+            assert.are.same({ ready = true, items = { 701, 702 } }, P:GetQuestRewardItems(30))
+            assert.are.same({ 701, 704 }, P:GetQuestRewardItems(31).items)
+            assert.is_nil(P:GetQuestRewardItems(10).items)
+            assert.is_true(P:RewardIndexStep(2))    -- ya completo
+        end)
+
+        it("el compuesto lo reenvía", function()
+            local c = ns.Provider.GetActive()
+            while not c:RewardIndexStep(1) do end
+            assert.are.same({ 701, 702 }, c:GetQuestRewardItems(30).items)
+        end)
+    end)
+
     describe("NPC, objetos e ítems", function()
         before_each(function()
             load(H.fakeQuestieDB(quests, {
@@ -154,7 +237,8 @@ describe("QuestieDBProvider", function()
                     [501] = { name = "Sin datos", zoneID = 0, spawns = {} },
                 },
                 objects = { [600] = { name = "Huevo", zoneID = 0, spawns = { [1] = { { 10, 20 } } } } },
-                items = { [700] = { name = "Carta arrugada" } },
+                items = { [700] = { name = "Carta arrugada" },
+                          [701] = { name = "Colmillo", npcDrops = { 500 }, objectDrops = { 600 } } },
             }))
             ns.Provider.Initialize()
         end)
@@ -169,6 +253,12 @@ describe("QuestieDBProvider", function()
             assert.is_nil(n.zoneId)
             assert.is_nil(n.spawns)
             assert.is_nil(P:GetNpc(999))
+        end)
+
+        it("GetItemSources: quién suelta un objeto", function()
+            assert.are.same({ npcs = { 500 }, objects = { 600 } }, P:GetItemSources(701))
+            assert.is_nil(P:GetItemSources(700))
+            assert.is_nil(P:GetItemSources(999))
         end)
 
         it("GetObject y GetItemName", function()

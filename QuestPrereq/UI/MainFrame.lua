@@ -9,6 +9,8 @@ Ventana principal: dos paneles.
                 Requisitos  → filas de Output.ToRows (árbol de texto plegable con [+]/[-])
                 Árbol       → diagrama de cajas y líneas (disposición en UI/TreeLayout.lua, pura)
                 ¿Qué falta? → filas de Output.PlanRows
+                Ficha       → objetivos y recompensas (Output.DetailRows vía ns:DetailRows)
+              En el Árbol, clic derecho en una caja abre su ficha en un panel lateral (sin tapar el árbol).
               y botones "<" (volver) y "Wowhead" (URL para copiar).
 
 Al abrir una misión NO completada que tiene misiones previas se muestra directamente el Árbol.
@@ -29,7 +31,7 @@ local unpack = unpack or table.unpack -- luacheck: ignore 143 (WoW es 5.1; los t
 
 -- Medidas
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 380, 1800, 1200   -- límites al redimensionar
-local MIN_LEFT, MIN_RIGHT = 180, 320                       -- anchura mínima de cada panel
+local MIN_LEFT, MIN_RIGHT = 180, 430                       -- anchura mínima de cada panel
 local MARGIN, GAP, TOP = 10, 8, 28                         -- márgenes, hueco del separador, barra de título
 local FONT_BUMP = 1                                        -- puntos de letra por encima de las del juego
 local ROW_HEIGHT = 18
@@ -78,7 +80,12 @@ local searchTimer
 -- Estado
 local matchState = { kind = "hint" }   -- kind: "hint" | "message" | "matches"
 local view = nil                        -- { questId, result, expanded, plan, layout }
-local currentTab = "reqs"               -- "reqs" | "tree" | "plan"
+local currentTab = "reqs"               -- "reqs" | "tree" | "plan" | "info"
+local infoView, sideView, sidePanel     -- ficha: pestaña y panel lateral del árbol
+local DETAIL_ROW_H, ICON_SIZE, SIDE_W = 24, 24, 380
+-- Ficha: puntos de letra sobre GameFontHighlight (texto) y para los títulos de sección
+local DETAIL_FONT_BUMP, DETAIL_HEADER_BUMP = 2, 5
+local WOWHEAD_W, WOWHEAD_H = 30, 20
 local history = {}
 
 --- FontString con la plantilla del juego y FONT_BUMP puntos más (GetFont/SetFont verificadas; sin
@@ -323,6 +330,156 @@ local function renderRows()
 end
 
 ---------------------------------------------------------------------------
+-- Ficha (objetivos y recompensas): pestaña "Ficha" y panel lateral del árbol
+---------------------------------------------------------------------------
+--- Ficha en un scroll: { scroll, content, pool }. Filas de altura variable (el texto se parte).
+local function createDetailView(parent)
+    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(1, 1)
+    scroll:SetScrollChild(content)
+    return { scroll = scroll, content = content, pool = {} }
+end
+
+local function onDetailEnter(self)
+    local row = self.data
+    if not (row and row.itemId) then return end
+    -- GameTooltip:SetHyperlink("item:ID") verificada: vale para cualquier objeto (pide los datos si no están).
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink("item:" .. row.itemId)
+    GameTooltip:Show()
+end
+
+local function getDetailRow(dv, i)
+    local b = dv.pool[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, dv.content)
+    b:SetScript("OnEnter", onDetailEnter)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(ICON_SIZE, ICON_SIZE)
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.fontPath, b.fontSize, b.fontFlags = b.label:GetFont()
+    b.label:SetJustifyH("LEFT")
+    b.label:SetJustifyV("TOP")
+    b.label:SetWordWrap(true)
+    local wh = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
+    wh:SetSize(WOWHEAD_W, WOWHEAD_H)
+    wh:SetText("W")
+    wh:SetScript("OnClick", function(self)
+        local row = self:GetParent().data
+        if row and row.link then MainFrame:ShowURL(ns.Output.WowheadURL(row.link.id, row.link.kind)) end
+    end)
+    wh:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L["DETAIL_WOWHEAD"])
+        GameTooltip:Show()
+    end)
+    wh:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b.wowhead = wh
+    dv.pool[i] = b
+    return b
+end
+
+local ROW_COLOR = { header = "|cffffd100", note = "|cff999999", text = "|cffcccccc" }
+
+--- Pinta las filas de una ficha. width = anchura útil del contenido.
+local function renderDetail(dv, rows, width)
+    dv.content:SetWidth(width)
+    local y = 0
+    for i, row in ipairs(rows) do
+        local b = getDetailRow(dv, i)
+        b.data = row
+        if row.kind == "header" and i > 1 then y = y + 12 end
+        if b.fontPath and b.fontSize then
+            local bump = (row.kind == "header") and DETAIL_HEADER_BUMP or DETAIL_FONT_BUMP
+            b.label:SetFont(b.fontPath, b.fontSize + bump, b.fontFlags or "")
+        end
+        local x = 4 + (row.depth or 0) * (INDENT + 4)
+        if row.texture then
+            b.icon:SetTexture(row.texture)
+            b.icon:ClearAllPoints()
+            b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", x, -1)
+            b.icon:Show()
+            x = x + ICON_SIZE + 6
+        end
+        if not row.texture then b.icon:Hide() end
+        local maxW = math.max(40, width - x - (row.link and (WOWHEAD_W + 8) or 4))
+        b.label:ClearAllPoints()
+        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", x, row.texture and -5 or -3)
+        b.label:SetWidth(maxW)
+        local color = ROW_COLOR[row.kind]
+        b.label:SetText(color and (color .. row.text .. "|r") or row.text)
+        local textH = (b.label:GetStringHeight() or 0) + (row.texture and 10 or 6)
+        local h = math.max(row.texture and (ICON_SIZE + 4) or DETAIL_ROW_H, textH)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", dv.content, "TOPLEFT", 0, -y)
+        b:SetSize(width, h)
+        -- el botón W va justo detrás del texto (o a la derecha si el texto ocupa toda la línea)
+        b.wowhead:ClearAllPoints()
+        local textW = b.label:GetStringWidth() or maxW
+        b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", x + math.min(textW, maxW) + 8, row.texture and -3 or -1)
+        b.wowhead:SetShown(row.link ~= nil)
+        b:Show()
+        y = y + h
+    end
+    for i = #rows + 1, #dv.pool do dv.pool[i]:Hide() end
+    dv.content:SetHeight(math.max(1, y))
+end
+
+--- Filas de la ficha de la pestaña o del panel lateral (también las usan los tests).
+function MainFrame:GetDetailRows(which)
+    if not view then return {} end
+    local id = (which == "side") and view.sideId or view.questId
+    if not id then return {} end
+    return ns:DetailRows(id)
+end
+
+local function renderSide()
+    if not (view and view.sideId and currentTab == "tree") then
+        sidePanel:Hide()
+        return
+    end
+    local provider = ns.Provider.GetActive()
+    local name = provider and provider:GetQuestName(view.sideId) or ("#" .. view.sideId)
+    sidePanel.title:SetText(("%s %s"):format(ns.Output.StatusIcon(ns:QuestStatus(view.sideId)), name))
+    renderDetail(sideView, MainFrame:GetDetailRows("side"), SIDE_W - 34)
+    sidePanel:Show()
+end
+
+--- Abre (o cierra, si ya estaba abierta) la ficha de una misión en el panel lateral del árbol.
+function MainFrame:ShowDetail(questId)
+    if not view or InCombatLockdown() then return end
+    if view.sideId == questId and sidePanel:IsShown() then questId = nil end
+    view.sideId = questId
+    sideView.scroll:SetVerticalScroll(0)
+    renderSide()
+end
+
+function MainFrame:GetSideQuest()
+    return view and sidePanel and sidePanel:IsShown() and view.sideId or nil
+end
+
+--- Repinta la ficha visible (pestaña o panel lateral), p.ej. cuando termina el índice de recompensas.
+function MainFrame:RefreshDetail()
+    if not (frame and frame:IsShown() and view) then return end
+    if currentTab == "info" then renderDetail(infoView, MainFrame:GetDetailRows("info"), rightW - 40) end
+    if MainFrame:GetSideQuest() then renderSide() end
+end
+
+-- Los datos de misiones y objetos llegan del servidor más tarde: se repinta la ficha visible.
+local refreshPending = false
+local function onDataLoaded()
+    if refreshPending or not (frame and frame:IsShown() and view) then return end
+    if currentTab ~= "info" and not MainFrame:GetSideQuest() then return end
+    refreshPending = true
+    C_Timer.After(0.2, function()
+        refreshPending = false
+        MainFrame:RefreshDetail()
+    end)
+end
+
+---------------------------------------------------------------------------
 -- Panel derecho: diagrama
 ---------------------------------------------------------------------------
 local function nodeColors(node)
@@ -364,19 +521,25 @@ local function onNodeEnter(self)
         if s then GameTooltip:AddLine(L["STARTED_BY"] .. " " .. ns.Output.DescribeStarter(s), 0.8, 0.8, 0.8, true) end
     end
     if node.kind ~= "target" then GameTooltip:AddLine(L["TREE_CLICK"], 0.5, 0.8, 1) end
+    GameTooltip:AddLine(L["TREE_RIGHT_CLICK"], 0.5, 0.8, 1)
     GameTooltip:Show()
 end
 
-local function onNodeClick(self)
+local function onNodeClick(self, button)
     local node = self.node
-    if node and node.kind ~= "any" and node.kind ~= "target" then MainFrame:OpenQuest(node.id, true) end
+    if not node or node.kind == "any" then return end
+    if button == "RightButton" then
+        MainFrame:ShowDetail(node.id)
+    elseif node.kind ~= "target" then
+        MainFrame:OpenQuest(node.id, true)
+    end
 end
 
 local function getNodeBox(i)
     local box = nodePool[i]
     if box then return box end
     box = CreateFrame("Button", nil, treeCanvas, "BackdropTemplate")
-    box:RegisterForClicks("LeftButtonUp")
+    box:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     box:SetScript("OnClick", onNodeClick)
     box:SetScript("OnEnter", onNodeEnter)
     box:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -400,6 +563,8 @@ local function getLine(i)
     return line
 end
 
+local treeViewSize, centerPan -- se definen más abajo (las usa renderTree)
+
 local function treeOptions()
     return { route = ns.db.treeRoute == true, hideNotAllowed = ns.db.treeAllVariants ~= true }
 end
@@ -417,6 +582,21 @@ local function treeSize(layout)
            layout.rows * ROW_H - (ROW_H - NODE_H) + TREE_PAD * 2
 end
 
+--- Tamaño visible del panel del diagrama.
+treeViewSize = function()
+    return treeScroll:GetWidth() or (rightW - 8), treeScroll:GetHeight() or 1
+end
+
+--- Desplazamiento que centra el diagrama: centrado en horizontal; en vertical, centrado si cabe y,
+--- si no, pegado arriba (se empieza por las primeras previas).
+centerPan = function(layout)
+    local w, h = treeSize(layout)
+    local zoom = view.zoom or 1
+    local vw, vh = treeViewSize()
+    view.panX = (vw - w * zoom) / 2
+    view.panY = math.max(0, (vh - h * zoom) / 2)
+end
+
 --- Zoom que hace caber el diagrama en el panel (entre FIT_MIN_ZOOM y 1).
 local function fitZoom(layout)
     local w, h = treeSize(layout)
@@ -431,16 +611,18 @@ local function renderTree()
     view.zoom = view.zoom or fitZoom(layout)
     local zoom = view.zoom
     local contentW, contentH = treeSize(layout)
-    local viewW, viewH = treeScroll:GetWidth() or (rightW - 8), treeScroll:GetHeight() or 1
-    -- centrar en horizontal si cabe (en unidades del lienzo, que está escalado)
-    local offsetX = TREE_PAD + math.max(0, (viewW / zoom - contentW) / 2)
+    local viewW, viewH = treeViewSize()
+    if not view.panX then centerPan(layout) end
+    -- Desplazamiento libre: el scroll no se mueve (solo recorta); el lienzo escalado se coloca con
+    -- view.panX/panY (píxeles sin escalar). Los desplazamientos de SetPoint van en unidades del lienzo.
+    treeContent:SetSize(math.max(1, viewW), math.max(1, viewH))
     treeCanvas:SetScale(zoom)
-    treeCanvas:SetSize(math.max(contentW, viewW / zoom), math.max(contentH, 1))
-    -- el hijo del scroll NO se escala: se le da el tamaño ya escalado
-    treeContent:SetSize(math.max(contentW * zoom, viewW), math.max(contentH * zoom, viewH))
+    treeCanvas:SetSize(math.max(1, contentW), math.max(1, contentH))
+    treeCanvas:ClearAllPoints()
+    treeCanvas:SetPoint("TOPLEFT", treeContent, "TOPLEFT", view.panX / zoom, -view.panY / zoom)
 
     local function center(col, row)
-        return offsetX + col * COL_W + NODE_W / 2, TREE_PAD + row * ROW_H + NODE_H / 2
+        return TREE_PAD + col * COL_W + NODE_W / 2, TREE_PAD + row * ROW_H + NODE_H / 2
     end
 
     for i, node in ipairs(layout.nodes) do
@@ -498,19 +680,38 @@ local function renderTree()
     end
 end
 
--- Arrastrar el fondo del diagrama para moverse; la rueda desplaza en vertical; Ctrl+rueda hace zoom.
-local function clampScroll(sf, h, v)
-    h = math.max(0, math.min(h, sf:GetHorizontalScrollRange()))
-    v = math.max(0, math.min(v, sf:GetVerticalScrollRange()))
-    sf:SetHorizontalScroll(h)
-    sf:SetVerticalScroll(v)
+-- Arrastrar el fondo del diagrama para moverse (sin límites: puede salir de la vista; el botón
+-- "Centrar" lo devuelve); la rueda desplaza en vertical; Ctrl+rueda hace zoom.
+local function setPan(x, y)
+    if not view then return end
+    view.panX, view.panY = x, y
+    local zoom = view.zoom or 1
+    treeCanvas:ClearAllPoints()
+    treeCanvas:SetPoint("TOPLEFT", treeContent, "TOPLEFT", x / zoom, -y / zoom)
 end
 
 local function onTreeDragUpdate(sf)
     local x, y = GetCursorPosition()
     local scale = sf:GetEffectiveScale()
     local d = sf.drag
-    clampScroll(sf, d.h - (x - d.x) / scale, d.v + (y - d.y) / scale)
+    setPan(d.px + (x - d.x) / scale, d.py - (y - d.y) / scale)
+end
+
+--- Desplazamiento actual del diagrama (también lo usan los tests).
+function MainFrame:GetPan()
+    return view and view.panX, view and view.panY
+end
+
+--- Mueve el diagrama a mano (tests y arrastre).
+function MainFrame:SetPan(x, y)
+    setPan(x, y)
+end
+
+--- Vuelve a centrar el diagrama (sin cambiar el zoom).
+function MainFrame:CenterTree()
+    if not view or not treeScroll then return end
+    centerPan(self:GetTreeLayout())
+    renderTree()
 end
 
 --- Cambia el zoom manteniendo el centro de lo que se ve. z = nil → ajustar al panel.
@@ -520,12 +721,14 @@ function MainFrame:SetZoom(z)
     local old = view.zoom or 1
     if z == nil then z = fitZoom(layout) end
     z = math.max(MIN_ZOOM, math.min(MAX_ZOOM, z))
-    local vw, vh = treeScroll:GetWidth() or 0, treeScroll:GetHeight() or 0
-    local cx = (treeScroll:GetHorizontalScroll() + vw / 2) / old
-    local cy = (treeScroll:GetVerticalScroll() + vh / 2) / old
+    local vw, vh = treeViewSize()
+    if view.panX == nil then centerPan(layout) end
+    -- punto del lienzo que está en el centro de la vista; tras el zoom sigue en el centro
+    local cx = (vw / 2 - view.panX) / old
+    local cy = (vh / 2 - view.panY) / old
     view.zoom = z
+    view.panX, view.panY = vw / 2 - cx * z, vh / 2 - cy * z
     renderTree()
-    clampScroll(treeScroll, cx * z - vw / 2, cy * z - vh / 2)
 end
 
 function MainFrame:GetZoom()
@@ -580,13 +783,22 @@ function MainFrame:Render()
     renderList()
     updateHeader()
     local showTree = view ~= nil and currentTab == "tree"
-    rowScroll:SetShown(view ~= nil and not showTree)
+    local showInfo = view ~= nil and currentTab == "info"
+    rowScroll:SetShown(view ~= nil and not showTree and not showInfo)
+    infoView.scroll:SetShown(showInfo)
     treeScroll:SetShown(showTree)
     treeHint:SetShown(showTree)
     treeTools:SetShown(showTree)
     if view then
-        if showTree then renderTree() else renderRows() end
+        if showTree then
+            renderTree()
+        elseif showInfo then
+            renderDetail(infoView, MainFrame:GetDetailRows("info"), rightW - 40)
+        else
+            renderRows()
+        end
     end
+    renderSide()
     if copyBox:IsShown() and (not view or copyBox.questId ~= view.questId) then copyBox:Hide() end
 end
 
@@ -604,8 +816,10 @@ local function setView(questId, result)
     view = { questId = questId, result = result, expanded = {} }
     currentTab = defaultTab(result)
     rowScroll:SetVerticalScroll(0)
+    infoView.scroll:SetVerticalScroll(0)
     treeScroll:SetHorizontalScroll(0)
     treeScroll:SetVerticalScroll(0)
+    view.panX, view.panY = nil, nil
 end
 
 --- Muestra una misión. pushHistory: guardar la actual para el botón "<".
@@ -640,6 +854,7 @@ function MainFrame:SetTab(name)
     if not view or InCombatLockdown() then return end
     currentTab = name
     rowScroll:SetVerticalScroll(0)
+    infoView.scroll:SetVerticalScroll(0)
     self:Render()
 end
 
@@ -691,9 +906,15 @@ function MainFrame:ShowLink(questId)
     if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
     if not frame then self:Create() end
     if not view or view.questId ~= questId then self:OpenQuest(questId) end
-    local url = ns.Output.WowheadURL(questId)
+    self:ShowURL(ns.Output.WowheadURL(questId))
+end
+
+--- Muestra una URL en el cuadro de copiar (WoW no deja abrir el navegador ni escribir en el portapapeles).
+function MainFrame:ShowURL(url)
+    if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
+    if not frame then self:Create() end
     copyBox.url = url
-    copyBox.questId = questId
+    copyBox.questId = view and view.questId
     copyBox:SetText(url)
     copyBox:SetCursorPosition(0)
     copyBox:Show()
@@ -797,7 +1018,7 @@ end
 
 local function createTab(parent, name, text, anchor)
     local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    tab:SetSize(110, 24)
+    tab:SetSize(100, 24)
     if anchor then tab:SetPoint("LEFT", anchor, "RIGHT", 4, 0) end
     tab:SetBackdrop(BACKDROP)
     tab:RegisterForClicks("LeftButtonUp")
@@ -907,7 +1128,8 @@ function MainFrame:Create()
     local tReqs = createTab(right, "reqs", L["TAB_REQS"])
     tReqs:SetPoint("TOPLEFT", 8, -50)
     local tTree = createTab(right, "tree", L["TAB_TREE"], tReqs)
-    createTab(right, "plan", L["PLAN_BUTTON"], tTree)
+    local tPlan = createTab(right, "plan", L["PLAN_BUTTON"], tTree)
+    createTab(right, "info", L["TAB_INFO"], tPlan)
 
     -- Contenido: filas de texto
     rowScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
@@ -916,6 +1138,12 @@ function MainFrame:Create()
     rowContent = CreateFrame("Frame", nil, rowScroll)
     rowContent:SetSize(rightW - 40, 1)
     rowScroll:SetScrollChild(rowContent)
+
+    -- Contenido: ficha (pestaña)
+    infoView = createDetailView(right)
+    infoView.scroll:SetPoint("TOPLEFT", 6, -80)
+    infoView.scroll:SetPoint("BOTTOMRIGHT", -26, 36)
+    infoView.scroll:Hide()
 
     -- Contenido: diagrama (sin barras; se mueve arrastrando y con la rueda)
     treeScroll = CreateFrame("ScrollFrame", nil, right)
@@ -930,17 +1158,18 @@ function MainFrame:Create()
     treeCanvas:SetPoint("TOPLEFT")
     treeCanvas:SetSize(1, 1)
     treeScroll:EnableMouseWheel(true)
-    treeScroll:SetScript("OnMouseWheel", function(sf, delta)
+    treeScroll:SetScript("OnMouseWheel", function(_, delta)
         if IsControlKeyDown() then
             MainFrame:SetZoom((view and view.zoom or 1) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP))
         else
-            clampScroll(sf, sf:GetHorizontalScroll(), sf:GetVerticalScroll() - delta * 40)
+            if view and view.panX then setPan(view.panX, view.panY + delta * 40) end
         end
     end)
     treeScroll:SetScript("OnMouseDown", function(sf, button)
         if button ~= "LeftButton" then return end
         local x, y = GetCursorPosition()
-        sf.drag = { x = x, y = y, h = sf:GetHorizontalScroll(), v = sf:GetVerticalScroll() }
+        if not (view and view.panX) then return end
+        sf.drag = { x = x, y = y, px = view.panX, py = view.panY }
         sf:SetScript("OnUpdate", onTreeDragUpdate)
     end)
     treeScroll:SetScript("OnMouseUp", function(sf)
@@ -969,15 +1198,27 @@ function MainFrame:Create()
     zOne:SetScript("OnClick", function() MainFrame:SetZoom(1) end)
     local zFit = createButton(treeTools, "[ ]", 36)
     zFit:SetPoint("TOP", zOne, "BOTTOM", 0, -2)
-    zFit:SetScript("OnClick", function() MainFrame:SetZoom(nil) end)
+    zFit:SetScript("OnClick", function()
+        MainFrame:SetZoom(nil)
+        MainFrame:CenterTree()
+    end)
     zFit:SetScript("OnEnter", function(b)
         GameTooltip:SetOwner(b, "ANCHOR_LEFT")
         GameTooltip:AddLine(L["TREE_FIT"])
         GameTooltip:Show()
     end)
     zFit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local zCenter = createButton(treeTools, "C", 36)
+    zCenter:SetPoint("TOP", zFit, "BOTTOM", 0, -2)
+    zCenter:SetScript("OnClick", function() MainFrame:CenterTree() end)
+    zCenter:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L["TREE_CENTER"])
+        GameTooltip:Show()
+    end)
+    zCenter:SetScript("OnLeave", function() GameTooltip:Hide() end)
     treeTools.zoomText = newText(treeTools, "GameFontHighlightSmall")
-    treeTools.zoomText:SetPoint("TOP", zFit, "BOTTOM", 0, -4)
+    treeTools.zoomText:SetPoint("TOP", zCenter, "BOTTOM", 0, -4)
     treeTools.route = createButton(right, "", 150)
     treeTools.route:SetPoint("BOTTOMRIGHT", -8, 8)
     treeTools.route:SetScript("OnClick", function() toggleTreeOption("treeRoute") end)
@@ -986,6 +1227,34 @@ function MainFrame:Create()
     treeTools.variants:SetScript("OnClick", function() toggleTreeOption("treeAllVariants") end)
     treeTools.route:SetParent(treeTools)
     treeTools.variants:SetParent(treeTools)
+
+    -- Panel lateral del árbol: ficha de la caja pulsada con el botón derecho (a la izquierda del zoom).
+    sidePanel = CreateFrame("Frame", nil, right, "BackdropTemplate")
+    sidePanel:SetPoint("TOPRIGHT", treeScroll, "TOPRIGHT", -44, -2)
+    sidePanel:SetPoint("BOTTOMRIGHT", treeScroll, "BOTTOMRIGHT", -44, 2)
+    sidePanel:SetWidth(SIDE_W)
+    sidePanel:SetFrameLevel(treeScroll:GetFrameLevel() + 30)
+    sidePanel:SetBackdrop(BACKDROP)
+    sidePanel:SetBackdropColor(0.03, 0.03, 0.03, 0.97)
+    sidePanel:SetBackdropBorderColor(1, 0.82, 0)
+    sidePanel:EnableMouse(true) -- que los clics no lleguen al árbol de debajo
+    local sideClose = createButton(sidePanel, "X", 24)
+    sideClose:SetPoint("TOPRIGHT", -6, -6)
+    sideClose:SetScript("OnClick", function() MainFrame:ShowDetail(nil) end)
+    sidePanel.title = newText(sidePanel, "GameFontNormalLarge")
+    sidePanel.title:SetPoint("TOPLEFT", 10, -10)
+    sidePanel.title:SetPoint("RIGHT", sideClose, "LEFT", -4, 0)
+    sidePanel.title:SetJustifyH("LEFT")
+    sidePanel.title:SetWordWrap(false)
+    local sideHint = newText(sidePanel, "GameFontDisable")
+    sideHint:SetPoint("BOTTOMLEFT", 8, 6)
+    sideHint:SetPoint("BOTTOMRIGHT", -8, 6)
+    sideHint:SetJustifyH("LEFT")
+    sideHint:SetText(L["DETAIL_CLOSE_HINT"])
+    sideView = createDetailView(sidePanel)
+    sideView.scroll:SetPoint("TOPLEFT", 6, -36)
+    sideView.scroll:SetPoint("BOTTOMRIGHT", -26, 26)
+    sidePanel:Hide()
 
     -- Cuadro para copiar la URL (WoW no deja escribir en el portapapeles: el usuario hace Ctrl+C).
     copyBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
@@ -1002,6 +1271,11 @@ function MainFrame:Create()
     copyBox:SetScript("OnEnterPressed", closeCopy)
     copyBox:Hide()
     self.copyBox = copyBox
+
+    -- QUEST_DATA_LOAD_RESULT / ITEM_DATA_LOAD_RESULT verificados en warcraft.wiki.gg
+    frame:RegisterEvent("QUEST_DATA_LOAD_RESULT")
+    frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
+    frame:SetScript("OnEvent", onDataLoaded)
 
     createSplitter()
     createResizeGrip()

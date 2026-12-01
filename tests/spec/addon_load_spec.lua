@@ -39,6 +39,24 @@ describe("Carga completa del addon (mock)", function()
         assert.are.equal("Misión de QuestieDB", p:GetQuest(500).name)
     end)
 
+    it("ficha: si el juego no da objetos, salen los de QuestieDB (índice construido por tramos)", function()
+        local H = require("tests.helpers")
+        WoW.install({ level = 10 })
+        _G.LibQuestieDB = H.fakeQuestieDB({ [500] = { name = "Con premio", objectives = {} } },
+            { items = { [701] = { name = "Espada del héroe", questRewards = { 500 } }, [702] = { name = "Otra" } } })
+        ns = WoW.loadAddon()
+        ns.MainFrame:OpenQuest(500)
+        ns.MainFrame:SetTab("info")
+        local found
+        for _, r in ipairs(ns.MainFrame:GetDetailRows("info")) do
+            if r.itemId == 701 and r.text:find("Espada del héroe", 1, true) then found = r end
+        end
+        _G.LibQuestieDB = nil
+        assert(found, "falta el objeto de QuestieDB en la ficha")
+        assert.are.same({ kind = "item", id = 701 }, found.link)
+        assert.are.equal(100701, found.texture, "icono con C_Item.GetItemInfoInstant")
+    end)
+
     it("/qp <nombre> imprime requisitos en el chat", function()
         WoW.chat = {}
         _G.SlashCmdList.QUESTPREREQ("camino del guerrero")
@@ -180,12 +198,105 @@ describe("Carga completa del addon (mock)", function()
             assert.is_true(ns.MainFrame:GetZoom() > before)
         end)
 
+        it("el árbol se mueve libremente (también fuera de la vista) y 'C' lo vuelve a centrar", function()
+            ns.MainFrame:OpenQuest(900004)
+            local cx, cy = ns.MainFrame:GetPan()
+            assert(cx and cy, "sin desplazamiento inicial")
+            -- arrastrar muy lejos: no se limita
+            local sf = ns.MainFrame._TreeScroll()
+            WoW.cursor = { 0, 0 }
+            sf:GetScript("OnMouseDown")(sf, "LeftButton")
+            WoW.cursor = { 5000, -5000 }
+            sf:GetScript("OnUpdate")(sf)
+            sf:GetScript("OnMouseUp")(sf)
+            local x, y = ns.MainFrame:GetPan()
+            assert.are.equal(cx + 5000, x)
+            assert.are.equal(cy + 5000, y)
+            -- la rueda también mueve sin límite
+            sf:GetScript("OnMouseWheel")(sf, 1)
+            local _, y2 = ns.MainFrame:GetPan()
+            assert.are.equal(y + 40, y2)
+            ns.MainFrame:CenterTree()
+            local x3, y3 = ns.MainFrame:GetPan()
+            assert.are.equal(cx, x3)
+            assert.are.equal(cy, y3)
+        end)
+
+        it("el zoom mantiene el punto central de la vista", function()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetZoom(1)
+            ns.MainFrame:SetPan(100, 50)
+            ns.MainFrame:SetZoom(2)
+            local x, y = ns.MainFrame:GetPan()
+            local vw, vh = ns.MainFrame._TreeScroll():GetWidth(), ns.MainFrame._TreeScroll():GetHeight()
+            -- punto del lienzo en el centro antes = después
+            assert.are.equal((vw / 2 - 100) / 1, (vw / 2 - x) / 2)
+            assert.are.equal((vh / 2 - 50) / 1, (vh / 2 - y) / 2)
+        end)
+
         it("opciones del árbol: solo ruta sugerida recalcula la disposición", function()
             ns.MainFrame:OpenQuest(900004)
             local full = ns.MainFrame:GetTreeLayout()
             ns.MainFrame:ToggleTreeOption("treeRoute")
             assert.is_true(ns.db.treeRoute)
             assert.are_not.equal(full, ns.MainFrame:GetTreeLayout())
+        end)
+
+        it("pestaña Ficha: objetivos y recompensas de la misión abierta", function()
+            WoW.install({ level = 10, rewards = { [900004] = { xp = 1450, money = 300 } } })
+            ns = WoW.loadAddon()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("info")
+            local rows = ns.MainFrame:GetDetailRows("info")
+            local text = {}
+            for _, r in ipairs(rows) do text[#text + 1] = r.text end
+            text = table.concat(text, " | ")
+            assert(text:find(ns.L["DETAIL_OBJECTIVES"], 1, true), text)
+            assert(text:find("1450", 1, true), text)
+            -- fuera del registro el juego también da el dinero (comprobado en Forever)
+            assert(text:find(ns.L["DETAIL_REWARDS_LOG_ONLY"], 1, true), text)
+            assert(text:find("300c", 1, true), text)
+        end)
+
+        it("la ficha pide los datos de la misión al servidor una sola vez (sin bucle de repintado)", function()
+            local calls = 0
+            _G.C_QuestLog.RequestLoadQuestByID = function() calls = calls + 1 end
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("info")
+            ns.MainFrame:Render()
+            ns.MainFrame:Render()
+            assert.are.equal(1, calls)
+        end)
+
+        it("árbol: clic derecho en una caja abre su ficha al lado; en la misma la cierra", function()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("tree")
+            local box
+            for _, f in ipairs(WoW.frames) do
+                local n = rawget(f, "node")
+                if type(n) == "table" and n.id == 900002 then box = f end
+            end
+            assert(box, "falta la caja de 900002")
+            box.scripts.OnClick(box, "RightButton")
+            assert.are.equal(900002, ns.MainFrame:GetSideQuest())
+            assert.are.equal("tree", ns.MainFrame:GetTab(), "el clic derecho no navega")
+            box.scripts.OnClick(box, "RightButton")
+            assert.is_nil(ns.MainFrame:GetSideQuest())
+            -- clic izquierdo sigue navegando
+            box.scripts.OnClick(box, "LeftButton")
+            assert(ns.MainFrame:GetRows()[1].text:find("900002", 1, true))
+        end)
+
+        it("el panel lateral se cierra al cambiar de pestaña o de misión", function()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("tree")
+            ns.MainFrame:ShowDetail(900002)
+            assert.are.equal(900002, ns.MainFrame:GetSideQuest())
+            ns.MainFrame:SetTab("reqs")
+            assert.is_nil(ns.MainFrame:GetSideQuest())
+            ns.MainFrame:OpenQuest(900003)
+            ns.MainFrame:SetTab("tree")
+            assert.is_nil(ns.MainFrame:GetSideQuest())
         end)
 
         it("clic en una misión previa navega y '<' vuelve", function()

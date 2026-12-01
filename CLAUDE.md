@@ -32,6 +32,18 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 - Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
 - Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
 - Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla), `zoneOrSort` (>0 AreaId de zona/mazmorra/banda; <0 categoría, sin enum público), `reputationReward`.
+- Ficha (`GetQuestDetails`, solo al abrirla): `objectivesText` (localizado) y `objectives` posicional
+  (`src/types/General.t.lua`): `[1]` criaturas `{npcId, texto?, icono}`, `[2]` objetos, `[3]` ítems, `[4]` reputación
+  `{factionId, valor}`, `[5]` créditos `{npcIds[], npcId, texto?, icono}`, `[6]` hechizos `{spellId, texto?, itemId}`;
+  `triggerEnd` `{texto, spawns}`, `finishedBy` `{[1]=npcIds, [2]=objectIds}` (quién la recoge). **No hay cantidad
+  requerida** (sale en el texto o en el registro). Quién suelta un objeto: `Item.GetAll(id, {"npcDrops","objectDrops"})`.
+- Iconos de objetos: `C_Item.GetItemInfoInstant(id)` (5.º valor; no consulta al servidor).
+- Recompensas de dinero/XP/objetos: del juego (`PlayerState.GetQuestRewards`, tras `C_QuestLog.RequestLoadQuestByID`).
+  Comprobado en Forever con misiones FUERA del registro: XP y dinero sí (la wiki dice que el dinero da 0: en Forever
+  no), `GetNumQuestLogRewards` también, pero para muchas misiones fuera del registro da 0 objetos (89053).
+  Plan B: índice inverso misión → objetos con `LibQuestieDB.Item.GetAllIds()` + `Item.questRewards(id)`, construido
+  por tramos de 2000 objetos por frame (`RewardIndexStep`, `ns:EnsureRewardIndex`); no distingue fijos de "elige uno"
+  y en Forever está incompleto (89053 da 3 objetos y QuestieDB solo conoce 1).
 - La API pública de QuestieDB NO tiene recompensas de objetos, dinero ni XP, ni etiqueta élite/mazmorra/banda (`questFlags` tiene bits internos RAID/EPIC sin contrato público: no usarlos).
 - Búsqueda: `Quest.GetRaw(id, "name")` da el nombre base (inglés) — solo como alias de búsqueda, nunca para mostrar. `LibQuestieDB.Enum.zoneIDs` (`BLACKROCK_DEPTHS = 1584`…) da nombres en inglés de zonas, mazmorras y bandas (incluidas las de Forever). Clases: `GetClassInfo` (nombre local + token en inglés).
 - NPC/objetos/ítems: `LibQuestieDB.Npc.GetAll(id, {name, subName, zoneID, spawns})`, `.Object` (sin subName), `.Item.name(id)`. `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}`; las zonas son **AreaId** (no UiMapID): el nombre se saca con `C_Map.GetAreaInfo` (`PlayerState.GetZoneName`; comprobado en el juego). Coordenadas 0–100 (comprobado). No hay conversor público AreaId → UiMapID.
@@ -42,7 +54,7 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName` y `GetZoneAliases` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases` y `GetQuestDetails` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -60,9 +72,10 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido de misiones (PURO)
   Logic/Starters.lua         ← quién da cada misión, zona y coordenadas (PURO)
-  UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
+  UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
-                               Requisitos / Árbol (diagrama) / ¿Qué falta?
+                               Requisitos / Árbol (diagrama) / ¿Qué falta? / Ficha (objetivos y recompensas);
+                               en el Árbol, clic derecho en una caja → su ficha en un panel lateral
   UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
                                variantes con el mismo nombre agrupadas en una caja "(xN)")

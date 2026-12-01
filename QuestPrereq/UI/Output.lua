@@ -290,9 +290,166 @@ function Output.PlanRows(result, plan)
     return rows
 end
 
---- Página de la misión en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
-function Output.WowheadURL(questId)
-    return "https://www.wowhead.com/forever/quest=" .. tostring(questId)
+--- Página en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
+--- kind = "quest" (por defecto) | "npc" | "object" | "item" | "faction" | "spell".
+function Output.WowheadURL(id, kind)
+    return ("https://www.wowhead.com/forever/%s=%s"):format(kind or "quest", tostring(id))
+end
+
+--- Dinero en texto (respaldo si el juego no da el de iconos): "1o 20p 5c" con los colores de las monedas.
+function Output.MoneyText(copper)
+    local g, sv, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    local parts = {}
+    if g > 0 then parts[#parts + 1] = ("|cffffd700%d%s|r"):format(g, L["MONEY_GOLD"]) end
+    if sv > 0 then parts[#parts + 1] = ("|cffc7c7cf%d%s|r"):format(sv, L["MONEY_SILVER"]) end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = ("|cffeda55f%d%s|r"):format(c, L["MONEY_COPPER"]) end
+    return table.concat(parts, " ")
+end
+
+local MAX_WHERE = 3
+local OBJ_LABEL = { npc = "OBJ_NPC", object = "OBJ_OBJECT", item = "OBJ_ITEM", rep = "OBJ_REP", spell = "OBJ_SPELL",
+                    event = "OBJ_EVENT" }
+
+--- Filas de la ficha de una misión (pestaña "Ficha" y panel lateral del árbol). PURO.
+---   details  = provider:GetQuestDetails(id)  ({ objectivesText, objectives } | nil)
+---   rewards  = PlayerState.GetQuestRewards(id) ({ xp, money, items, choices, inLog } | nil)
+---              + dbItems = {itemIds} (QuestieDB, si el juego no da objetos) | dbLoading = true (índice a medias)
+---   progress = PlayerState.GetQuestProgress(id) ({ {text, finished}, ... } | nil)
+---   ctx      = { npcName, objectName, itemName, factionName, itemIcon = fn(id), money = fn(cobre) | nil,
+---                where = { starts = {starter}, ends = {starter} } }  (Starters.Describe; un starter de tipo
+---                "item" puede llevar drops = {starter} = quién suelta el objeto)
+--- fila = { kind = "header"|"text"|"line"|"note", text, link = {kind, id} | nil, itemId, texture, depth }
+---   link → botón de Wowhead; itemId → tooltip del objeto al pasar el ratón.
+function Output.DetailRows(quest, details, rewards, progress, ctx)
+    ctx = ctx or {}
+    local rows = {}
+    local function add(r) rows[#rows + 1] = r; return r end
+    local function nameOf(fn, id)
+        local n = fn and fn(id)
+        if n and n ~= "" then return n end
+        return "#" .. tostring(id)
+    end
+
+    -- Dónde se consigue y dónde se entrega
+    local function where(list, title)
+        add({ kind = "text", text = title, depth = 1 })
+        if not list or not list[1] then
+            add({ kind = "note", text = L["DETAIL_NO_DATA"], depth = 2 })
+            return
+        end
+        for k, s in ipairs(list) do
+            if k > MAX_WHERE then
+                add({ kind = "note", text = L["STARTER_MORE"]:format(#list - MAX_WHERE), depth = 2 })
+                break
+            end
+            add({ kind = "line", text = describeStarter(s), depth = 2, link = { kind = s.kind, id = s.id },
+                  itemId = s.kind == "item" and s.id or nil })
+            for j, d in ipairs(s.drops or {}) do
+                if j > MAX_WHERE then
+                    add({ kind = "note", text = L["STARTER_MORE"]:format(#s.drops - MAX_WHERE), depth = 3 })
+                    break
+                end
+                add({ kind = "line", text = L["DETAIL_DROPPED_BY"]:format(describeStarter(d)), depth = 3,
+                      link = { kind = d.kind, id = d.id } })
+            end
+        end
+    end
+    add({ kind = "header", text = L["DETAIL_WHERE"] })
+    where(ctx.where and ctx.where.starts, L["STARTED_BY"])
+    where(ctx.where and ctx.where.ends, L["DETAIL_ENDED_BY"])
+
+    -- Objetivos
+    add({ kind = "header", text = L["DETAIL_OBJECTIVES"] })
+    if progress then
+        for _, p in ipairs(progress) do
+            add({ kind = "line", text = icon(p.finished and true or nil) .. " " .. p.text, depth = 1 })
+        end
+    end
+    for _, line in ipairs(details and details.objectivesText or {}) do
+        add({ kind = "text", text = line, depth = 1 })
+    end
+    local objectives = details and details.objectives or {}
+    for _, o in ipairs(objectives) do
+        local label = L[OBJ_LABEL[o.kind] or "OBJ_EVENT"]
+        local r = { kind = "line", depth = 1 }
+        if o.kind == "npc" then
+            r.text, r.link = ("%s: %s"):format(label, nameOf(ctx.npcName, o.id)), { kind = "npc", id = o.id }
+        elseif o.kind == "object" then
+            r.text, r.link = ("%s: %s"):format(label, nameOf(ctx.objectName, o.id)), { kind = "object", id = o.id }
+        elseif o.kind == "item" then
+            r.text, r.link, r.itemId = ("%s: %s"):format(label, nameOf(ctx.itemName, o.id)), { kind = "item", id = o.id }, o.id
+        elseif o.kind == "rep" then
+            r.text = ("%s: %s (%d)"):format(label, nameOf(ctx.factionName, o.factionId), o.value or 0)
+            r.link = { kind = "faction", id = o.factionId }
+        elseif o.kind == "spell" then
+            local what = o.text or (o.itemId and nameOf(ctx.itemName, o.itemId)) or label
+            r.text = ("%s: %s"):format(label, what)
+            if o.itemId then r.link, r.itemId = { kind = "item", id = o.itemId }, o.itemId end
+        else
+            r.text = ("%s: %s"):format(label, o.text or "?")
+        end
+        if o.text and o.kind ~= "spell" and o.kind ~= "event" then r.text = r.text .. " - " .. o.text end
+        add(r)
+    end
+    if not progress and #objectives == 0 and not (details and details.objectivesText) then
+        add({ kind = "note", text = L["DETAIL_NO_OBJECTIVES"], depth = 1 })
+    end
+
+    -- Recompensas
+    add({ kind = "header", text = L["DETAIL_REWARDS"] })
+    local any = false
+    if rewards and rewards.xp then
+        add({ kind = "line", text = L["DETAIL_XP"]:format(rewards.xp), depth = 1 }); any = true
+    end
+    if rewards and rewards.money then
+        local m = (ctx.money and ctx.money(rewards.money)) or Output.MoneyText(rewards.money)
+        add({ kind = "line", text = L["DETAIL_MONEY"]:format(m), depth = 1 }); any = true
+    end
+    local function items(list, title)
+        if not list then return end
+        add({ kind = "text", text = title, depth = 1 })
+        for k, it in ipairs(list) do
+            if it.pending then
+                add({ kind = "note", text = L["DETAIL_ITEM_LOADING"]:format(k), depth = 2 })
+            else
+                local name = it.name or (it.id and nameOf(ctx.itemName, it.id)) or "?"
+                if it.count and it.count > 1 then name = ("%s x%d"):format(name, it.count) end
+                add({ kind = "line", text = name, itemId = it.id, texture = it.texture, depth = 2,
+                      link = it.id and { kind = "item", id = it.id } or nil })
+            end
+        end
+        any = true
+    end
+    items(rewards and rewards.items, L["DETAIL_ITEMS"])
+    items(rewards and rewards.choices, L["DETAIL_CHOICES"])
+    if rewards and rewards.dbItems then
+        local list = {}
+        for k, id in ipairs(rewards.dbItems) do list[k] = { id = id } end
+        items(list, L["DETAIL_ITEMS_DB"])
+    elseif rewards and rewards.dbLoading then
+        add({ kind = "note", text = L["DETAIL_ITEMS_DB_LOADING"], depth = 1 })
+    end
+    for _, rep in ipairs(quest and quest.repRewards or {}) do
+        if rep.value > 0 then
+            add({ kind = "line", text = ("+%d %s"):format(rep.value, nameOf(ctx.factionName, rep.factionId)), depth = 1,
+                  link = { kind = "faction", id = rep.factionId } })
+            any = true
+        end
+    end
+    if not (rewards and rewards.inLog) and not (rewards and (rewards.items or rewards.choices or rewards.dbItems))
+        and not (rewards and rewards.dbLoading) then
+        -- fuera del registro el juego a veces no manda los objetos
+        add({ kind = "note", text = L["DETAIL_REWARDS_LOG_ONLY"], depth = 1 })
+    elseif not any then
+        add({ kind = "note", text = L["DETAIL_NO_REWARDS"], depth = 1 })
+    end
+    -- todos los objetos con su icono
+    if ctx.itemIcon then
+        for _, r in ipairs(rows) do
+            if r.itemId and not r.texture then r.texture = ctx.itemIcon(r.itemId) end
+        end
+    end
+    return rows
 end
 
 --- Contenido de una tarjeta de la lista de resultados.

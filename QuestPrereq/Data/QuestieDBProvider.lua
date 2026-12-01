@@ -202,6 +202,134 @@ function QuestieDBProvider:GetItemName(id)
     return nil
 end
 
+-- Campos de la ficha de una misión (solo se piden al abrirla, no en GetQuest).
+local DETAIL_FIELDS = { "objectivesText", "objectives", "triggerEnd", "finishedBy" }
+-- Fuentes de un objeto (Item.t.lua): quién lo suelta.
+local ITEM_SOURCE_FIELDS = { "npcDrops", "objectDrops" }
+
+local function str(v)
+    if type(v) == "string" and v ~= "" then return v end
+    return nil
+end
+
+--- objectives posicional de QuestieDB (src/types/General.t.lua):
+---   [1] criaturas {npcId, texto?, icono}   [2] objetos {objectId, texto?, icono}   [3] ítems {itemId, texto?, icono}
+---   [4] reputación {factionId, valor}      [5] créditos {npcIds[], npcId, texto?, icono}
+---   [6] hechizos {spellId, texto?, itemId}
+--- No hay cantidad requerida: la da el texto (objectivesText) o el registro de misiones.
+local function objectiveList(v, trigger)
+    local out = {}
+    if type(v) == "table" then
+        local kinds = { [1] = "npc", [2] = "object", [3] = "item" }
+        for slot = 1, 3 do
+            for _, e in ipairs(type(v[slot]) == "table" and v[slot] or {}) do
+                if type(e) == "table" and positive(e[1]) then
+                    out[#out + 1] = { kind = kinds[slot], id = e[1], text = str(e[2]) }
+                end
+            end
+        end
+        local rep = pair(v[4], "factionId", "value")
+        if rep and positive(rep.factionId) then
+            out[#out + 1] = { kind = "rep", factionId = rep.factionId, value = rep.value }
+        end
+        for _, e in ipairs(type(v[5]) == "table" and v[5] or {}) do
+            if type(e) == "table" and positive(e[2]) then
+                out[#out + 1] = { kind = "npc", id = e[2], text = str(e[3]) }
+            end
+        end
+        for _, e in ipairs(type(v[6]) == "table" and v[6] or {}) do
+            if type(e) == "table" then
+                out[#out + 1] = { kind = "spell", id = positive(e[1]), text = str(e[2]), itemId = positive(e[3]) }
+            end
+        end
+    end
+    if type(trigger) == "table" and str(trigger[1]) then
+        out[#out + 1] = { kind = "event", text = trigger[1] }
+    end
+    if out[1] then return out end
+    return nil
+end
+
+--- Ficha: { objectivesText = {líneas}|nil, objectives = {{kind, id, text}, ...}|nil,
+---          enders = { npcs, objects } | nil  (finishedBy {[1]=npcIds, [2]=objectIds}: quién la recoge) } o nil.
+function QuestieDBProvider:GetQuestDetails(id)
+    local Quest = lib and lib.Quest
+    if not (Quest and Quest.GetAll) then return nil end
+    local ok, r = pcall(Quest.GetAll, id, DETAIL_FIELDS)
+    if not ok then
+        ns:Debug("QuestieDB GetAll(%s, detalles) error: %s", tostring(id), tostring(r))
+        return nil
+    end
+    if not r then return nil end
+    local texts
+    if type(r[1]) == "table" then
+        texts = {}
+        for _, line in ipairs(r[1]) do
+            if str(line) then texts[#texts + 1] = line end
+        end
+        if not texts[1] then texts = nil end
+    end
+    return { objectivesText = texts, objectives = objectiveList(r[2], r[3]), enders = starters(r[4]) }
+end
+
+--- Quién suelta un objeto: { npcs = {ids}, objects = {ids} } o nil (para misiones que empiezan con un objeto).
+function QuestieDBProvider:GetItemSources(id)
+    if not (lib and type(lib.Item) == "table" and lib.Item.GetAll) then return nil end
+    local ok, r = pcall(lib.Item.GetAll, id, ITEM_SOURCE_FIELDS)
+    if not ok or not r then return nil end
+    local s = { npcs = list(r[1]), objects = list(r[2]) }
+    if s.npcs or s.objects then return s end
+    return nil
+end
+
+-- Índice inverso misión → objetos de recompensa (QuestieDB solo tiene objeto → misiones: Item.questRewards).
+-- Se construye por tramos (RewardIndexStep) para no congelar el juego: unos 20-25k objetos.
+-- No distingue objetos fijos de "elige uno" (la API pública no lo dice).
+local rewardIndex, rewardIds, rewardPos, rewardDone = {}, nil, 1, false
+
+--- Procesa hasta `budget` objetos del índice. @return true cuando el índice está completo.
+function QuestieDBProvider:RewardIndexStep(budget)
+    if rewardDone then return true end
+    local Item = lib and lib.Item
+    if not rewardIds then
+        local ok, ids = false, nil
+        if Item and Item.GetAllIds and Item.questRewards then ok, ids = pcall(Item.GetAllIds) end
+        if not ok or type(ids) ~= "table" then
+            rewardDone = true
+            return true
+        end
+        rewardIds = ids -- compartida por QuestieDB: solo lectura
+    end
+    local last = math.min(#rewardIds, rewardPos + (budget or 2000) - 1)
+    for i = rewardPos, last do
+        local itemId = rewardIds[i]
+        local ok, quests = pcall(Item.questRewards, itemId)
+        if ok and type(quests) == "table" then
+            for _, q in ipairs(quests) do
+                local bucket = rewardIndex[q]
+                if not bucket then bucket = {}; rewardIndex[q] = bucket end
+                bucket[#bucket + 1] = itemId
+            end
+        end
+    end
+    rewardPos = last + 1
+    if rewardPos > #rewardIds then
+        rewardDone, rewardIds = true, nil
+    end
+    return rewardDone
+end
+
+--- Objetos que QuestieDB dice que da la misión: { ready = bool, items = {itemIds} | nil }.
+function QuestieDBProvider:GetQuestRewardItems(questId)
+    if not rewardDone then return { ready = false } end
+    return { ready = true, items = rewardIndex[questId] }
+end
+
+--- Solo para tests.
+function QuestieDBProvider._ResetRewardIndex()
+    rewardIndex, rewardIds, rewardPos, rewardDone = {}, nil, 1, false
+end
+
 --- fn(id, nombre, nivel, info) con info = { zoneId, classes, races, altName } para el índice de búsqueda.
 --- altName: nombre base de QuestieDB (inglés) con Quest.GetRaw, que según docs/api.md se salta la
 --- localización ("para herramientas"); se usa solo como alias de búsqueda, nunca para mostrar.

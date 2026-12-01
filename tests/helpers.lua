@@ -114,6 +114,13 @@ function M.fakeQuestieDB(quests, opts)
             return out
         end
         function E.name(id) return E.Get(id, "name") end
+        function E.questRewards(id) return E.Get(id, "questRewards") end
+        function E.GetAllIds()
+            local ids = {}
+            for id in pairs(data) do ids[#ids + 1] = id end
+            table.sort(ids)
+            return ids
+        end
         return E
     end
     return {

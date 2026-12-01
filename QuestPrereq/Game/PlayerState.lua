@@ -140,3 +140,100 @@ function PlayerState.GetClassLabel(classId)
     return names[1]
 end
 
+
+---------------------------------------------------------------------------
+-- Ficha de misión: progreso y recompensas (API del juego; la ficha la arma UI/Output.lua)
+---------------------------------------------------------------------------
+--- Pide al servidor los datos de una misión. Llega QUEST_DATA_LOAD_RESULT(questID, success).
+--- C_QuestLog.RequestLoadQuestByID verificada en warcraft.wiki.gg (8.2.5+).
+function PlayerState.RequestQuestData(questId)
+    if C_QuestLog and C_QuestLog.RequestLoadQuestByID then pcall(C_QuestLog.RequestLoadQuestByID, questId) end
+end
+
+--- Pide los datos de un objeto (nombre/icono sin caché). Llega ITEM_DATA_LOAD_RESULT(itemID, success).
+--- C_Item.RequestLoadItemDataByID verificada en warcraft.wiki.gg (8.0.1+).
+function PlayerState.RequestItemData(itemId)
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, itemId) end
+end
+
+--- Progreso de una misión del registro: { {text, finished}, ... } o nil.
+--- C_QuestLog.GetQuestObjectives verificada: SOLO misiones del registro; sin caché puede volver vacía.
+function PlayerState.GetQuestProgress(questId)
+    if not (PlayerState.IsQuestInLog(questId) and C_QuestLog.GetQuestObjectives) then return nil end
+    local ok, list = pcall(C_QuestLog.GetQuestObjectives, questId)
+    if not ok or type(list) ~= "table" or not list[1] then return nil end
+    local out = {}
+    for _, o in ipairs(list) do
+        if type(o) == "table" and type(o.text) == "string" and o.text ~= "" then
+            out[#out + 1] = { text = o.text, finished = o.finished == true }
+        end
+    end
+    if out[1] then return out end
+    return nil
+end
+
+local function itemList(countFn, infoFn, questId, countArg)
+    if not (countFn and infoFn) then return nil end
+    local ok, n = pcall(countFn, questId, countArg)
+    if not ok or type(n) ~= "number" or n < 1 then return nil end
+    local out = {}
+    for i = 1, n do
+        -- (nombre, icono, cantidad, calidad, utilizable, itemID): mismo orden en las dos funciones
+        local okInfo, name, texture, count, quality, _, itemId = pcall(infoFn, i, questId)
+        if okInfo and (itemId or name) then
+            out[#out + 1] = { id = itemId, name = name, texture = texture, count = count, quality = quality }
+        else
+            -- el juego dice cuántos hay pero aún no ha mandado sus datos
+            out[#out + 1] = { pending = true }
+        end
+    end
+    return out
+end
+
+--- Recompensas que da el juego: { xp, money, items = {...}, choices = {...}, inLog, pending } (nil si no hay).
+--- Un objeto sin datos todavía viene como { pending = true } y `pending` = true.
+--- Verificadas en warcraft.wiki.gg: GetQuestLogRewardXP(questID), GetQuestLogRewardMoney([questID]),
+--- GetNumQuestLogRewards / GetQuestLogRewardInfo(i[, questID]),
+--- GetNumQuestLogChoices(questID[, incluirMonedas]) / GetQuestLogChoiceInfo(i[, questID]).
+--- Comprobado en el juego (Forever, 2026-12-01) con misiones FUERA del registro, tras RequestQuestData:
+--- XP y dinero sí (la wiki dice que el dinero da 0, pero 8995 dio 29850) y GetNumQuestLogRewards también
+--- (89013 → 3). TODO(verificar-api): GetQuestLogRewardInfo/ChoiceInfo fuera del registro.
+function PlayerState.GetQuestRewards(questId)
+    local inLog = PlayerState.IsQuestInLog(questId)
+    local r = { inLog = inLog }
+    if GetQuestLogRewardXP then
+        local ok, xp = pcall(GetQuestLogRewardXP, questId)
+        if ok and type(xp) == "number" and xp > 0 then r.xp = xp end
+    end
+    if GetQuestLogRewardMoney then
+        local ok, money = pcall(GetQuestLogRewardMoney, questId)
+        if ok and type(money) == "number" and money > 0 then r.money = money end
+    end
+    r.items = itemList(GetNumQuestLogRewards, GetQuestLogRewardInfo, questId)
+    r.choices = itemList(GetNumQuestLogChoices, GetQuestLogChoiceInfo, questId, false)
+    for _, list in ipairs({ r.items or {}, r.choices or {} }) do
+        for _, it in ipairs(list) do
+            if it.pending then r.pending = true end
+        end
+    end
+    return r
+end
+
+--- Icono (fileID) de un objeto. C_Item.GetItemInfoInstant verificada (warcraft.wiki.gg): no consulta al
+--- servidor, siempre da datos de un objeto válido; el icono es el 5.º valor.
+function PlayerState.GetItemIcon(itemId)
+    if not (itemId and C_Item and C_Item.GetItemInfoInstant) then return nil end
+    local ok, _, _, _, _, icon = pcall(C_Item.GetItemInfoInstant, itemId)
+    if ok then return icon end
+    return nil
+end
+
+--- Texto de dinero con iconos de monedas (C_CurrencyInfo.GetCoinTextureString, verificada; la global
+--- GetCoinTextureString ya no existe en mainline). nil si no está: la UI usa Output.MoneyText.
+function PlayerState.FormatMoney(copper)
+    if C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString then
+        local ok, s = pcall(C_CurrencyInfo.GetCoinTextureString, copper)
+        if ok and type(s) == "string" then return s end
+    end
+    return nil
+end

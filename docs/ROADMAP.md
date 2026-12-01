@@ -110,3 +110,31 @@
 - [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
 - [ ] Decidir licencia.
 - [ ] `.pkgmeta` + GitHub Action de BigWigs packager → CurseForge / Wago (declarar `questiedb` como dependencia).
+
+## Mejoras 3: ficha de misión
+- [x] Pestaña "Ficha" y panel lateral en el Árbol (clic derecho en una caja; clic izquierdo sigue navegando).
+- [x] Objetivos de QuestieDB (texto + criaturas/objetos/ítems/reputación) con botón "W" de Wowhead en cada uno;
+      progreso real si la misión está en el registro.
+- [x] Recompensas del juego: XP, dinero (solo en el registro), objetos y opciones con su tooltip; reputación.
+- [x] Probado en el juego: ficha, panel lateral y enlaces W. Fuera del registro dan XP, dinero y nº de objetos.
+- [x] Dinero también fuera del registro; objetos sin datos aún → "cargando" y se vuelve a pedir (máx. 3 veces).
+- [x] Ficha más grande: letra +2 (títulos +5), iconos 24 px, botón W junto al texto, panel lateral 380 px.
+- [x] Probado: fuera del registro el juego no da los objetos de 89053 "Tu recompensa final".
+- [x] Plan B: objetos de recompensa desde QuestieDB (índice inverso por tramos), con tooltip y W.
+- [x] Probado el plan B con 89053: sale 1 de 3 objetos (QuestieDB solo conoce ese).
+- [x] Iconos en todos los objetos de la ficha (C_Item.GetItemInfoInstant).
+- [x] Ficha: "Dónde" — quién la da (y quién suelta el objeto que la inicia) y a quién se entrega, con zona,
+      coordenadas y W.
+- [x] Probado en el juego: iconos y sección "Dónde".
+- [x] Árbol con desplazamiento libre (puede salir de la vista) y botón "C" para volver a centrar;
+      "[ ]" ajusta el zoom y centra.
+- [ ] Probar en el juego el desplazamiento libre (que el árbol se recorte bien en los bordes del panel).
+- [ ] Si los objetos no salen fuera del registro: plan B con `LibQuestieDB.Item.questRewards` (índice inverso).
+
+## Mejoras 4: aspecto
+- [ ] Revisar estilos: paleta de colores común (estados, bordes, fondos) y menos rojo saturado en las tarjetas.
+- [ ] Tipografía coherente en toda la ventana (tamaños de títulos, texto y notas) y más aire entre elementos.
+- [ ] Iconos propios: botón del minimapa y botones de zoom/centrar con iconos en vez de texto ("+", "C", "[ ]").
+- [ ] Pestañas y botones con aspecto de la interfaz del juego (resaltado al pasar el ratón, pestaña activa clara).
+- [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
+- [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).

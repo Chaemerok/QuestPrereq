@@ -21,6 +21,7 @@ local function frameStub()
     f.IsShown = function(self) return self.shown end
     f.SetShown = function(self, v) self.shown = v and true or false end
     f.GetStringHeight = function() return 10 end
+    f.GetStringWidth = function() return 50 end
     f.GetText = function(self) return self.text or "" end
     f.SetText = function(self, t) self.text = t end
     f.GetPoint = function() return "CENTER", nil, "CENTER", 0, 0 end
@@ -94,7 +95,23 @@ function M.install(opts)
     _G.C_QuestLog = {
         IsQuestFlaggedCompleted = function(id) return completed[id] == true end,
         GetLogIndexForQuestID = function() return nil end,
+        RequestLoadQuestByID = function() end,
+        GetQuestObjectives = function() return {} end,
     }
+    -- Recompensas (opts.rewards = { [questId] = { xp, money } }); sin objetos por defecto.
+    local rewards = opts.rewards or {}
+    _G.GetQuestLogRewardXP = function(id) return rewards[id] and rewards[id].xp or 0 end
+    _G.GetQuestLogRewardMoney = function(id) return rewards[id] and rewards[id].money or 0 end
+    _G.GetNumQuestLogRewards = function() return 0 end
+    _G.GetQuestLogRewardInfo = function() return nil end
+    _G.GetNumQuestLogChoices = function() return 0 end
+    _G.GetQuestLogChoiceInfo = function() return nil end
+    _G.C_Item = {
+        RequestLoadItemDataByID = function() end,
+        -- itemID, tipo, subtipo, hueco, icono (fileID), clase, subclase
+        GetItemInfoInstant = function(id) return id, "Armor", "Plate", "", 100000 + id, 4, 4 end,
+    }
+    _G.C_CurrencyInfo = { GetCoinTextureString = function(copper) return tostring(copper) .. "c" end }
     _G.C_Reputation = { GetFactionDataByID = function() return nil end }
     _G.C_Map = { GetAreaInfo = function(id) return (opts.zones or {})[id] end }
     -- Temporizador síncrono: el callback se ejecuta al momento (salvo que opts.deferTimers).
