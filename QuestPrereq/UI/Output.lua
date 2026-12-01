@@ -161,6 +161,70 @@ function Output.ToRows(result, expanded)
     return rows
 end
 
+--- "¿Qué me falta?": filas del plan (Logic/Plan.lua) + requisitos que no son misiones y fallan.
+function Output.PlanRows(result, plan)
+    local q = result.quest
+    local rows = {
+        { kind = "header", depth = 0, state = NO_ICON,
+          text = L["PLAN_TITLE"]:format(("|cffffd100%s|r [%d]"):format(q.name or "?", q.id)) },
+    }
+    local function add(row) rows[#rows + 1] = row end
+
+    if plan.done then
+        add({ kind = "status", depth = 0, state = true, text = L["ALREADY_DONE"] })
+        return rows
+    elseif plan.blocked then
+        add({ kind = "status", depth = 0, state = false, text = L["PLAN_BLOCKED"] })
+        return rows
+    elseif result.status == true then
+        add({ kind = "verdict", depth = 0, state = true, color = "ff00ff00", text = L["CAN_ACCEPT"] })
+        return rows
+    end
+
+    add({ kind = "group", depth = 0, state = NO_ICON, text = L["PLAN_STEPS"] })
+    for i, step in ipairs(plan.steps) do
+        local text = ("%d. %s"):format(i, questLabel(step.name, step.id))
+        if step.minLevel and step.minLevel > 1 then text = text .. " (" .. L["PLAN_LEVEL"]:format(step.minLevel) .. ")" end
+        if step.alternatives then text = text .. " (" .. L["PLAN_CHOICE"]:format(step.alternatives) .. ")" end
+        if step.inLog then text = text .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
+        if step.unknown then text = text .. " " .. L["CHAIN_NO_DATA"] end
+        add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text })
+    end
+
+    local also = {}
+    for _, c in ipairs(result.checks) do
+        if c.ok ~= true and c.kind ~= "preAll" and c.kind ~= "preAny" and c.kind ~= "exclusive" then
+            also[#also + 1] = { kind = "check", depth = 1, state = c.ok, text = describeCheck(c), check = c }
+        end
+    end
+    if #also > 0 then
+        add({ kind = "group", depth = 0, state = NO_ICON, text = L["PLAN_ALSO"] })
+        for _, row in ipairs(also) do add(row) end
+    end
+    if plan.unknown then
+        add({ kind = "verdict", depth = 0, state = nil, color = "ffffff00", text = L["PLAN_UNKNOWN"] })
+    end
+    return rows
+end
+
+--- Página de la misión en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
+function Output.WowheadURL(questId)
+    return "https://www.wowhead.com/forever/quest=" .. tostring(questId)
+end
+
+--- Filas → líneas de texto para el chat (sangría según depth).
+function Output.RowsToLines(rows)
+    local lines = {}
+    for _, row in ipairs(rows) do
+        local indent = ""
+        if row.kind ~= "header" and row.kind ~= "verdict" then
+            indent = "  " .. ("    "):rep(row.depth)
+        end
+        lines[#lines + 1] = indent .. Output.RowText(row)
+    end
+    return lines
+end
+
 --- Texto de una fila sin sangría: icono + texto (o texto coloreado para el veredicto).
 function Output.RowText(row)
     if row.kind == "verdict" then return ("|c%s%s|r"):format(row.color, row.text) end
@@ -169,15 +233,7 @@ function Output.RowText(row)
 end
 
 function Output.ToLines(result)
-    local lines = {}
-    for _, row in ipairs(Output.ToRows(result)) do
-        local indent = ""
-        if row.kind ~= "header" and row.kind ~= "verdict" then
-            indent = "  " .. ("    "):rep(row.depth)
-        end
-        lines[#lines + 1] = indent .. Output.RowText(row)
-    end
-    return lines
+    return Output.RowsToLines(Output.ToRows(result))
 end
 
 --- Resumen para el tooltip: veredicto + requisitos que fallan o no se pueden comprobar.

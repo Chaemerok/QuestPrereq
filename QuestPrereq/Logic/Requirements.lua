@@ -80,7 +80,7 @@ end
 ---------------------------------------------------------------------------
 --[[
 nodo = {
-  id, name, completed (bool|nil),
+  id, name, completed (bool|nil), inLog (bool|nil, si el jugador expone IsQuestInLog),
   groups = {                     -- grupos de prerequisitos de esta misión
     { mode = "all"|"any", ok = bool|nil, children = {nodo, ...} },
   },
@@ -96,6 +96,7 @@ local function buildChain(id, provider, player, visited, depth)
         completed = player.IsQuestCompleted(id),
         groups = {},
     }
+    if player.IsQuestInLog then node.inLog = player.IsQuestInLog(id) end
 
     if visited[id] then node.cycle = true; return node end
     if depth > Requirements.MAX_DEPTH then node.truncated = true; return node end

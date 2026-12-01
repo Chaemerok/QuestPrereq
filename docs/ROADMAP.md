@@ -40,9 +40,20 @@
   - [x] Tooltip en enlaces de misión del chat.
 
 ## Fase 3 — Extras
-- [ ] "¿Qué me falta?": orden sugerido de misiones para desbloquear la objetivo.
-- [ ] Ubicación del NPC que da cada misión previa (`startedBy` + `NpcDB.spawns` de QuestieDB) + waypoint TomTom.
-- [ ] Integración con Wowhead (copiar enlace `wowhead.com/forever/quest=ID` — verificar URL).
+- [x] "¿Qué me falta?": orden sugerido de misiones para desbloquear la objetivo (`Logic/Plan.lua`, puro y testeado).
+  `/qp plan <nombre|ID>` en el chat y botón "¿Qué falta?" en la ventana. En los "UNA de" elige la alternativa
+  con menos pasos (empate: la que está en el registro). Incluye los requisitos que no son misiones (nivel, profesión…).
+  - [x] Probado en el juego (2026-12-01).
+- [ ] Ubicación del NPC que da cada misión previa + waypoint TomTom. Investigado 2026-12-01:
+  - QuestieDB público: `QuestDB.startedBy(id)` = `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla),
+    `NpcDB.name/subName/zoneID/spawns`; `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}` (coordenadas 0–100, sin confirmar).
+  - Problema: las zonas son **AreaId**, y TomTom necesita **UiMapID**. QuestieDB no expone conversor público
+    (solo `Support.Get("ZoneDB").private.areaIdToUiMapId`, privado). API de TomTom sin verificar (repo 404).
+  - Plan: primero mostrar NPC + zona + coordenadas; TomTom cuando se pueda verificar.
+- [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
+  Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
+  (WoW no deja escribir en el portapapeles) para copiarla con Ctrl+C.
+  - [x] Probado en el juego (2026-12-01).
 - [ ] Datos propios para misiones que falten en QuestieDB.
 
 ## Fase 4 — Publicación

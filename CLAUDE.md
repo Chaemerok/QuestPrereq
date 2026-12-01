@@ -55,6 +55,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Game/PlayerState.lua       ← ÚNICO sitio que llama a la API del juego para el personaje
   Logic/Search.lua           ← nombre → IDs (normaliza acentos/mayúsculas, coincidencia parcial)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
+  Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido de misiones (PURO)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
   UI/MainFrame.lua           ← ventana: buscador con autocompletado + árbol plegable y navegable
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat

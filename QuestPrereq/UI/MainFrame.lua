@@ -23,12 +23,12 @@ local CONTENT_WIDTH = 430
 local MIN_CHARS = 3
 local TYPE_DELAY = 0.25 -- segundos sin teclear antes de buscar
 
-local frame, editBox, backButton, scroll, content
+local frame, editBox, backButton, planButton, linkButton, copyBox, scroll, content
 local rowPool = {}
 local searchTimer
 
 -- Estado de lo que se muestra
-local view = { kind = "empty" }   -- kind: "empty" | "message" | "matches" | "quest"
+local view = { kind = "empty" }   -- kind: "empty" | "message" | "matches" | "quest" | "plan"
 local history = {}                -- IDs de misiones visitadas antes de la actual
 
 ---------------------------------------------------------------------------
@@ -113,6 +113,8 @@ end
 function MainFrame:GetRows()
     if view.kind == "quest" then
         return ns.Output.ToRows(view.result, view.expanded)
+    elseif view.kind == "plan" then
+        return ns.Output.PlanRows(view.result, view.plan)
     elseif view.kind == "matches" then
         return matchRows(view.matches, view.query)
     elseif view.kind == "message" then
@@ -129,7 +131,11 @@ function MainFrame:Render()
     end
     for i = #rows + 1, #rowPool do rowPool[i]:Hide() end
     content:SetHeight(math.max(1, #rows * ROW_HEIGHT))
-    if #history > 0 then backButton:Enable() else backButton:Disable() end
+    if #history > 0 or view.kind == "plan" then backButton:Enable() else backButton:Disable() end
+    if view.kind == "quest" then planButton:Enable() else planButton:Disable() end
+    if view.kind == "quest" or view.kind == "plan" then linkButton:Enable() else linkButton:Disable() end
+    -- el cuadro de copia pertenece a una misión: se cierra al navegar a otra
+    if copyBox:IsShown() and copyBox.questId ~= view.questId then copyBox:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -148,7 +154,7 @@ function MainFrame:OpenQuest(questId, pushHistory)
     if not result then
         showMessage(L[err]:format(tostring(questId)))
     else
-        if pushHistory and view.kind == "quest" and view.questId ~= questId then
+        if pushHistory and (view.kind == "quest" or view.kind == "plan") and view.questId ~= questId then
             history[#history + 1] = view.questId
         elseif not pushHistory then
             wipe(history)
@@ -160,7 +166,21 @@ function MainFrame:OpenQuest(questId, pushHistory)
     frame:Show()
 end
 
+--- "¿Qué me falta?" de la misión que se está viendo.
+function MainFrame:ShowPlan()
+    if InCombatLockdown() or view.kind ~= "quest" then return end
+    view = { kind = "plan", questId = view.questId, result = view.result, plan = ns:BuildPlan(view.result) }
+    scroll:SetVerticalScroll(0)
+    self:Render()
+end
+
+--- "<": desde el plan vuelve a los requisitos de la misma misión; si no, a la misión anterior.
 function MainFrame:Back()
+    if view.kind == "plan" then
+        view = { kind = "quest", questId = view.questId, result = view.result, expanded = {} }
+        scroll:SetVerticalScroll(0)
+        return self:Render()
+    end
     local id = table.remove(history)
     if not id then return end
     local result = ns:Evaluate(id)
@@ -237,7 +257,7 @@ function MainFrame:Create()
     backButton:Disable()
 
     editBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    editBox:SetSize(300, 22)
+    editBox:SetSize(150, 22)
     editBox:SetPoint("LEFT", backButton, "RIGHT", 10, 0)
     editBox:SetAutoFocus(false)
     editBox:SetScript("OnTextChanged", onTextChanged)
@@ -255,15 +275,64 @@ function MainFrame:Create()
     button:SetText(L["SEARCH"])
     button:SetScript("OnClick", function() editBox:GetScript("OnEnterPressed")(editBox) end)
 
+    planButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    planButton:SetSize(96, 22)
+    planButton:SetPoint("LEFT", button, "RIGHT", 6, 0)
+    planButton:SetText(L["PLAN_BUTTON"])
+    planButton:SetScript("OnClick", function() MainFrame:ShowPlan() end)
+    planButton:Disable()
+
+    linkButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    linkButton:SetSize(70, 22)
+    linkButton:SetPoint("LEFT", planButton, "RIGHT", 6, 0)
+    linkButton:SetText("Wowhead")
+    linkButton:SetScript("OnClick", function() if view.questId then MainFrame:ShowLink(view.questId) end end)
+    linkButton:Disable()
+
+    -- Cuadro para copiar la URL (WoW no deja escribir en el portapapeles: el usuario hace Ctrl+C).
+    -- EditBox:HighlightText/SetFocus/ClearFocus/SetCursorPosition y OnEditFocusGained verificados en la wiki.
+    copyBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+    copyBox:SetHeight(22)
+    copyBox:SetPoint("BOTTOMLEFT", 18, 10)
+    copyBox:SetPoint("BOTTOMRIGHT", -14, 10)
+    copyBox:SetAutoFocus(false)
+    copyBox:SetScript("OnEditFocusGained", function(box) box:HighlightText() end)
+    copyBox:SetScript("OnTextChanged", function(box, userInput)
+        -- solo lectura: si el usuario escribe, se restaura la URL
+        if userInput and box.url then box:SetText(box.url); box:HighlightText() end
+    end)
+    local function closeCopy(box) box:ClearFocus(); box:Hide() end
+    copyBox:SetScript("OnEscapePressed", closeCopy)
+    copyBox:SetScript("OnEnterPressed", closeCopy)
+    copyBox:Hide()
+    self.copyBox = copyBox
+
     scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -62)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 12)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 38) -- deja sitio abajo para el cuadro de copia
 
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(CONTENT_WIDTH, 1)
     scroll:SetScrollChild(content)
 
     showMessage(L["WINDOW_HINT"])
+end
+
+--- Muestra la URL de Wowhead de la misión, seleccionada para copiarla con Ctrl+C.
+function MainFrame:ShowLink(questId)
+    if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
+    if not frame then self:Create() end
+    if view.questId ~= questId then self:OpenQuest(questId) end
+    local url = ns.Output.WowheadURL(questId)
+    copyBox.url = url
+    copyBox.questId = questId
+    copyBox:SetText(url)
+    copyBox:SetCursorPosition(0)
+    copyBox:Show()
+    frame:Show()
+    copyBox:SetFocus()
+    copyBox:HighlightText()
+    ns:Print(L["COPY_HINT"])
 end
 
 function MainFrame:IsShown()
