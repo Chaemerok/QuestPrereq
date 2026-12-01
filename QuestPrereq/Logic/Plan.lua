@@ -77,6 +77,12 @@ local function choose(group, memo)
     return best
 end
 
+--- Alternativa que elegiría el plan en un grupo "UNA de" (nil si ya está cumplido). La usa el árbol
+--- en modo "solo ruta sugerida" (UI/TreeLayout.lua).
+function Plan.ChooseAlternative(group)
+    return choose(group, {})
+end
+
 local function minLevelOf(provider, id)
     local q = provider and provider.GetQuest and provider:GetQuest(id)
     return q and q.minLevel or nil
@@ -85,6 +91,8 @@ end
 --- Recorrido en post-orden: primero los requisitos, después la propia misión.
 local function emit(node, plan, ctx, alternatives, isTarget)
     if node.completed == true and not isTarget then return end
+    -- ya emitida (y con ella toda su cadena): los nodos se comparten entre ramas, no se recorre otra vez
+    if ctx.emitted[node.id] then return end
     if not isUnknown(node) then
         for _, group in ipairs(node.groups or {}) do
             if group.mode == "all" then

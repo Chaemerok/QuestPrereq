@@ -32,6 +32,13 @@ local function frameStub()
     f.GetWidth = function(self) return self.width end
     f.GetHeight = function(self) return self.height end
     f.GetLeft = function() return 100 end
+    f.hScroll, f.vScroll = 0, 0
+    f.GetHorizontalScroll = function(self) return self.hScroll end
+    f.GetVerticalScroll = function(self) return self.vScroll end
+    f.SetHorizontalScroll = function(self, v) self.hScroll = v end
+    f.SetVerticalScroll = function(self, v) self.vScroll = v end
+    f.GetHorizontalScrollRange = function() return 0 end
+    f.GetVerticalScrollRange = function() return 0 end
     f.GetEffectiveScale = function() return 1 end
     f.GetFrameLevel = function() return 1 end
     f.GetFont = function(self) return "Fonts/FRIZQT__.TTF", rawget(self, "fontSize") or 12, "" end
@@ -55,6 +62,19 @@ function M.install(opts)
     _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
     _G.GetLocale = function() return opts.locale or "esES" end
     _G.InCombatLockdown = function() return opts.inCombat or false end
+    _G.GetQuestDifficultyColor = function(level)
+        local diff = level - (opts.level or 10)
+        if diff >= 5 then return { r = 1, g = 0.1, b = 0.1 } end
+        if diff >= 3 then return { r = 1, g = 0.5, b = 0.25 } end
+        return { r = 1, g = 1, b = 0 }
+    end
+    _G.C_ClassColor = {
+        GetClassColor = function(file)
+            return { WrapTextInColorCode = function(_, text) return "|cffc0c0c0" .. text .. "|r" end, file = file }
+        end,
+    }
+    M.ctrl = false
+    _G.IsControlKeyDown = function() return M.ctrl end
     _G.UnitLevel = function() return opts.level or 10 end
     _G.UnitRace = function() return "Humano", "Human", 1 end
     _G.UnitClass = function() return "Guerrero", "WARRIOR", opts.classId or 1 end

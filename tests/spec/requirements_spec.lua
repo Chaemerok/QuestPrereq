@@ -133,4 +133,61 @@ describe("Requirements", function()
         local c2 = R.BuildChain(50, p2, H.fakePlayer({}))
         assert.is_true(c2.groups[1].children[1].missing)
     end)
+
+    describe("Status (estado rápido para listas y cajas)", function()
+        it("done > active > available / blocked / unknown", function()
+            assert.are.equal("done", R.Status(quests[2], H.fakePlayer({ completed = { 2 } }), provider))
+            assert.are.equal("active", R.Status(quests[2], H.fakePlayer({ inLog = { 2 } }), provider))
+            assert.are.equal("available", R.Status(quests[2], H.fakePlayer({ level = 5, completed = { 1 } }), provider))
+            assert.are.equal("blocked", R.Status(quests[2], H.fakePlayer({ level = 3, completed = { 1 } }), provider))
+            assert.are.equal("unknown", R.Status(quests[6], H.fakePlayer({ level = 1 }), provider))
+        end)
+
+        it("Evaluate expone el mismo estado en result.state", function()
+            local r = R.Evaluate(quests[2], H.fakePlayer({ level = 5, completed = { 1 } }), provider)
+            assert.are.equal("available", r.state)
+        end)
+
+        it("los nodos del árbol llevan su estado y si la raza/clase lo permite", function()
+            local chain = R.BuildChain(3, provider, H.fakePlayer({ level = 10, class = 2, completed = { 1 } }))
+            assert.are.equal("blocked", chain.status)          -- 3 es de guerrero y el jugador es clase 2
+            assert.is_false(chain.allowed)
+            local seg = chain.groups[1].children[1]             -- 2: nivel 4, previa 1 hecha
+            assert.are.equal("available", seg.status)
+            assert.is_true(seg.allowed)
+            assert.are.equal("done", seg.groups[1].children[1].status)
+        end)
+    end)
+
+    describe("PendingPrereqs (nº de previas pendientes, para las tarjetas)", function()
+        local q = {
+            [1] = { id = 1, name = "A" },
+            [2] = { id = 2, name = "B", preAll = { 1 } },
+            [3] = { id = 3, name = "C", preAll = { 1 } },
+            [4] = { id = 4, name = "D", preAll = { 2, 3 } },        -- 1 compartida: cuenta una vez
+            [5] = { id = 5, name = "Larga", preAll = { 4 } },
+            [6] = { id = 6, name = "Corta" },
+            [7] = { id = 7, name = "Elige", preAny = { 5, 6 } },    -- "UNA de": la de menos pendientes
+            [8] = { id = 8, name = "Ciclo A", preAll = { 9 } },
+            [9] = { id = 9, name = "Ciclo B", preAll = { 8 } },
+        }
+        local pr = H.fakeProvider(q)
+
+        it("cuenta previas distintas sin completar", function()
+            assert.are.equal(3, R.PendingPrereqs(4, pr, H.fakePlayer({})))
+            assert.are.equal(1, R.PendingPrereqs(4, pr, H.fakePlayer({ completed = { 1, 2 } })))
+            assert.are.equal(0, R.PendingPrereqs(1, pr, H.fakePlayer({})))
+        end)
+
+        it("en 'UNA de' toma la alternativa más corta; si una está hecha, 0", function()
+            assert.are.equal(1, R.PendingPrereqs(7, pr, H.fakePlayer({})))
+            assert.are.equal(0, R.PendingPrereqs(7, pr, H.fakePlayer({ completed = { 5 } })))
+        end)
+
+        it("no se cuelga con ciclos y comparte memo entre llamadas", function()
+            local memo = {}
+            assert.is_true(R.PendingPrereqs(8, pr, H.fakePlayer({}), memo) >= 1)
+            assert.are.equal(3, R.PendingPrereqs(4, pr, H.fakePlayer({}), memo))
+        end)
+    end)
 end)

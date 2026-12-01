@@ -91,9 +91,12 @@ end
 function PlayerState.GetFactionName(factionId)
     if C_Reputation and C_Reputation.GetFactionDataByID then
         local data = C_Reputation.GetFactionDataByID(factionId)
-        if data and data.name then return data.name end
+        if data and data.name and data.name ~= "" then return data.name end
     end
-    return "#" .. tostring(factionId)
+    -- facción aún no descubierta: el juego no la nombra → nombre de respaldo (Locales)
+    local fallback = ns.FACTION_NAMES and ns.FACTION_NAMES[factionId]
+    if fallback then return fallback end
+    return ns.L["FACTION_UNKNOWN"]:format(factionId)
 end
 
 --- Nombre de una zona por su AreaId (el que usa QuestieDB en spawns/zoneID), en el idioma del cliente.
@@ -117,3 +120,23 @@ function PlayerState.GetClassNames(classId)
     if type(file) == "string" and file ~= "" then names[2] = file end
     return names
 end
+
+--- Color de dificultad de un nivel de misión respecto al jugador, como "ffrrggbb" (gris…rojo).
+--- GetQuestDifficultyColor(level) -> {r, g, b} verificada en warcraft.wiki.gg (FrameXML).
+function PlayerState.GetDifficultyColor(level)
+    if not (level and GetQuestDifficultyColor) then return nil end
+    local ok, c = pcall(GetQuestDifficultyColor, level)
+    if not ok or type(c) ~= "table" or not c.r then return nil end
+    return ("ff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255)
+end
+
+--- Nombre local de una clase con el color de la clase (C_ClassColor.GetClassColor y
+--- ColorMixin:WrapTextInColorCode verificadas en warcraft.wiki.gg).
+function PlayerState.GetClassLabel(classId)
+    local names = PlayerState.GetClassNames(classId)
+    if not names then return nil end
+    local color = names[2] and C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(names[2])
+    if color and color.WrapTextInColorCode then return color:WrapTextInColorCode(names[1]) end
+    return names[1]
+end
+

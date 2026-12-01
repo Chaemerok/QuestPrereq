@@ -18,6 +18,7 @@ describe("QuestieDBProvider", function()
             requiredMaxRep = { 76, 9000 },
             breadcrumbForQuestId = 15,
             startedBy = { { 500 }, { 600 }, { 700 } },
+            reputationReward = { { 529, 250 }, { 72, 0 } },
         },
         [20] = { name = "Skyborne", requiredRaces = 4294967296 + 8589934592, zoneOrSort = -82 }, -- 95 + 96
         [21] = { name = "" },
@@ -74,6 +75,11 @@ describe("QuestieDBProvider", function()
             assert.are.same({ factionId = 76, value = 9000 }, q.repMax)
             assert.are.equal(15, q.breadcrumbOf)
             assert.are.equal("QuestieDB", q.source)
+        end)
+
+        it("reputationReward → repRewards (sin las de valor 0)", function()
+            assert.are.same({ { factionId = 529, value = 250 } }, P:GetQuest(11).repRewards)
+            assert.is_nil(P:GetQuest(10).repRewards)
         end)
 
         it("zona (zoneOrSort positivo) en el quest normalizado", function()

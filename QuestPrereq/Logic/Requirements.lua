@@ -16,6 +16,7 @@ result = {
   inLog       = bool|nil,               -- ya está en el registro de misiones
 
   status      = true | false | nil      -- nil = algún requisito desconocido y ninguno fallido
+  state       = "done"|"active"|"available"|"blocked"|"unknown" (icono; ver Requirements.Status)
   checks      = { {kind=..., ok=true|false|nil, ...datos...}, ... },
   chain       = nodo raíz del árbol de misiones previas (ver buildChain)
   starters    = quién la da y dónde (Logic/Starters.lua), si está cargado
@@ -82,6 +83,8 @@ end
 --[[
 nodo = {
   id, name, completed (bool|nil), inLog (bool|nil, si el jugador expone IsQuestInLog),
+  status  = "done"|"active"|"available"|"blocked"|"unknown" (ver Requirements.Status),
+  allowed = false si raza o clase no lo permiten (para ocultar alternativas imposibles),
   groups = {                     -- grupos de prerequisitos de esta misión
     { mode = "all"|"any", ok = bool|nil, children = {nodo, ...} },
   },
@@ -90,7 +93,16 @@ nodo = {
   missing = true|nil,            -- el proveedor no conoce esta misión
 }
 ]]
-local function buildChain(id, provider, player, visited, depth)
+--[[
+Cada misión se construye UNA vez y su nodo se reutiliza en todas las ramas donde aparece (el árbol
+es en realidad un grafo). Antes se recorría cada camino por separado y en cadenas muy entrelazadas
+("Mea Culpa, Lord Valthalak") el número de nodos crecía de forma exponencial y colgaba el juego.
+Quien recorra el árbol debe tenerlo en cuenta: un mismo nodo puede aparecer bajo varios padres.
+  visiting : misiones en el camino actual (para detectar ciclos; esos nodos no se guardan en memo)
+  memo     : misiones ya construidas
+]]
+local function buildChain(id, provider, player, visiting, memo, depth)
+    if memo[id] then return memo[id] end
     local node = {
         id = id,
         name = questName(provider, id),
@@ -99,13 +111,19 @@ local function buildChain(id, provider, player, visited, depth)
     }
     if player.IsQuestInLog then node.inLog = player.IsQuestInLog(id) end
 
-    if visited[id] then node.cycle = true; return node end
+    if visiting[id] then node.cycle = true; return node end
     if depth > Requirements.MAX_DEPTH then node.truncated = true; return node end
 
     local quest = provider and provider:GetQuest(id)
-    if not quest then node.missing = true; return node end
+    if not quest then
+        node.missing = true
+        node.status = "unknown"
+        memo[id] = node
+        return node
+    end
+    node.status, node.allowed = Requirements.Status(quest, player, provider)
 
-    visited[id] = true
+    visiting[id] = true
     -- Si la misión ya está completada no hace falta expandir su cadena,
     -- pero la expandimos igualmente para que el usuario vea la historia completa.
     for _, spec in ipairs({ { "all", quest.preAll }, { "any", quest.preAny } }) do
@@ -114,7 +132,7 @@ local function buildChain(id, provider, player, visited, depth)
             local group = { mode = mode, children = {} }
             local states = { n = #ids }
             for i, preId in ipairs(ids) do
-                local child = buildChain(preId, provider, player, visited, depth + 1)
+                local child = buildChain(preId, provider, player, visiting, memo, depth + 1)
                 group.children[i] = child
                 states[i] = child.completed
             end
@@ -122,12 +140,12 @@ local function buildChain(id, provider, player, visited, depth)
             node.groups[#node.groups + 1] = group
         end
     end
-    visited[id] = nil -- permitir que la misma misión aparezca en ramas distintas
-
+    visiting[id] = nil
+    memo[id] = node
     return node
 end
 Requirements.BuildChain = function(id, provider, player)
-    return buildChain(id, provider, player, {}, 0)
+    return buildChain(id, provider, player, {}, {}, 0)
 end
 
 ---------------------------------------------------------------------------
@@ -197,7 +215,8 @@ end
 ---------------------------------------------------------------------------
 -- API pública
 ---------------------------------------------------------------------------
-function Requirements.Evaluate(quest, player, provider)
+--- Comprobaciones de una misión (sin el árbol de previas).
+local function computeChecks(quest, player, provider)
     local checks = {}
     local function add(c) if c then checks[#checks + 1] = c end end
 
@@ -214,12 +233,38 @@ function Requirements.Evaluate(quest, player, provider)
 
     local states = { n = #checks }
     for i, c in ipairs(checks) do states[i] = c.ok end
+    return checks, all(states)
+end
 
+--- ¿Lo permiten raza y clase? false solo si alguna de las dos falla con seguridad.
+local function allowedFor(checks)
+    for _, c in ipairs(checks) do
+        if (c.kind == "race" or c.kind == "class") and c.ok == false then return false end
+    end
+    return true
+end
+
+--- Estado de una misión para listas e iconos, SIN construir su árbol de previas:
+---   "done" completada | "active" en el registro | "available" cumple todo | "blocked" falla algo
+---   | "unknown" no se puede saber.  Segundo valor: si raza y clase lo permiten.
+function Requirements.Status(quest, player, provider)
+    local checks, status = computeChecks(quest, player, provider)
+    local allowed = allowedFor(checks)
+    if player.IsQuestCompleted(quest.id) == true then return "done", allowed end
+    if player.IsQuestInLog and player.IsQuestInLog(quest.id) == true then return "active", allowed end
+    if status == true then return "available", allowed end
+    if status == false then return "blocked", allowed end
+    return "unknown", allowed
+end
+
+function Requirements.Evaluate(quest, player, provider)
+    local checks, status = computeChecks(quest, player, provider)
     local result = {
         quest = quest,
         alreadyDone = player.IsQuestCompleted(quest.id),
         checks = checks,
-        status = all(states),
+        status = status,
+        state = (Requirements.Status(quest, player, provider)),
         chain = Requirements.BuildChain(quest.id, provider, player),
     }
     -- true si ya está en el registro: el juego dejó aceptarla, así que cualquier [X] es un dato dudoso.
@@ -234,3 +279,51 @@ function Requirements.Evaluate(quest, player, provider)
     end
     return result
 end
+
+---------------------------------------------------------------------------
+-- Nº de previas pendientes (para las tarjetas de la lista): misiones distintas sin completar que
+-- hacen falta antes de esta. En un "UNA de" cuenta la alternativa más corta (0 si alguna está hecha).
+-- `memo` se puede compartir entre llamadas de una misma lista.
+---------------------------------------------------------------------------
+local function pendingSet(id, provider, player, memo, visiting)
+    if memo[id] then return memo[id] end
+    if visiting[id] then return {} end -- ciclo en los datos
+    visiting[id] = true
+    local set = {}
+    local quest = provider and provider:GetQuest(id)
+    local function addWithChain(p)
+        set[p] = true
+        for k in pairs(pendingSet(p, provider, player, memo, visiting)) do set[k] = true end
+    end
+    if quest then
+        for _, p in ipairs(quest.preAll or {}) do
+            if player.IsQuestCompleted(p) ~= true then addWithChain(p) end
+        end
+        local alternatives = quest.preAny
+        if alternatives and #alternatives > 0 then
+            local done = false
+            for _, p in ipairs(alternatives) do
+                if player.IsQuestCompleted(p) == true then done = true end
+            end
+            if not done then
+                local best, bestSize
+                for _, p in ipairs(alternatives) do
+                    local size = 1
+                    for _ in pairs(pendingSet(p, provider, player, memo, visiting)) do size = size + 1 end
+                    if best == nil or size < bestSize or (size == bestSize and p < best) then best, bestSize = p, size end
+                end
+                addWithChain(best)
+            end
+        end
+    end
+    visiting[id] = nil
+    memo[id] = set
+    return set
+end
+
+function Requirements.PendingPrereqs(questId, provider, player, memo)
+    local n = 0
+    for _ in pairs(pendingSet(questId, provider, player, memo or {}, {})) do n = n + 1 end
+    return n
+end
+

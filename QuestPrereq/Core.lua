@@ -8,6 +8,9 @@ local DEFAULTS = {
     debug = false,
     tooltip = true,
     showUnavailable = false,   -- mostrar en la búsqueda las misiones de otra raza o clase
+    treeRoute = false,         -- árbol: solo la ruta sugerida
+    treeAllVariants = false,   -- árbol: mostrar también las alternativas de otra raza o clase
+    listStyle = "cards",       -- lista de resultados: "cards" (tarjetas) | "compact" (una línea)
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
     minimap = { angle = 225, hide = false },
@@ -93,9 +96,51 @@ function ns:ToggleUnavailable()
     return self.db.showUnavailable
 end
 
+--- Estado rápido de una misión ("done"|"active"|"available"|"blocked"|"unknown"), sin su árbol.
+function ns:QuestStatus(questId)
+    local provider = ns.Provider.GetActive()
+    local quest = provider and provider:GetQuest(questId)
+    if not quest then return "unknown" end
+    return (ns.Requirements.Status(quest, ns.PlayerState, provider))
+end
+
+--- Clase de una misión "de clase" (máscara con una sola clase), o nil.
+local function singleClass(mask)
+    if not mask then return nil end
+    local found
+    for classId = 1, NUM_CLASS_IDS do
+        if math.floor(mask / 2 ^ (classId - 1)) % 2 == 1 then
+            if found then return nil end
+            found = classId
+        end
+    end
+    return found
+end
+
+--- Modelo de tarjeta (Output.CardModel) de una misión. `memo` se comparte en una misma lista.
+function ns:CardFor(questId, memo)
+    local provider = ns.Provider.GetActive()
+    local quest = provider and provider:GetQuest(questId)
+    if not quest then return nil end
+    local P = ns.PlayerState
+    local status = ns.Requirements.Status(quest, P, provider)
+    local classId = singleClass(quest.classes)
+    local card = ns.Output.CardModel(quest, {
+        status = status,
+        playerLevel = P.GetLevel(),
+        levelColor = quest.level and P.GetDifficultyColor(quest.level),
+        zoneName = quest.zone and P.GetZoneName(quest.zone),
+        className = classId and P.GetClassLabel(classId),
+        pending = status ~= "done" and ns.Requirements.PendingPrereqs(questId, provider, P, memo) or 0,
+        factionName = P.GetFactionName,
+    })
+    card.id, card.status = questId, status
+    return card
+end
+
 --- Texto de una coincidencia para listas: "[icono] Nombre (nivel) [id] - Zona".
 function ns:MatchText(m)
-    local text = ("%s %s (%s) [%d]"):format(ns.Output.Icon(ns.PlayerState.IsQuestCompleted(m.id)),
+    local text = ("%s %s (%s) [%d]"):format(ns.Output.StatusIcon(self:QuestStatus(m.id)),
         m.name, m.level and tostring(m.level) or "?", m.id)
     if m.via then text = text .. " |cff999999- " .. m.via .. "|r" end
     return text

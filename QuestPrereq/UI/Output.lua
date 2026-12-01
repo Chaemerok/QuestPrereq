@@ -52,18 +52,43 @@ Output.ATLAS_CANDIDATES = {
     unknown = { "UI-LFG-PendingMark", "QuestRepeatableTurnin" },
 }
 
+-- Estado de una misión (Requirements.Status) → icono. Texto por defecto; atlas si existen.
+local STATUS_ICON = {
+    done      = ICON[true],
+    available = "|cffffd100[!]|r",
+    active    = "|cffffd100[?]|r",
+    blocked   = ICON[false],
+    unknown   = "|cff999999[~]|r",
+}
+Output.STATUS_ATLAS_CANDIDATES = {
+    done      = Output.ATLAS_CANDIDATES[true],
+    available = { "QuestNormal" },                -- "!" amarilla de "misión disponible"
+    active    = { "QuestActive", "QuestTurnin" },  -- "?" de "misión en curso"
+    blocked   = Output.ATLAS_CANDIDATES[false],
+}
+
+--- Icono para un estado "done"|"available"|"active"|"blocked"|"unknown".
+function Output.StatusIcon(status)
+    return STATUS_ICON[status] or STATUS_ICON.unknown
+end
+
 --- Cambia los iconos de texto por atlas del juego. exists(atlas) -> bool (lo da la interfaz).
 --- @return tabla { [estado] = atlas elegido } (para depurar)
 function Output.UseAtlasIcons(exists)
     local chosen = {}
-    for state, candidates in pairs(Output.ATLAS_CANDIDATES) do
+    local function pick(target, key, candidates)
         for _, atlas in ipairs(candidates) do
             if exists(atlas) then
-                ICON[state] = ("|A:%s:14:14|a"):format(atlas)
-                chosen[state] = atlas
-                break
+                target[key] = ("|A:%s:14:14|a"):format(atlas)
+                return atlas
             end
         end
+    end
+    for state, candidates in pairs(Output.ATLAS_CANDIDATES) do
+        chosen[state] = pick(ICON, state, candidates)
+    end
+    for status, candidates in pairs(Output.STATUS_ATLAS_CANDIDATES) do
+        chosen[status] = pick(STATUS_ICON, status, candidates)
     end
     return chosen
 end
@@ -268,6 +293,39 @@ end
 --- Página de la misión en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
 function Output.WowheadURL(questId)
     return "https://www.wowhead.com/forever/quest=" .. tostring(questId)
+end
+
+--- Contenido de una tarjeta de la lista de resultados.
+--- ctx = { status, playerLevel, levelColor ("ffrrggbb", color de dificultad), zoneName,
+---         className (ya coloreada), pending (nº de previas pendientes), factionName = fn(id) }
+--- @return { title, levelText, metaText }
+function Output.CardModel(quest, ctx)
+    local card = { title = Output.StatusIcon(ctx.status) .. " " .. (quest.name or ("#" .. tostring(quest.id))) }
+
+    local parts = {}
+    if quest.level then
+        local lvl = L["PLAN_LEVEL"]:format(quest.level)
+        if ctx.levelColor then lvl = ("|c%s%s|r"):format(ctx.levelColor, lvl) end
+        parts[#parts + 1] = lvl
+    end
+    if quest.minLevel and quest.minLevel > 1 then
+        local from = L["CARD_FROM"]:format(quest.minLevel)
+        if ctx.playerLevel and ctx.playerLevel < quest.minLevel then from = "|cffff3333" .. from .. "|r" end
+        parts[#parts + 1] = from
+    end
+    card.levelText = table.concat(parts, " - ")
+
+    local meta = {}
+    if ctx.zoneName then meta[#meta + 1] = ctx.zoneName end
+    if ctx.className then meta[#meta + 1] = ctx.className end
+    if ctx.pending and ctx.pending > 0 then meta[#meta + 1] = L["CARD_PENDING"]:format(ctx.pending) end
+    local rep = quest.repRewards and quest.repRewards[1]
+    if rep and rep.value > 0 and ctx.factionName then
+        local faction = ctx.factionName(rep.factionId)
+        if faction then meta[#meta + 1] = ("+%d %s"):format(rep.value, faction) end
+    end
+    card.metaText = table.concat(meta, " - ")
+    return card
 end
 
 --- Filas → líneas de texto para el chat (sangría según depth).

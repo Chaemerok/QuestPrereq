@@ -77,6 +77,35 @@
 - [x] Probado en el juego (2026-12-01): búsqueda por zona/clase/inglés, ✔/✘, ventana de dos paneles y diagrama.
 - [x] Probado en el juego (2026-12-01): redimensionar, separador, letra +1 y filtro de raza/clase.
 
+## Mejoras 2 (antes de la Fase 4)
+- [x] Cuatro estados en lista, título y cajas del árbol (`Requirements.Status`, sin construir el árbol):
+  ✔ completada · ! se puede aceptar · ? en el registro · ✘ no cumple requisitos (gris: no se sabe).
+  Atlas del juego si existen (`QuestNormal`, `QuestActive`/`QuestTurnin`, sin verificar en la wiki); si no, texto.
+- [x] Zoom del árbol: botones + / − / 1:1 / ajustar a la derecha y Ctrl+rueda (35 %–200 %); al abrir se ajusta al panel.
+- [x] Árbol ordenado para cadenas grandes (`UI/TreeLayout.lua`):
+  - oculta las alternativas "UNA de" que la raza/clase no permite (botón "Ver otras variantes (N)");
+  - líneas largas con puntos intermedios por fila (no atraviesan cajas);
+  - reducción de cruces por baricentro y centrado sin solapes;
+  - modo "Solo ruta sugerida" (la alternativa que elige `Plan`).
+- [ ] Probar en el juego (basta `/reload`): "Mea Culpa, Lord Valthalak", zoom con Ctrl+rueda, atlas de "!" y "?"
+  (`/qp debug` → línea "Iconos: …").
+- [ ] Planner (propuestas pendientes de elegir).
+- [x] Lista de resultados con tarjetas (botón "Lista/Tarjetas", se guarda en `listStyle`):
+  icono de estado + nombre · nivel con color de dificultad (`GetQuestDifficultyColor`) y "desde N" en rojo si no
+  llegas · zona, clase (con su color) si es de clase, nº de previas pendientes (`Requirements.PendingPrereqs`) y
+  la primera recompensa de reputación. Borde dorado en la misión que se está viendo.
+- [x] Probado en el juego (2026-12-01): tarjetas, zoom y árbol ordenado.
+- [x] Arreglado: "Mea Culpa, Lord Valthalak" colgaba el juego 10–15 s (el árbol se construía por caminos:
+  crecimiento exponencial). Ahora nodos compartidos + caché de misiones en el proveedor; test de regresión con
+  una cadena de 2^20 caminos.
+- [x] Tarjetas: sin el motivo de búsqueda repetido; sin reputación de facciones aún no descubiertas ("#270").
+- [x] Probado en el juego: "Mea Culpa, Lord Valthalak" ya carga.
+- [x] Árbol: las variantes con el mismo nombre (por clase/raza) de un "UNA de" se agrupan en una caja "(xN)"
+      que avisa si ninguna es para tu raza/clase. "Ver otras variantes" las separa.
+- [x] Reputación en las tarjetas aunque el personaje no conozca la facción (nombres de respaldo en Locales).
+- [ ] Probar en el juego el árbol agrupado de Valthalak y la reputación de la Tribu Zandalar.
+- [ ] Averiguar por qué ninguna "Una propuesta seria" es para la clase del usuario (¿datos de QuestieDB?).
+
 ## Fase 4 — Publicación
 - [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
 - [ ] Decidir licencia.

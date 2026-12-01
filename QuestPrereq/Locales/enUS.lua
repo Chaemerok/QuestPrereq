@@ -71,7 +71,7 @@ L["STARTER_OBJECT"] = "%s (object)"
 L["TAB_REQS"] = "Requirements"
 L["TAB_TREE"] = "Tree"
 L["TREE_ANY"] = "ONE OF"
-L["TREE_HINT"] = "Drag to move around. Click a quest to open it."
+L["TREE_HINT"] = "Drag to move. Ctrl+wheel: zoom. Click a quest to open it."
 L["TREE_PENDING"] = "Not completed yet."
 L["TREE_CLICK"] = "Click: see this quest"
 L["RIGHT_HINT"] = "Pick a quest from the list on the left."
@@ -80,3 +80,30 @@ L["UNAVAILABLE_SHOWN"] = "Showing quests for other races and classes."
 L["UNAVAILABLE_HIDDEN"] = "Hiding quests for other races and classes."
 L["SHOW_UNAVAILABLE"] = "Show other race/class (%d)"
 L["HIDE_UNAVAILABLE"] = "Hide other race/class"
+L["TREE_ROUTE_ON"] = "Show whole tree"
+L["TREE_ROUTE_OFF"] = "Suggested route only"
+L["TREE_VARIANTS_SHOW"] = "Show other variants (%d)"
+L["TREE_VARIANTS_HIDE"] = "Hide impossible variants"
+L["TREE_VARIANTS_COUNT"] = "%d variants with this name (by class or race)."
+L["TREE_NONE_ALLOWED"] = "None of them is for your race or class."
+L["FACTION_UNKNOWN"] = "faction %d"
+
+-- Nombres de facción de respaldo: el juego (C_Reputation) no nombra las que el personaje aún no ha
+-- descubierto. Escritos a mano (nombres del juego), no copiados de ninguna base de datos.
+ns.FACTION_NAMES = {
+    [21] = "Booty Bay", [47] = "Ironforge", [54] = "Gnomeregan Exiles", [59] = "Thorium Brotherhood",
+    [67] = "Horde", [68] = "Undercity", [69] = "Darnassus", [70] = "Syndicate", [72] = "Stormwind",
+    [76] = "Orgrimmar", [81] = "Thunder Bluff", [87] = "Bloodsail Buccaneers", [92] = "Gelkis Clan Centaur",
+    [93] = "Magram Clan Centaur", [169] = "Steamwheedle Cartel", [270] = "Zandalar Tribe", [349] = "Ravenholdt",
+    [369] = "Gadgetzan", [469] = "Alliance", [470] = "Ratchet", [509] = "The League of Arathor",
+    [510] = "The Defilers", [529] = "Argent Dawn", [530] = "Darkspear Trolls", [576] = "Timbermaw Hold",
+    [577] = "Everlook", [589] = "Wintersaber Trainers", [609] = "Cenarion Circle", [729] = "Frostwolf Clan",
+    [730] = "Stormpike Guard", [749] = "Hydraxian Waterlords", [809] = "Shen'dralar",
+    [889] = "Warsong Outriders", [890] = "Silverwing Sentinels", [909] = "Darkmoon Faire",
+    [910] = "Brood of Nozdormu",
+}
+L["TREE_FIT"] = "Fit to panel"
+L["CARD_FROM"] = "from %d"
+L["CARD_PENDING"] = "%d prerequisites left"
+L["LIST_CARDS"] = "Cards"
+L["LIST_COMPACT"] = "List"

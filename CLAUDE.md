@@ -31,7 +31,8 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 - QuestieDB es un addon independiente de Questie (la base de datos que Questie consume), con datos de Forever y una **API pública para otros addons**: https://github.com/Questie/QuestieDB/blob/master/docs/api.md . Tipos/campos: `src/types/Quest.t.lua` de ese repo.
 - Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
 - Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
-- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla), `zoneOrSort` (>0 AreaId de zona/mazmorra/banda; <0 categoría, sin enum público).
+- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla), `zoneOrSort` (>0 AreaId de zona/mazmorra/banda; <0 categoría, sin enum público), `reputationReward`.
+- La API pública de QuestieDB NO tiene recompensas de objetos, dinero ni XP, ni etiqueta élite/mazmorra/banda (`questFlags` tiene bits internos RAID/EPIC sin contrato público: no usarlos).
 - Búsqueda: `Quest.GetRaw(id, "name")` da el nombre base (inglés) — solo como alias de búsqueda, nunca para mostrar. `LibQuestieDB.Enum.zoneIDs` (`BLACKROCK_DEPTHS = 1584`…) da nombres en inglés de zonas, mazmorras y bandas (incluidas las de Forever). Clases: `GetClassInfo` (nombre local + token en inglés).
 - NPC/objetos/ítems: `LibQuestieDB.Npc.GetAll(id, {name, subName, zoneID, spawns})`, `.Object` (sin subName), `.Item.name(id)`. `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}`; las zonas son **AreaId** (no UiMapID): el nombre se saca con `C_Map.GetAreaInfo` (`PlayerState.GetZoneName`; comprobado en el juego). Coordenadas 0–100 (comprobado). No hay conversor público AreaId → UiMapID.
 - Semántica de nulos de QuestieDB: número ausente → `0` (nunca nil), tabla vacía → nil, par `{0,0}` → nil, ID desconocido → nil. El adaptador convierte los `0` en nil.
@@ -62,7 +63,9 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
                                Requisitos / Árbol (diagrama) / ¿Qué falta?
-  UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO: filas/columnas/aristas)
+  UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
+                               más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
+                               variantes con el mismo nombre agrupadas en una caja "(xN)")
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
@@ -90,6 +93,7 @@ Principios:
   repMin = {factionId=, value=} | nil, repMax = {factionId=, value=} | nil,
   breadcrumbOf = id | nil,
   zone = AreaId | nil,          -- zona/mazmorra/banda de la misión (zoneOrSort > 0)
+  repRewards = { {factionId=, value=}, ... } | nil,  -- recompensas de reputación (única recompensa pública)
   starters = { npcs = {ids}|nil, objects = {ids}|nil, items = {ids}|nil } | nil,  -- quién da la misión
   source = "QuestieDB"|"Static",
 }
@@ -100,6 +104,10 @@ Principios:
 - 4 espacios, `local` siempre, nombres en inglés en el código; textos visibles SOLO vía `ns.L["..."]`.
 - Comentarios y docs pueden ir en español.
 - Proteger la recursión de cadenas con un set `visited` (hay ciclos en las bases de datos).
+- **El árbol de previas (`Requirements.BuildChain`) comparte nodos**: cada misión se construye una vez y el mismo
+  nodo cuelga de todos sus padres. Cualquier recorrido nuevo debe llevar memo/`seen` por nodo o por ID; recorrer
+  cada camino por separado es exponencial y cuelga el juego en cadenas como "Mea Culpa, Lord Valthalak"
+  (test de regresión en `tests/spec/performance_spec.lua`). `Provider.GetActive():GetQuest` ya tiene caché.
 - Nada de `print` suelto: usar `ns:Print()` / `ns:Debug()`.
 - **Trampa de Lua con estados triples**: `cond and false or nil` devuelve `nil`, no `false`. Usar `ifKnown()` o un `if` explícito.
 - **Listas que pueden contener `nil`** (estados desconocidos): guardar el tamaño en `.n` e iterar con `for i = 1, t.n`; `ipairs` y `#` se paran en el primer `nil`.

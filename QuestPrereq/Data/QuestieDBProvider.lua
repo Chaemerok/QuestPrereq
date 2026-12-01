@@ -41,6 +41,7 @@ local FIELDS = {
     "breadcrumbForQuestId", -- 12 id; 0 = ninguna
     "startedBy",            -- 13 {[1]=npcIds, [2]=objectIds, [3]=itemIds} (General.t.lua); {} si no hay
     "zoneOrSort",           -- 14 >0 AreaId de la zona/mazmorra/banda; <0 categoría (QuestSort); 0 = ninguna
+    "reputationReward",     -- 15 {{factionId, valor}, ...} (única recompensa en la API pública de QuestieDB)
 }
 
 -- Campos para el índice de búsqueda (ForEachQuest), en este orden.
@@ -72,6 +73,18 @@ local function pair(v, a, b)
     if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" then
         return { [a] = v[1], [b] = v[2] }
     end
+    return nil
+end
+
+--- reputationReward {{factionId, valor}, ...} → {{factionId=, value=}, ...} sin los de valor 0 (nil si ninguno).
+local function repRewards(v)
+    if type(v) ~= "table" then return nil end
+    local out = {}
+    for _, pr in ipairs(v) do
+        local r = pair(pr, "factionId", "value")
+        if r and r.value ~= 0 then out[#out + 1] = r end
+    end
+    if out[1] then return out end
     return nil
 end
 
@@ -149,6 +162,7 @@ function QuestieDBProvider:GetQuest(id)
         breadcrumbOf = num(r[12]),
         starters = starters(r[13]),
         zone = positive(r[14]),
+        repRewards = repRewards(r[15]),
         source = "QuestieDB",
     }
 end

@@ -47,12 +47,20 @@ end
 
 local function buildComposite(list)
     local composite = { name = "Composite", providers = list }
+    -- Los datos de misión no cambian durante la sesión: caché por ID (false = desconocida).
+    -- Las cadenas grandes piden la misma misión cientos de veces (estado, nombre, previas...).
+    local cache = {}
 
     function composite:GetQuest(id)
+        local cached = cache[id]
+        if cached ~= nil then return cached or nil end
+        local found = false
         for _, p in ipairs(self.providers) do
             local q = p:GetQuest(id)
-            if q then return fixQuest(q) end
+            if q then found = fixQuest(q); break end
         end
+        cache[id] = found
+        return found or nil
     end
 
     function composite:ForEachQuest(fn)

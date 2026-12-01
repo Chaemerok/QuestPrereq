@@ -37,6 +37,7 @@ local LIST_ROW_HEIGHT = 20
 local INDENT = 14
 local TOGGLE_SIZE = 14
 local MIN_CHARS = 3
+local CARD_H, CARD_GAP = 58, 4
 local TYPE_DELAY = 0.25
 local WINDOW_RESULTS = 200     -- coincidencias que se listan en la ventana (el chat usa db.maxResults)
 -- Diagrama
@@ -44,6 +45,8 @@ local NODE_W, NODE_H = 170, 42
 local ANY_W, ANY_H = 64, 18
 local COL_W, ROW_H = 190, 70
 local TREE_PAD = 16
+local MIN_ZOOM, MAX_ZOOM, ZOOM_STEP = 0.35, 2.0, 1.2
+local FIT_MIN_ZOOM = 0.55     -- al abrir, "ajustar" no baja de aquí (por debajo no se lee)
 
 local BACKDROP = {
     bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
@@ -56,6 +59,7 @@ local BACKDROP = {
 local COLORS = {
     done    = { bg = { 0.10, 0.30, 0.10, 0.90 }, border = { 0.30, 0.90, 0.30 }, line = { 0.30, 0.90, 0.30, 0.9 } },
     inLog   = { bg = { 0.30, 0.25, 0.05, 0.90 }, border = { 1.00, 0.82, 0.00 }, line = { 1.00, 0.82, 0.00, 0.9 } },
+    avail   = { bg = { 0.05, 0.18, 0.30, 0.90 }, border = { 0.35, 0.75, 1.00 }, line = { 0.35, 0.75, 1.00, 0.9 } },
     pending = { bg = { 0.25, 0.08, 0.08, 0.90 }, border = { 0.90, 0.30, 0.30 }, line = { 0.75, 0.75, 0.75, 0.8 } },
     unknown = { bg = { 0.15, 0.15, 0.15, 0.90 }, border = { 0.60, 0.60, 0.60 }, line = { 0.60, 0.60, 0.60, 0.8 } },
     any     = { bg = { 0.05, 0.05, 0.05, 0.95 }, border = { 0.70, 0.70, 1.00 }, line = { 0.70, 0.70, 1.00, 0.8 } },
@@ -66,8 +70,9 @@ local leftPanel, rightPanel, splitter
 local leftW, rightW = 280, 530 -- se recalculan en applyLayout()
 local titleText, subtitleText, backButton, linkButton, copyBox
 local tabButtons = {}
-local rowScroll, rowContent, treeScroll, treeContent, treeHint
-local listPool, rowPool, nodePool, linePool = {}, {}, {}, {}
+local rowScroll, rowContent, treeScroll, treeContent, treeCanvas, treeHint, treeTools
+local listPool, rowPool, nodePool, linePool, cardPool = {}, {}, {}, {}, {}
+local styleButton
 local searchTimer
 
 -- Estado
@@ -183,14 +188,109 @@ function MainFrame:GetMatchRows()
     return { { kind = "header", depth = 0, text = L["WINDOW_HINT"] } }
 end
 
+--- Tarjetas de los resultados (también las usan los tests). Se calculan una vez por búsqueda.
+function MainFrame:GetCards()
+    if matchState.kind ~= "matches" then return {} end
+    if not matchState.cards then
+        local cards, memo = {}, {}
+        for _, m in ipairs(matchState.matches) do
+            local c = ns:CardFor(m.id, memo)
+            if c then
+                -- motivo de la coincidencia (zona/clase), salvo que ya salga en la tarjeta
+                if m.via and not c.metaText:find(m.via, 1, true) then
+                    c.metaText = (c.metaText ~= "" and (c.metaText .. " - ") or "") .. m.via
+                end
+                cards[#cards + 1] = c
+            end
+        end
+        matchState.cards = cards
+    end
+    return matchState.cards
+end
+
+local CARD_COLORS = {
+    done = COLORS.done, active = COLORS.inLog, available = COLORS.avail, blocked = COLORS.pending, unknown = COLORS.unknown,
+}
+
+local function onCardClick(self)
+    if self.questId then MainFrame:OpenQuest(self.questId, true) end
+end
+
+local function getCard(i)
+    local card = cardPool[i]
+    if card then return card end
+    card = CreateFrame("Button", nil, listContent, "BackdropTemplate")
+    card:SetHeight(CARD_H)
+    card:RegisterForClicks("LeftButtonUp")
+    card:SetScript("OnClick", onCardClick)
+    local hl = card:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", -3, 3)
+    hl:SetColorTexture(1, 1, 1, 0.06)
+    card.title = newText(card, "GameFontNormal")
+    card.title:SetPoint("TOPLEFT", 8, -7)
+    card.title:SetPoint("TOPRIGHT", -8, -7)
+    card.title:SetJustifyH("LEFT")
+    card.title:SetWordWrap(false)
+    card.level = newText(card, "GameFontHighlightSmall")
+    card.level:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 18, -3)
+    card.level:SetPoint("RIGHT", -8, 0)
+    card.level:SetJustifyH("LEFT")
+    card.level:SetWordWrap(false)
+    card.meta = newText(card, "GameFontDisableSmall")
+    card.meta:SetPoint("TOPLEFT", card.level, "BOTTOMLEFT", 0, -3)
+    card.meta:SetPoint("RIGHT", -8, 0)
+    card.meta:SetJustifyH("LEFT")
+    card.meta:SetWordWrap(false)
+    cardPool[i] = card
+    return card
+end
+
+local function renderCards(rows)
+    -- cabecera (nº de resultados o mensaje) como primera fila de texto
+    local header = listPool[1] or createTextRow(listContent, listPool, 1, LIST_ROW_HEIGHT, onRowClick, false)
+    fillTextRow(header, rows[1], rows[1].text)
+    for i = 2, #listPool do listPool[i]:Hide() end
+    local cards = MainFrame:GetCards()
+    local y = LIST_ROW_HEIGHT + 2
+    for i, c in ipairs(cards) do
+        local card = getCard(i)
+        card.questId = c.id
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", listContent, "TOPLEFT", 0, -y)
+        card:SetPoint("TOPRIGHT", listContent, "TOPRIGHT", 0, -y)
+        card:SetBackdrop(BACKDROP)
+        local col = CARD_COLORS[c.status] or COLORS.unknown
+        card:SetBackdropColor(col.bg[1], col.bg[2], col.bg[3], 0.55)
+        if view and view.questId == c.id then
+            card:SetBackdropBorderColor(1, 0.82, 0)          -- la que se está viendo
+        else
+            card:SetBackdropBorderColor(col.border[1] * 0.6, col.border[2] * 0.6, col.border[3] * 0.6)
+        end
+        card.title:SetText(c.title)
+        card.level:SetText(c.levelText)
+        card.meta:SetText(c.metaText)
+        card:Show()
+        y = y + CARD_H + CARD_GAP
+    end
+    for i = #cards + 1, #cardPool do cardPool[i]:Hide() end
+    listContent:SetHeight(math.max(1, y))
+end
+
 local function renderList()
     local rows = MainFrame:GetMatchRows()
-    for i, row in ipairs(rows) do
-        local b = listPool[i] or createTextRow(listContent, listPool, i, LIST_ROW_HEIGHT, onRowClick, false)
-        fillTextRow(b, row, row.text)
+    if ns.db.listStyle == "cards" and matchState.kind == "matches" then
+        renderCards(rows)
+    else
+        for i, row in ipairs(rows) do
+            local b = listPool[i] or createTextRow(listContent, listPool, i, LIST_ROW_HEIGHT, onRowClick, false)
+            fillTextRow(b, row, row.text)
+        end
+        for i = #rows + 1, #listPool do listPool[i]:Hide() end
+        for _, card in ipairs(cardPool) do card:Hide() end
+        listContent:SetHeight(math.max(1, #rows * LIST_ROW_HEIGHT))
     end
-    for i = #rows + 1, #listPool do listPool[i]:Hide() end
-    listContent:SetHeight(math.max(1, #rows * LIST_ROW_HEIGHT))
+    styleButton:SetText(ns.db.listStyle == "cards" and L["LIST_COMPACT"] or L["LIST_CARDS"])
     if ns.db.showUnavailable then
         unavailableButton:SetText(L["HIDE_UNAVAILABLE"])
     else
@@ -227,28 +327,35 @@ end
 ---------------------------------------------------------------------------
 local function nodeColors(node)
     if node.kind == "any" then return COLORS.any end
-    if node.unknown then return COLORS.unknown end
-    if node.completed then return COLORS.done end
-    if node.inLog then return COLORS.inLog end
+    local st = node.status
+    if node.completed or st == "done" then return COLORS.done end
+    if node.inLog or st == "active" then return COLORS.inLog end
+    if st == "available" then return COLORS.avail end
+    if node.unknown or st == "unknown" or st == nil then return COLORS.unknown end
     return COLORS.pending
 end
 
-local function nodeState(node)
-    if node.completed then return true end
-    if node.unknown then return nil end
-    return false
+local function nodeStatus(node)
+    if node.completed then return "done" end
+    if node.inLog then return "active" end
+    return node.status or "unknown"
 end
+
+local STATUS_TEXT_KEY = {
+    done = "ALREADY_DONE", active = "IN_LOG", available = "CAN_ACCEPT", blocked = "CANNOT_ACCEPT", unknown = "CHAIN_NO_DATA",
+}
 
 local function onNodeEnter(self)
     local node = self.node
     if not node or node.kind == "any" then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(("%s [%d]"):format(node.name or "?", node.id))
-    local status = L["TREE_PENDING"]
-    if node.completed then status = L["ALREADY_DONE"]
-    elseif node.inLog then status = L["IN_LOG"]
-    elseif node.unknown then status = L["CHAIN_NO_DATA"] end
-    GameTooltip:AddLine(status, 1, 1, 1, true)
+    local st = nodeStatus(node)
+    GameTooltip:AddLine(ns.Output.StatusIcon(st) .. " " .. L[STATUS_TEXT_KEY[st] or "CHAIN_NO_DATA"], 1, 1, 1, true)
+    if node.variants then
+        GameTooltip:AddLine(L["TREE_VARIANTS_COUNT"]:format(node.variants), 0.8, 0.8, 0.8, true)
+        if node.noneAllowed then GameTooltip:AddLine(L["TREE_NONE_ALLOWED"], 1, 0.3, 0.3, true) end
+    end
     -- quién la da y dónde
     local provider = ns.Provider.GetActive()
     local quest = provider and provider:GetQuest(node.id)
@@ -268,7 +375,7 @@ end
 local function getNodeBox(i)
     local box = nodePool[i]
     if box then return box end
-    box = CreateFrame("Button", nil, treeContent, "BackdropTemplate")
+    box = CreateFrame("Button", nil, treeCanvas, "BackdropTemplate")
     box:RegisterForClicks("LeftButtonUp")
     box:SetScript("OnClick", onNodeClick)
     box:SetScript("OnEnter", onNodeEnter)
@@ -287,28 +394,54 @@ end
 local function getLine(i)
     local line = linePool[i]
     if line then return line end
-    line = treeContent:CreateLine(nil, "BACKGROUND")
+    line = treeCanvas:CreateLine(nil, "BACKGROUND")
     line:SetThickness(2)
     linePool[i] = line
     return line
 end
 
+local function treeOptions()
+    return { route = ns.db.treeRoute == true, hideNotAllowed = ns.db.treeAllVariants ~= true }
+end
+
 --- Disposición del diagrama de la misión actual (también la usan los tests).
 function MainFrame:GetTreeLayout()
     if not view then return nil end
-    view.layout = view.layout or ns.TreeLayout.Build(view.result.chain)
+    view.layout = view.layout or ns.TreeLayout.Build(view.result.chain, treeOptions())
     return view.layout
+end
+
+--- Tamaño del diagrama sin escalar (unidades del lienzo).
+local function treeSize(layout)
+    return layout.cols * COL_W - (COL_W - NODE_W) + TREE_PAD * 2,
+           layout.rows * ROW_H - (ROW_H - NODE_H) + TREE_PAD * 2
+end
+
+--- Zoom que hace caber el diagrama en el panel (entre FIT_MIN_ZOOM y 1).
+local function fitZoom(layout)
+    local w, h = treeSize(layout)
+    local vw, vh = treeScroll:GetWidth(), treeScroll:GetHeight()
+    if not (vw and vh and vw > 0 and vh > 0) then return 1 end
+    return math.max(FIT_MIN_ZOOM, math.min(1, vw / w, vh / h))
 end
 
 local function renderTree()
     local layout = MainFrame:GetTreeLayout()
     if not layout then return end
-    local contentW = layout.cols * COL_W - (COL_W - NODE_W) + TREE_PAD * 2
-    local contentH = layout.rows * ROW_H - (ROW_H - NODE_H) + TREE_PAD * 2
-    local viewW = rightW - 8
-    -- centrar si cabe de ancho
-    local offsetX = TREE_PAD + math.max(0, (viewW - contentW) / 2)
-    treeContent:SetSize(math.max(contentW, viewW), math.max(contentH, 1))
+    view.zoom = view.zoom or fitZoom(layout)
+    local zoom = view.zoom
+    local contentW, contentH = treeSize(layout)
+    local viewW, viewH = treeScroll:GetWidth() or (rightW - 8), treeScroll:GetHeight() or 1
+    -- centrar en horizontal si cabe (en unidades del lienzo, que está escalado)
+    local offsetX = TREE_PAD + math.max(0, (viewW / zoom - contentW) / 2)
+    treeCanvas:SetScale(zoom)
+    treeCanvas:SetSize(math.max(contentW, viewW / zoom), math.max(contentH, 1))
+    -- el hijo del scroll NO se escala: se le da el tamaño ya escalado
+    treeContent:SetSize(math.max(contentW * zoom, viewW), math.max(contentH * zoom, viewH))
+
+    local function center(col, row)
+        return offsetX + col * COL_W + NODE_W / 2, TREE_PAD + row * ROW_H + NODE_H / 2
+    end
 
     for i, node in ipairs(layout.nodes) do
         local box = getNodeBox(i)
@@ -316,15 +449,15 @@ local function renderTree()
         box:ClearAllPoints()
         local w, h = NODE_W, NODE_H
         if node.kind == "any" then w, h = ANY_W, ANY_H end
-        local cx = offsetX + node.col * COL_W + NODE_W / 2
-        local cy = TREE_PAD + node.row * ROW_H + NODE_H / 2
+        local cx, cy = center(node.col, node.row)
         box:SetSize(w, h)
-        box:SetPoint("CENTER", treeContent, "TOPLEFT", cx, -cy)
+        box:SetPoint("CENTER", treeCanvas, "TOPLEFT", cx, -cy)
         backdrop(box, nodeColors(node))
         if node.kind == "any" then
             box.label:SetText(L["TREE_ANY"])
         else
-            local text = ("%s %s"):format(ns.Output.Icon(nodeState(node)), node.name or ("#" .. node.id))
+            local text = ("%s %s"):format(ns.Output.StatusIcon(nodeStatus(node)), node.name or ("#" .. node.id))
+            if node.variants then text = text .. (" |cffaaaaaa(x%d)|r"):format(node.variants) end
             if node.kind == "target" then text = "|cffffd100" .. text .. "|r" end
             box.label:SetText(text)
         end
@@ -332,20 +465,40 @@ local function renderTree()
     end
     for i = #layout.nodes + 1, #nodePool do nodePool[i]:Hide() end
 
-    for i, e in ipairs(layout.edges) do
-        local line = getLine(i)
-        local from, to = nodePool[e.from], nodePool[e.to]
+    -- Líneas: de la caja de arriba a la de abajo, pasando por los puntos intermedios.
+    local used = 0
+    local function segment(c, startFn, endFn)
+        used = used + 1
+        local line = getLine(used)
         line:ClearAllPoints()
-        line:SetStartPoint("BOTTOM", from, 0, 0)
-        line:SetEndPoint("TOP", to, 0, 0)
-        local c = nodeColors(layout.nodes[e.from]).line
+        startFn(line)
+        endFn(line)
         line:SetColorTexture(c[1], c[2], c[3], c[4])
         line:Show()
     end
-    for i = #layout.edges + 1, #linePool do linePool[i]:Hide() end
+    for _, e in ipairs(layout.edges) do
+        local from, to = nodePool[e.from], nodePool[e.to]
+        local c = nodeColors(layout.nodes[e.from]).line
+        local prevFn = function(line) line:SetStartPoint("BOTTOM", from, 0, 0) end
+        for _, pt in ipairs(e.via or {}) do
+            local x, y = center(pt.col, pt.row)
+            segment(c, prevFn, function(line) line:SetEndPoint("TOPLEFT", treeCanvas, x, -y) end)
+            prevFn = function(line) line:SetStartPoint("TOPLEFT", treeCanvas, x, -y) end
+        end
+        segment(c, prevFn, function(line) line:SetEndPoint("TOP", to, 0, 0) end)
+    end
+    for i = used + 1, #linePool do linePool[i]:Hide() end
+
+    treeTools.zoomText:SetText(("%d%%"):format(math.floor(zoom * 100 + 0.5)))
+    treeTools.route:SetText(ns.db.treeRoute and L["TREE_ROUTE_ON"] or L["TREE_ROUTE_OFF"])
+    if ns.db.treeAllVariants then
+        treeTools.variants:SetText(L["TREE_VARIANTS_HIDE"])
+    else
+        treeTools.variants:SetText(L["TREE_VARIANTS_SHOW"]:format(layout.hiddenAlternatives or 0))
+    end
 end
 
--- Arrastrar el fondo del diagrama para moverse; la rueda desplaza en vertical.
+-- Arrastrar el fondo del diagrama para moverse; la rueda desplaza en vertical; Ctrl+rueda hace zoom.
 local function clampScroll(sf, h, v)
     h = math.max(0, math.min(h, sf:GetHorizontalScrollRange()))
     v = math.max(0, math.min(v, sf:GetVerticalScrollRange()))
@@ -360,13 +513,45 @@ local function onTreeDragUpdate(sf)
     clampScroll(sf, d.h - (x - d.x) / scale, d.v + (y - d.y) / scale)
 end
 
+--- Cambia el zoom manteniendo el centro de lo que se ve. z = nil → ajustar al panel.
+function MainFrame:SetZoom(z)
+    if not view or not treeScroll then return end
+    local layout = self:GetTreeLayout()
+    local old = view.zoom or 1
+    if z == nil then z = fitZoom(layout) end
+    z = math.max(MIN_ZOOM, math.min(MAX_ZOOM, z))
+    local vw, vh = treeScroll:GetWidth() or 0, treeScroll:GetHeight() or 0
+    local cx = (treeScroll:GetHorizontalScroll() + vw / 2) / old
+    local cy = (treeScroll:GetVerticalScroll() + vh / 2) / old
+    view.zoom = z
+    renderTree()
+    clampScroll(treeScroll, cx * z - vw / 2, cy * z - vh / 2)
+end
+
+function MainFrame:GetZoom()
+    return view and view.zoom
+end
+
+--- Solo para tests.
+function MainFrame._TreeScroll()
+    return treeScroll
+end
+
+--- Cambia una opción del árbol (ruta sugerida / todas las variantes) y lo vuelve a calcular.
+local function toggleTreeOption(key)
+    ns.db[key] = not ns.db[key]
+    if view then view.layout, view.zoom = nil, nil end
+    MainFrame:Render()
+end
+MainFrame.ToggleTreeOption = function(_, key) toggleTreeOption(key) end
+
 ---------------------------------------------------------------------------
 -- Render general
 ---------------------------------------------------------------------------
 local function updateHeader()
     if view then
         local q = view.result.quest
-        titleText:SetText(("%s %s"):format(ns.Output.Icon(view.result.alreadyDone and true or false), q.name or "?"))
+        titleText:SetText(("%s %s"):format(ns.Output.StatusIcon(view.result.state), q.name or "?"))
         local parts = { ("[%d]"):format(q.id) }
         if q.level then parts[#parts + 1] = L["PLAN_LEVEL"]:format(q.level) end
         if q.zone then parts[#parts + 1] = ns.PlayerState.GetZoneName(q.zone) or ("#" .. q.zone) end
@@ -398,6 +583,7 @@ function MainFrame:Render()
     rowScroll:SetShown(view ~= nil and not showTree)
     treeScroll:SetShown(showTree)
     treeHint:SetShown(showTree)
+    treeTools:SetShown(showTree)
     if view then
         if showTree then renderTree() else renderRows() end
     end
@@ -486,6 +672,12 @@ function MainFrame:Search(text, submit)
         listScroll:SetVerticalScroll(0)
         if #matches == 1 and submit then return self:OpenQuest(matches[1].id) end
     end
+    self:Render()
+end
+
+--- Alterna la lista de resultados entre tarjetas y una línea por misión.
+function MainFrame:ToggleListStyle()
+    ns.db.listStyle = (ns.db.listStyle == "cards") and "compact" or "cards"
     self:Render()
 end
 
@@ -648,7 +840,8 @@ function MainFrame:Create()
     -- Iconos: atlas del juego si existen (C_Texture.GetAtlasInfo devuelve nil si no).
     if C_Texture and C_Texture.GetAtlasInfo then
         local chosen = ns.Output.UseAtlasIcons(function(atlas) return C_Texture.GetAtlasInfo(atlas) ~= nil end)
-        ns:Debug("Iconos: OK=%s X=%s ?=%s", tostring(chosen[true]), tostring(chosen[false]), tostring(chosen.unknown))
+        ns:Debug("Iconos: hecha=%s no=%s disponible=%s en curso=%s", tostring(chosen.done), tostring(chosen.blocked),
+            tostring(chosen.available), tostring(chosen.active))
     end
 
     ---------------- Panel izquierdo ----------------
@@ -660,7 +853,7 @@ function MainFrame:Create()
     editBox = CreateFrame("EditBox", nil, left, "InputBoxTemplate")
     editBox:SetHeight(22)
     editBox:SetPoint("TOPLEFT", 14, -8)
-    editBox:SetPoint("TOPRIGHT", -10, -8)
+    editBox:SetPoint("TOPRIGHT", -84, -8)
     editBox:SetAutoFocus(false)
     editBox:SetScript("OnTextChanged", onTextChanged)
     editBox:SetScript("OnEnterPressed", function(box)
@@ -670,6 +863,10 @@ function MainFrame:Create()
     end)
     editBox:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
     self.editBox = editBox
+
+    styleButton = createButton(left, "", 70)
+    styleButton:SetPoint("TOPRIGHT", -8, -8)
+    styleButton:SetScript("OnClick", function() MainFrame:ToggleListStyle() end)
 
     unavailableButton = createButton(left, "", 100)
     unavailableButton:SetHeight(20)
@@ -727,9 +924,18 @@ function MainFrame:Create()
     treeContent = CreateFrame("Frame", nil, treeScroll)
     treeContent:SetSize(1, 1)
     treeScroll:SetScrollChild(treeContent)
+    -- Lienzo escalado (zoom) dentro del hijo del scroll, que no se escala: la wiki no documenta cómo
+    -- se comporta el rango del scroll con un hijo escalado, así que se evita.
+    treeCanvas = CreateFrame("Frame", nil, treeContent)
+    treeCanvas:SetPoint("TOPLEFT")
+    treeCanvas:SetSize(1, 1)
     treeScroll:EnableMouseWheel(true)
     treeScroll:SetScript("OnMouseWheel", function(sf, delta)
-        clampScroll(sf, sf:GetHorizontalScroll(), sf:GetVerticalScroll() - delta * 40)
+        if IsControlKeyDown() then
+            MainFrame:SetZoom((view and view.zoom or 1) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP))
+        else
+            clampScroll(sf, sf:GetHorizontalScroll(), sf:GetVerticalScroll() - delta * 40)
+        end
     end)
     treeScroll:SetScript("OnMouseDown", function(sf, button)
         if button ~= "LeftButton" then return end
@@ -746,6 +952,40 @@ function MainFrame:Create()
     treeHint = newText(right, "GameFontDisableSmall")
     treeHint:SetPoint("BOTTOMLEFT", 10, 14)
     treeHint:SetText(L["TREE_HINT"])
+
+    -- Herramientas del árbol: zoom (derecha, en columna) y opciones (abajo a la derecha).
+    treeTools = CreateFrame("Frame", nil, right)
+    treeTools:SetAllPoints(treeScroll)
+    treeTools:SetFrameLevel(treeScroll:GetFrameLevel() + 20)
+    treeTools:EnableMouse(false)
+    local zIn = createButton(treeTools, "+", 36)
+    zIn:SetPoint("TOPRIGHT", -4, -4)
+    zIn:SetScript("OnClick", function() MainFrame:SetZoom((view and view.zoom or 1) * ZOOM_STEP) end)
+    local zOut = createButton(treeTools, "-", 36)
+    zOut:SetPoint("TOP", zIn, "BOTTOM", 0, -2)
+    zOut:SetScript("OnClick", function() MainFrame:SetZoom((view and view.zoom or 1) / ZOOM_STEP) end)
+    local zOne = createButton(treeTools, "1:1", 36)
+    zOne:SetPoint("TOP", zOut, "BOTTOM", 0, -2)
+    zOne:SetScript("OnClick", function() MainFrame:SetZoom(1) end)
+    local zFit = createButton(treeTools, "[ ]", 36)
+    zFit:SetPoint("TOP", zOne, "BOTTOM", 0, -2)
+    zFit:SetScript("OnClick", function() MainFrame:SetZoom(nil) end)
+    zFit:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L["TREE_FIT"])
+        GameTooltip:Show()
+    end)
+    zFit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    treeTools.zoomText = newText(treeTools, "GameFontHighlightSmall")
+    treeTools.zoomText:SetPoint("TOP", zFit, "BOTTOM", 0, -4)
+    treeTools.route = createButton(right, "", 150)
+    treeTools.route:SetPoint("BOTTOMRIGHT", -8, 8)
+    treeTools.route:SetScript("OnClick", function() toggleTreeOption("treeRoute") end)
+    treeTools.variants = createButton(right, "", 180)
+    treeTools.variants:SetPoint("RIGHT", treeTools.route, "LEFT", -4, 0)
+    treeTools.variants:SetScript("OnClick", function() toggleTreeOption("treeAllVariants") end)
+    treeTools.route:SetParent(treeTools)
+    treeTools.variants:SetParent(treeTools)
 
     -- Cuadro para copiar la URL (WoW no deja escribir en el portapapeles: el usuario hace Ctrl+C).
     copyBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")

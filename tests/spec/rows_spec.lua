@@ -126,3 +126,20 @@ describe("Output.UseAtlasIcons", function()
         assert.is_nil(chosen.unknown)
     end)
 end)
+
+describe("Output.StatusIcon (4 estados)", function()
+    it("texto por defecto distinto para cada estado y atlas si existen", function()
+        local ns = H.load({ "Locales/enUS.lua", "UI/Output.lua" })
+        local seen = {}
+        for _, st in ipairs({ "done", "available", "active", "blocked", "unknown" }) do
+            local icon = ns.Output.StatusIcon(st)
+            assert.is_nil(seen[icon], "icono repetido para " .. st)
+            seen[icon] = true
+        end
+        assert(ns.Output.StatusIcon("available"):find("!", 1, true))
+        assert(ns.Output.StatusIcon("active"):find("?", 1, true))
+        ns.Output.UseAtlasIcons(function(atlas) return atlas == "QuestNormal" end)
+        assert.are.equal("|A:QuestNormal:14:14|a", ns.Output.StatusIcon("available"))
+        assert(ns.Output.StatusIcon("active"):find("?", 1, true), "sin atlas: texto")
+    end)
+end)

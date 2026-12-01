@@ -14,6 +14,13 @@ describe("Carga completa del addon (mock)", function()
         assert(_G.SlashCmdList.QUESTPREREQ, "slash command no registrado")
     end)
 
+    it("nombra las facciones aún no descubiertas (el juego no las nombra)", function()
+        assert.are.equal("Tribu Zandalar", ns.PlayerState.GetFactionName(270))
+        assert.are.equal("facción 99999", ns.PlayerState.GetFactionName(99999))
+        _G.C_Reputation.GetFactionDataByID = function() return { name = "Desde el juego" } end
+        assert.are.equal("Desde el juego", ns.PlayerState.GetFactionName(270))
+    end)
+
     it("usa el proveedor estático cuando no hay QuestieDB", function()
         local p = ns.Provider.GetActive()
         assert(p, "sin proveedor")
@@ -126,6 +133,59 @@ describe("Carga completa del addon (mock)", function()
             eb:GetScript("OnEnterPressed")(eb)
             assert.are.equal("header", ns.MainFrame:GetRows()[1].kind)
             assert(rowFor(ns.MainFrame:GetRows(), 900003), "falta la excluyente 900003")
+        end)
+
+        it("tarjetas: una por resultado, con estado, nivel con color y previas pendientes", function()
+            -- before_each: nivel 10, completadas 900001 y 900002
+            ns.MainFrame:Search("ejemplo", false)
+            local byId = {}
+            for _, c in ipairs(ns.MainFrame:GetCards()) do byId[c.id] = c end
+            assert.are.equal("done", byId[900001].status)
+            assert(byId[900004].levelText:find("|cff", 1, true), byId[900004].levelText)
+            assert(byId[900003].metaText:find("Guerrero", 1, true), byId[900003].metaText) -- misión de clase
+            assert.are.equal(4, #ns.MainFrame:GetCards())
+        end)
+
+        it("buscando por clase, la clase no sale dos veces en la tarjeta", function()
+            ns.MainFrame:Search("guerrero", false)
+            local card = ns.MainFrame:GetCards()[1]
+            local _, n = card.metaText:gsub("Guerrero", "")
+            assert.are.equal(1, n, card.metaText)
+        end)
+
+        it("el botón Lista/Tarjetas alterna el estilo y se guarda", function()
+            assert.are.equal("cards", ns.db.listStyle)
+            ns.MainFrame:Create()
+            ns.MainFrame:ToggleListStyle()
+            assert.are.equal("compact", ns.db.listStyle)
+            ns.MainFrame:ToggleListStyle()
+            assert.are.equal("cards", ns.db.listStyle)
+        end)
+
+        it("zoom: botones/función con límites y Ctrl+rueda", function()
+            ns.MainFrame:OpenQuest(900004)
+            assert.are.equal("tree", ns.MainFrame:GetTab())
+            ns.MainFrame:SetZoom(1.5)
+            assert.are.equal(1.5, ns.MainFrame:GetZoom())
+            ns.MainFrame:SetZoom(10)
+            assert.are.equal(2.0, ns.MainFrame:GetZoom())
+            ns.MainFrame:SetZoom(0.01)
+            assert.are.equal(0.35, ns.MainFrame:GetZoom())
+            -- Ctrl+rueda hacia arriba acerca
+            local before = ns.MainFrame:GetZoom()
+            WoW.ctrl = true
+            local sf = ns.MainFrame._TreeScroll()
+            sf:GetScript("OnMouseWheel")(sf, 1)
+            WoW.ctrl = false
+            assert.is_true(ns.MainFrame:GetZoom() > before)
+        end)
+
+        it("opciones del árbol: solo ruta sugerida recalcula la disposición", function()
+            ns.MainFrame:OpenQuest(900004)
+            local full = ns.MainFrame:GetTreeLayout()
+            ns.MainFrame:ToggleTreeOption("treeRoute")
+            assert.is_true(ns.db.treeRoute)
+            assert.are_not.equal(full, ns.MainFrame:GetTreeLayout())
         end)
 
         it("clic en una misión previa navega y '<' vuelve", function()

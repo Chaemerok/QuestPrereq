@@ -31,6 +31,21 @@ describe("Provider (compuesto)", function()
         assert.is_nil(ns.Provider.Initialize())
     end)
 
+    it("GetQuest guarda en caché (también los IDs desconocidos) y se limpia al reiniciar", function()
+        local p = mk("a", 1, true, { [1] = { id = 1, name = "x" } })
+        local calls = 0
+        local orig = p.GetQuest
+        function p:GetQuest(id) calls = calls + 1; return orig(self, id) end
+        ns.Provider.Register(p)
+        local c = ns.Provider.Initialize()
+        assert.are.equal(c:GetQuest(1), c:GetQuest(1))
+        c:GetQuest(99); c:GetQuest(99)
+        assert.are.equal(2, calls)
+        c = ns.Provider.Initialize()
+        c:GetQuest(1)
+        assert.are.equal(3, calls)
+    end)
+
     it("ForEachQuest no repite IDs", function()
         ns.Provider.Register(mk("a", 2, true, { [1] = { id = 1, name = "x" } }))
         ns.Provider.Register(mk("b", 1, true, { [1] = { id = 1, name = "x" }, [2] = { id = 2, name = "y" } }))

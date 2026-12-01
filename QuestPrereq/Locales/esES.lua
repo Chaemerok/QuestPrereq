@@ -68,7 +68,7 @@ L["STARTER_OBJECT"] = "%s (objeto)"
 L["TAB_REQS"] = "Requisitos"
 L["TAB_TREE"] = "Árbol"
 L["TREE_ANY"] = "UNA DE"
-L["TREE_HINT"] = "Arrastra para moverte. Clic en una misión para abrirla."
+L["TREE_HINT"] = "Arrastra para moverte. Ctrl+rueda: zoom. Clic en una misión para abrirla."
 L["TREE_PENDING"] = "Todavía sin completar."
 L["TREE_CLICK"] = "Clic: ver esta misión"
 L["RIGHT_HINT"] = "Elige una misión de la lista de la izquierda."
@@ -77,3 +77,28 @@ L["UNAVAILABLE_SHOWN"] = "Mostrando misiones de otras razas y clases."
 L["UNAVAILABLE_HIDDEN"] = "Ocultando misiones de otras razas y clases."
 L["SHOW_UNAVAILABLE"] = "Mostrar de otra raza/clase (%d)"
 L["HIDE_UNAVAILABLE"] = "Ocultar de otra raza/clase"
+L["TREE_ROUTE_ON"] = "Ver el árbol completo"
+L["TREE_ROUTE_OFF"] = "Solo ruta sugerida"
+L["TREE_VARIANTS_SHOW"] = "Ver otras variantes (%d)"
+L["TREE_VARIANTS_HIDE"] = "Ocultar variantes imposibles"
+L["TREE_VARIANTS_COUNT"] = "%d variantes con este nombre (por clase o raza)."
+L["TREE_NONE_ALLOWED"] = "Ninguna es para tu raza o clase."
+L["FACTION_UNKNOWN"] = "facción %d"
+
+ns.FACTION_NAMES = {
+    [21] = "Bahía del Botín", [47] = "Forjaz", [54] = "Exiliados de Gnomeregan", [59] = "Hermandad del Torio",
+    [67] = "Horda", [68] = "Entrañas", [69] = "Darnassus", [70] = "Sindicato", [72] = "Ventormenta",
+    [76] = "Orgrimmar", [81] = "Cima del Trueno", [87] = "Bucaneros Velasangre",
+    [92] = "Centauros del clan Gelkis", [93] = "Centauros del clan Magram", [169] = "Cártel Bonvapor",
+    [270] = "Tribu Zandalar", [349] = "Ravenholdt", [369] = "Gadgetzan", [469] = "Alianza", [470] = "Trinquete",
+    [509] = "Liga de Arathor", [510] = "Los Rapiñadores", [529] = "Alba Argenta", [530] = "Trols Lanza Negra",
+    [576] = "Bastión Fauces de Madera", [577] = "Vista Eterna", [589] = "Instructores de Sableinvernales",
+    [609] = "Círculo Cenarion", [729] = "Clan Lobo Gélido", [730] = "Guardia Pico Tormenta",
+    [749] = "Srs. del Agua de Hydraxis", [809] = "Shen'dralar", [889] = "Escoltas Grito de Guerra",
+    [890] = "Centinelas Ala de Plata", [909] = "Feria de la Luna Negra", [910] = "Linaje de Nozdormu",
+}
+L["TREE_FIT"] = "Ajustar al panel"
+L["CARD_FROM"] = "desde %d"
+L["CARD_PENDING"] = "%d previas"
+L["LIST_CARDS"] = "Tarjetas"
+L["LIST_COMPACT"] = "Lista"
