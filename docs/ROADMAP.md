@@ -1,5 +1,12 @@
 # Roadmap
 
+## Siguiente
+- [ ] **Planner** (propuestas pendientes de elegir; ver "Mejoras 2").
+- [ ] **Aspecto** (ver "Mejoras 4").
+- [ ] Icono propio del botón del minimapa.
+- [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
+- [ ] Fase 4: publicación.
+
 ## Fase 0 — Verificación (hacer primero)
 - [x] Fuente de datos sin problemas de licencia: se usa la librería **QuestieDB** (addon aparte, API pública documentada) en vez de los módulos internos de Questie. No se copia ningún dato.
 - [x] Confirmar en la doc/tipos de QuestieDB:
@@ -21,7 +28,7 @@
 - [x] Búsqueda insensible a mayúsculas/acentos (incl. ã œ æ…), apóstrofos ignorados ("hoggers" = "Hogger's"), coincidencia parcial, varias coincidencias → listado + pista `/qp id`.
 - [x] Árbol de prerrequisitos recursivo con estado completada/pendiente. En el chat no se despliegan las ramas completadas y las misiones repetidas se marcan "(ver arriba)".
 - [x] Tests de `Logic/` en verde (55 tests: lógica, búsqueda, proveedores —incluido QuestieDB falso—, salida y carga completa con mock).
-- [ ] Probar en el juego real con QuestieDB instalado. (Primera prueba OK: `/qp` con "Establecer contacto" [88821] muestra nivel, raza y la previa "UNA de".)
+- [x] Probado en el juego real con QuestieDB instalado (2026-12-01).
 
 ## Fase 2 — Interfaz
 - [x] Ventana movible con buscador y autocompletado (`/qp` sin argumentos; busca a partir de 3 letras tras 0,25 s sin teclear).
@@ -35,9 +42,8 @@
   `ItemRefTooltip:SetHyperlink` ni `SetItemRef`: se engancha `OnHyperlinkClick` de las ventanas de chat
   (detalles en `UI/Tooltip.lua`). Al pasar el ratón por el registro de misiones el tipo es 24
   (`QuestPartyProgress`), no 23; no se usa porque esas misiones ya están aceptadas.
-- [ ] Probar en el juego la Fase 2:
-  - [x] Ventana: arrastrar, Escape, autocompletado, [+]/[−], clic y "<".
-  - [x] Tooltip en enlaces de misión del chat.
+- [x] Probado en el juego la Fase 2: ventana (arrastrar, Escape, autocompletado, [+]/[−], clic y "<") y tooltip
+  en enlaces de misión del chat.
 
 ## Fase 3 — Extras
 - [x] "¿Qué me falta?": orden sugerido de misiones para desbloquear la objetivo (`Logic/Plan.lua`, puro y testeado).
@@ -87,9 +93,8 @@
   - líneas largas con puntos intermedios por fila (no atraviesan cajas);
   - reducción de cruces por baricentro y centrado sin solapes;
   - modo "Solo ruta sugerida" (la alternativa que elige `Plan`).
-- [ ] Probar en el juego (basta `/reload`): "Mea Culpa, Lord Valthalak", zoom con Ctrl+rueda, atlas de "!" y "?"
-  (`/qp debug` → línea "Iconos: …").
-- [ ] Planner (propuestas pendientes de elegir).
+- [ ] Planner. Propuestas (pendiente de elegir): 1) pasos accionables con lista que se marca sola,
+  2) agrupar por zona, 3) avisar de bloqueos que no son misiones (nivel, profesión, reputación), 4) seguimiento.
 - [x] Lista de resultados con tarjetas (botón "Lista/Tarjetas", se guarda en `listStyle`):
   icono de estado + nombre · nivel con color de dificultad (`GetQuestDifficultyColor`) y "desde N" en rojo si no
   llegas · zona, clase (con su color) si es de clase, nº de previas pendientes (`Requirements.PendingPrereqs`) y
@@ -103,19 +108,15 @@
 - [x] Árbol: las variantes con el mismo nombre (por clase/raza) de un "UNA de" se agrupan en una caja "(xN)"
       que avisa si ninguna es para tu raza/clase. "Ver otras variantes" las separa.
 - [x] Reputación en las tarjetas aunque el personaje no conozca la facción (nombres de respaldo en Locales).
-- [ ] Probar en el juego el árbol agrupado de Valthalak y la reputación de la Tribu Zandalar.
-- [ ] Averiguar por qué ninguna "Una propuesta seria" es para la clase del usuario (¿datos de QuestieDB?).
-
-## Fase 4 — Publicación
-- [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
-- [ ] Decidir licencia.
-- [ ] `.pkgmeta` + GitHub Action de BigWigs packager → CurseForge / Wago (declarar `questiedb` como dependencia).
+- [x] Probado en el juego: árbol agrupado de Valthalak y reputación de la Tribu Zandalar.
+- [ ] "Una propuesta seria": ninguna variante es para un chamán enano. Probable causa: datos de Classic (chamán
+  solo Horda). Si en Forever se la ofrecen, corregirlo en `Data/Overrides.lua`.
 
 ## Mejoras 3: ficha de misión
 - [x] Pestaña "Ficha" y panel lateral en el Árbol (clic derecho en una caja; clic izquierdo sigue navegando).
 - [x] Objetivos de QuestieDB (texto + criaturas/objetos/ítems/reputación) con botón "W" de Wowhead en cada uno;
       progreso real si la misión está en el registro.
-- [x] Recompensas del juego: XP, dinero (solo en el registro), objetos y opciones con su tooltip; reputación.
+- [x] Recompensas del juego: XP, dinero, objetos y opciones con su tooltip; reputación.
 - [x] Probado en el juego: ficha, panel lateral y enlaces W. Fuera del registro dan XP, dinero y nº de objetos.
 - [x] Dinero también fuera del registro; objetos sin datos aún → "cargando" y se vuelve a pedir (máx. 3 veces).
 - [x] Ficha más grande: letra +2 (títulos +5), iconos 24 px, botón W junto al texto, panel lateral 380 px.
@@ -128,8 +129,8 @@
 - [x] Probado en el juego: iconos y sección "Dónde".
 - [x] Árbol con desplazamiento libre (puede salir de la vista) y botón "C" para volver a centrar;
       "[ ]" ajusta el zoom y centra.
-- [ ] Probar en el juego el desplazamiento libre (que el árbol se recorte bien en los bordes del panel).
-- [ ] Si los objetos no salen fuera del registro: plan B con `LibQuestieDB.Item.questRewards` (índice inverso).
+- [x] Probado en el juego: desplazamiento libre y botón "C".
+- [ ] Objetos de recompensa que faltan en QuestieDB (89053 tiene 3 y solo conoce 1): ¿datos propios?
 
 ## Mejoras 4: aspecto
 - [ ] Revisar estilos: paleta de colores común (estados, bordes, fondos) y menos rojo saturado en las tarjetas.
@@ -138,3 +139,8 @@
 - [ ] Pestañas y botones con aspecto de la interfaz del juego (resaltado al pasar el ratón, pestaña activa clara).
 - [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
 - [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).
+
+## Fase 4 — Publicación
+- [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
+- [ ] Decidir licencia.
+- [ ] `.pkgmeta` + GitHub Action de BigWigs packager → CurseForge / Wago (declarar `questiedb` como dependencia).

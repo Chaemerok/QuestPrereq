@@ -54,7 +54,7 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases` y `GetQuestDetails` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases` y `GetQuestDetails` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, races, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -75,7 +75,8 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
                                Requisitos / Árbol (diagrama) / ¿Qué falta? / Ficha (objetivos y recompensas);
-                               en el Árbol, clic derecho en una caja → su ficha en un panel lateral
+                               en el Árbol, clic derecho en una caja → su ficha en un panel lateral;
+                               el árbol se mueve sin límites (view.panX/panY) y "C" lo centra
   UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
                                variantes con el mismo nombre agrupadas en una caja "(xN)")
