@@ -57,7 +57,8 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
   UI/MainFrame.lua           ← ventana: buscador con autocompletado + árbol plegable y navegable
-  UI/Tooltip.lua             ← resumen de requisitos en el tooltip de misiones (TooltipDataProcessor)
+  UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
+  UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
   mocks/wow.lua              ← mock de la API de WoW para cargar el addon ENTERO según el .toc

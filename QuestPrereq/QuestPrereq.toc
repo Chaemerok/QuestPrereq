@@ -27,3 +27,4 @@ Logic\Requirements.lua
 UI\Output.lua
 UI\MainFrame.lua
 UI\Tooltip.lua
+UI\MinimapButton.lua

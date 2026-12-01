@@ -72,6 +72,14 @@ function M.install(opts)
         end,
     }
     _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+    -- Minimapa (centro en 500,400; 140 px de ancho) y cursor
+    M.cursor = { 0, 0 }
+    _G.GetCursorPosition = function() return M.cursor[1], M.cursor[2] end
+    _G.Minimap = frameStub()
+    _G.Minimap.GetWidth = function() return 140 end
+    _G.Minimap.GetCenter = function() return 500, 400 end
+    _G.Minimap.GetEffectiveScale = function() return 1 end
+    _G.GameTooltip = frameStub()
     _G.Enum = { TooltipDataType = { Item = 0, Spell = 1, Quest = 23 } }
     M.tooltipPostCalls = {}
     -- Ventanas de chat: HookScript guarda el post-hook; M.clickLink(link) simula un clic en ChatFrame1.

@@ -9,6 +9,7 @@ local DEFAULTS = {
     tooltip = true,
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0 },
+    minimap = { angle = 225, hide = false },
 }
 
 ---------------------------------------------------------------------------
@@ -103,6 +104,8 @@ SlashCmdList["QUESTPREREQ"] = function(input)
     if cmd == "debug" then
         ns.db.debug = not ns.db.debug
         return ns:Print(ns.db.debug and L["DEBUG_ON"] or L["DEBUG_OFF"])
+    elseif cmd == "minimap" then
+        return ns.MinimapButton.Toggle()
     elseif cmd == "tooltip" then
         ns.db.tooltip = not ns.db.tooltip
         return ns:Print(ns.db.tooltip and L["TOOLTIP_ON"] or L["TOOLTIP_OFF"])
@@ -132,6 +135,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         ns.Provider.Initialize()
         if ns.Tooltip then ns.Tooltip.Install() end
+        if ns.MinimapButton then ns.MinimapButton.Refresh() end
         ns:Print("%s %s", ns.version, L["ADDON_LOADED"])
     end
 end)

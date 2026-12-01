@@ -7,7 +7,7 @@ if locale ~= "esES" and locale ~= "esMX" then return end
 local L = ns.L
 
 L["ADDON_LOADED"] = "cargado. Escribe /qp <nombre de misión>."
-L["USAGE"] = "Uso: /qp (ventana) | /qp <nombre de misión> | /qp id <questID> | /qp tooltip | /qp debug"
+L["USAGE"] = "Uso: /qp (ventana) | /qp <nombre de misión> | /qp id <questID> | /qp tooltip | /qp minimap | /qp debug"
 L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala el addon QuestieDB para tener datos completos."
 L["QUESTIEDB_OUTDATED"] = "Tu versión de QuestieDB es demasiado antigua para QuestPrereq. Actualiza QuestieDB."
 L["NOT_FOUND"] = "No se ha encontrado ninguna misión que coincida con \"%s\"."
@@ -46,3 +46,6 @@ L["SEARCH"] = "Buscar"
 L["WINDOW_HINT"] = "Escribe el nombre de una misión. Clic en una misión para ver sus requisitos, [+]/[-] para plegar su cadena."
 L["TOOLTIP_ON"] = "Resumen en el tooltip de misiones activado."
 L["TOOLTIP_OFF"] = "Resumen en el tooltip de misiones desactivado."
+L["MINIMAP_TOOLTIP"] = "Clic: abrir/cerrar la ventana.\nArrastrar: mover este botón."
+L["MINIMAP_ON"] = "Botón del minimapa visible."
+L["MINIMAP_OFF"] = "Botón del minimapa oculto. Escribe /qp minimap para volver a mostrarlo."

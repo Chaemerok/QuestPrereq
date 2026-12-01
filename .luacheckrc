@@ -25,6 +25,7 @@ read_globals = {
     "LibQuestieDB",
     "UISpecialFrames",
     "TooltipDataProcessor", "Enum", "ItemRefTooltip", "NUM_CHAT_WINDOWS", "IsModifiedClick",
+    "Minimap", "GameTooltip", "GetCursorPosition",
 }
 
 files["tests/**"] = {
