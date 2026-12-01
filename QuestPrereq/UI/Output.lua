@@ -2,12 +2,35 @@ local _, ns = ...
 local L = ns.L
 
 --[[
-Convierte un result de Requirements.Evaluate en líneas de texto con colores.
-Output.ToLines es Lua puro (testeable); ToChat las imprime.
+Convierte un result de Requirements.Evaluate en algo que mostrar. Todo es Lua puro (testeable)
+salvo ToChat.
+
+  ToRows(result, expanded) -> filas estructuradas (las usa la ventana para pintar el árbol)
+  ToLines(result)          -> filas → texto con colores (chat y tests)
+  ToTooltipLines(result)   -> resumen corto para el tooltip de un enlace de misión
+
+fila = {
+  kind      = "header"|"status"|"check"|"checkItem"|"group"|"quest"|"breadcrumb"|"verdict",
+  depth     = 0..n,                 -- nivel de sangría
+  state     = true|false|nil|NO_ICON,
+  text      = "...",
+  questId   = id|nil,               -- filas que llevan a otra misión (clic → ver sus requisitos)
+  -- solo kind == "quest" (nodos del árbol de misiones previas):
+  key         = "5/4/3",            -- ruta de IDs desde la raíz: única aunque la misión se repita
+  collapsible = bool,               -- tiene misiones previas propias
+  expanded    = bool,
+  seen        = true|nil,           -- ya salió antes en el árbol (plegada por defecto)
+}
+
+Plegado por defecto del árbol: una misión completada no se despliega (su cadena ya no importa) y una
+misión que ya salió antes se marca "(ver arriba)". `expanded[key] = true|false` lo cambia.
 ]]
 
 local Output = {}
 ns.Output = Output
+
+local NO_ICON = "none"
+Output.NO_ICON = NO_ICON
 
 local ICON = {
     [true]  = "|cff00ff00[OK]|r",
@@ -19,6 +42,7 @@ local function icon(state)
     if state == nil then return ICON.unknown end
     return ICON[state]
 end
+Output.Icon = icon
 
 local function v(x)
     if x == nil then return L["UNKNOWN"] end
@@ -50,70 +74,145 @@ local function describeCheck(c)
     return c.kind
 end
 
---- Árbol de misiones previas. Para no inundar el chat:
----  - una misión completada no se despliega (su cadena ya no importa)
----  - una misión que ya salió antes en el árbol se marca "(ver arriba)" y no se repite su rama
-local function chainLines(node, lines, indent, shown)
+local function questLabel(name, id)
+    return ("%s [%d]"):format(name or "?", id)
+end
+
+local function verdict(result)
+    if result.inLog and not result.alreadyDone then
+        -- El juego ya dejó aceptarla: un [X] aquí es un dato incorrecto, no un requisito real.
+        if result.status == false then
+            return { kind = "verdict", state = NO_ICON, color = "ffffff00", text = L["IN_LOG_DATA_WARNING"] }
+        end
+        return nil
+    elseif result.status == true then
+        return { kind = "verdict", state = true, color = "ff00ff00", text = L["CAN_ACCEPT"] }
+    elseif result.status == false then
+        return { kind = "verdict", state = false, color = "ffff3333", text = L["CANNOT_ACCEPT"] }
+    end
+    return { kind = "verdict", state = nil, color = "ffffff00", text = L["UNKNOWN_RESULT"] }
+end
+
+local function chainRows(node, rows, depth, path, expanded, shown)
     for _, group in ipairs(node.groups or {}) do
         local label = group.mode == "all" and L["REQ_PRE_ALL"] or L["REQ_PRE_ANY"]
-        lines[#lines + 1] = ("%s%s %s"):format(indent, icon(group.ok), label)
+        rows[#rows + 1] = { kind = "group", depth = depth, state = group.ok, text = label }
         for _, child in ipairs(group.children) do
+            local key = path .. "/" .. child.id
+            local row = {
+                kind = "quest", depth = depth + 1, state = child.completed, questId = child.id, key = key,
+                collapsible = false, expanded = false,
+            }
             local suffix = ""
-            local expand = false
             if child.cycle then suffix = " " .. L["CHAIN_CYCLE"]
             elseif child.truncated then suffix = " " .. L["CHAIN_TRUNCATED"]
             elseif child.missing then suffix = " " .. L["CHAIN_NO_DATA"]
-            elseif shown[child.id] and child.groups[1] then suffix = " " .. L["CHAIN_SEEN"]
-            elseif child.completed ~= true then expand = true end
-            lines[#lines + 1] = ("%s    %s %s [%d]%s"):format(indent, icon(child.completed), child.name, child.id, suffix)
-            if expand then
+            elseif child.groups[1] then
+                row.collapsible = true
+                if shown[child.id] then row.seen = true end
+                local open = expanded and expanded[key]
+                if open == nil then open = child.completed ~= true and not row.seen end
+                row.expanded = open
+                if row.seen and not open then suffix = " " .. L["CHAIN_SEEN"] end
+            end
+            row.text = questLabel(child.name, child.id) .. suffix
+            rows[#rows + 1] = row
+            if row.expanded then
                 shown[child.id] = true
-                chainLines(child, lines, indent .. "        ", shown)
+                chainRows(child, rows, depth + 2, key, expanded, shown)
             end
         end
     end
 end
 
-function Output.ToLines(result)
+--- @param expanded table|nil  { [key] = true|false } para cambiar el plegado por defecto
+function Output.ToRows(result, expanded)
     local q = result.quest
-    local lines = {}
-    lines[#lines + 1] = L["HEADER"]:format(("|cffffd100%s|r [%d] (%s)"):format(q.name or "?", q.id, v(q.level)))
+    local rows = {}
+    rows[1] = { kind = "header", depth = 0, state = NO_ICON,
+                text = L["HEADER"]:format(("|cffffd100%s|r [%d] (%s)"):format(q.name or "?", q.id, v(q.level))) }
 
     if result.alreadyDone then
-        lines[#lines + 1] = "  " .. ICON[true] .. " " .. L["ALREADY_DONE"]
+        rows[#rows + 1] = { kind = "status", depth = 0, state = true, text = L["ALREADY_DONE"] }
     elseif result.inLog then
-        lines[#lines + 1] = "  " .. ICON[true] .. " " .. L["IN_LOG"]
+        rows[#rows + 1] = { kind = "status", depth = 0, state = true, text = L["IN_LOG"] }
     end
 
     for _, c in ipairs(result.checks) do
-        -- las misiones previas se muestran en el árbol completo de abajo
+        -- las misiones previas se muestran en el árbol de abajo
         if c.kind ~= "preAll" and c.kind ~= "preAny" then
-            lines[#lines + 1] = ("  %s %s"):format(icon(c.ok), describeCheck(c))
-            if c.quests then
-                for _, item in ipairs(c.quests) do
-                    lines[#lines + 1] = ("      %s %s [%d]"):format(icon(item.ok), item.name, item.id)
-                end
+            rows[#rows + 1] = { kind = "check", depth = 0, state = c.ok, text = describeCheck(c), check = c }
+            for _, item in ipairs(c.quests or {}) do
+                rows[#rows + 1] = { kind = "checkItem", depth = 1, state = item.ok, questId = item.id,
+                                    text = questLabel(item.name, item.id) }
             end
         end
     end
 
-    if result.chain then chainLines(result.chain, lines, "  ", {}) end
+    if result.chain then chainRows(result.chain, rows, 0, tostring(q.id), expanded, {}) end
 
     if result.breadcrumbOf then
-        lines[#lines + 1] = "  " .. L["REQ_BREADCRUMB"]:format(result.breadcrumbOf.name)
+        rows[#rows + 1] = { kind = "breadcrumb", depth = 0, state = NO_ICON, questId = result.breadcrumbOf.id,
+                            text = L["REQ_BREADCRUMB"]:format(result.breadcrumbOf.name) }
     end
 
-    if result.inLog and not result.alreadyDone then
-        -- El juego ya dejó aceptarla: un [X] aquí es un dato incorrecto, no un requisito real.
-        if result.status == false then
-            lines[#lines + 1] = "|cffffff00" .. L["IN_LOG_DATA_WARNING"] .. "|r"
+    local last = verdict(result)
+    if last then rows[#rows + 1] = last end
+    return rows
+end
+
+--- Texto de una fila sin sangría: icono + texto (o texto coloreado para el veredicto).
+function Output.RowText(row)
+    if row.kind == "verdict" then return ("|c%s%s|r"):format(row.color, row.text) end
+    if row.state == NO_ICON then return row.text end
+    return icon(row.state) .. " " .. row.text
+end
+
+function Output.ToLines(result)
+    local lines = {}
+    for _, row in ipairs(Output.ToRows(result)) do
+        local indent = ""
+        if row.kind ~= "header" and row.kind ~= "verdict" then
+            indent = "  " .. ("    "):rep(row.depth)
         end
-    elseif result.status == true then
-        lines[#lines + 1] = "|cff00ff00" .. L["CAN_ACCEPT"] .. "|r"
+        lines[#lines + 1] = indent .. Output.RowText(row)
+    end
+    return lines
+end
+
+--- Resumen para el tooltip: veredicto + requisitos que fallan o no se pueden comprobar.
+--- @return table lista de { text = ..., r = , g = , b = }
+function Output.ToTooltipLines(result)
+    local lines = {}
+    local function add(text, r, g, b) lines[#lines + 1] = { text = text, r = r, g = g, b = b } end
+    local prefix = "QuestPrereq: "
+
+    if result.alreadyDone then
+        add(prefix .. L["ALREADY_DONE"], 0, 1, 0)
+        return lines
+    elseif result.inLog then
+        add(prefix .. L["IN_LOG"], 0, 1, 0)
+        return lines
+    end
+
+    if result.status == true then
+        add(prefix .. L["CAN_ACCEPT"], 0, 1, 0)
+        return lines
     elseif result.status == false then
-        lines[#lines + 1] = "|cffff3333" .. L["CANNOT_ACCEPT"] .. "|r"
+        add(prefix .. L["CANNOT_ACCEPT"], 1, 0.2, 0.2)
     else
-        lines[#lines + 1] = "|cffffff00" .. L["UNKNOWN_RESULT"] .. "|r"
+        add(prefix .. L["UNKNOWN_RESULT"], 1, 1, 0)
+    end
+
+    for _, c in ipairs(result.checks) do
+        if c.ok ~= true then
+            add("  " .. icon(c.ok) .. " " .. describeCheck(c), 1, 1, 1)
+            for _, item in ipairs(c.quests or {}) do
+                if item.ok ~= true then
+                    add("      " .. icon(item.ok) .. " " .. questLabel(item.name, item.id), 1, 1, 1)
+                end
+            end
+        end
     end
     return lines
 end

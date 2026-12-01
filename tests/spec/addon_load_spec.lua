@@ -49,6 +49,148 @@ describe("Carga completa del addon (mock)", function()
         assert(table.concat(WoW.chat, "\n"):find("No se ha encontrado", 1, true))
     end)
 
+    describe("ventana", function()
+        local function rowFor(rows, id)
+            for _, r in ipairs(rows) do
+                if r.questId == id then return r end
+            end
+        end
+
+        it("/qp sin argumentos abre la ventana con la pista", function()
+            _G.SlashCmdList.QUESTPREREQ("")
+            assert.is_true(ns.MainFrame:IsShown())
+            assert.are.equal(ns.L["WINDOW_HINT"], ns.MainFrame:GetRows()[1].text)
+        end)
+
+        it("autocompletado: al escribir lista coincidencias sin tocar el chat", function()
+            ns.MainFrame:Create()
+            _G.SlashCmdList.QUESTPREREQ("")
+            WoW.chat = {}
+            local eb = ns.MainFrame.editBox
+            eb:SetText("ejemplo")
+            eb:GetScript("OnTextChanged")(eb, true)
+            local rows = ns.MainFrame:GetRows()
+            assert.are.equal("match", rows[2].kind)
+            assert.are.equal(4, #rows - 1)
+            assert.are.equal(0, #WoW.chat)
+        end)
+
+        it("pocas letras o cambios no tecleados no buscan", function()
+            ns.MainFrame:Create()
+            local eb = ns.MainFrame.editBox
+            eb:SetText("ej")
+            eb:GetScript("OnTextChanged")(eb, true)
+            eb:SetText("ejemplo")
+            eb:GetScript("OnTextChanged")(eb, false)
+            assert.are.equal(0, #WoW.timers)
+        end)
+
+        it("Enter con una coincidencia abre la misión", function()
+            ns.MainFrame:Create()
+            local eb = ns.MainFrame.editBox
+            eb:SetText("otro camino")
+            eb:GetScript("OnEnterPressed")(eb)
+            assert.are.equal("header", ns.MainFrame:GetRows()[1].kind)
+            assert(rowFor(ns.MainFrame:GetRows(), 900003), "falta la excluyente 900003")
+        end)
+
+        it("clic en una misión previa navega y '<' vuelve", function()
+            ns.MainFrame:OpenQuest(900004)
+            local rows = ns.MainFrame:GetRows()
+            assert(rows[1].text:find("900004", 1, true))
+            ns.MainFrame:OpenQuest(rowFor(rows, 900002).questId, true)
+            assert(ns.MainFrame:GetRows()[1].text:find("900002", 1, true))
+            ns.MainFrame:Back()
+            assert(ns.MainFrame:GetRows()[1].text:find("900004", 1, true))
+        end)
+    end)
+
+    describe("tooltip", function()
+        local function fakeTooltip()
+            local t = { lines = {}, shown = 0 }
+            function t:AddLine(text) self.lines[#self.lines + 1] = text end
+            function t:Show() self.shown = self.shown + 1 end
+            return t
+        end
+
+        it("se registra para el tipo Quest y añade el resumen", function()
+            local calls = WoW.tooltipPostCalls[23]
+            assert.are.equal(1, #calls)
+            local tt = fakeTooltip()
+            calls[1](tt, { id = 900003 })
+            assert(tt.lines[1]:find("QuestPrereq", 1, true))
+            assert.are.equal(1, tt.shown)
+        end)
+
+        it("ignora datos sin id y respeta /qp tooltip", function()
+            local cb = WoW.tooltipPostCalls[23][1]
+            local tt = fakeTooltip()
+            cb(tt, {})
+            cb(tt, nil)
+            _G.SlashCmdList.QUESTPREREQ("tooltip")
+            cb(tt, { id = 900003 })
+            assert.are.equal(0, #tt.lines)
+        end)
+
+        it("clic en un enlace de misión del chat añade el resumen a ItemRefTooltip", function()
+            local tt = _G.ItemRefTooltip
+            WoW.clickLink("questie:900003:Player-1-0000")
+            assert(tt.lines[1] and tt.lines[1]:find("QuestPrereq", 1, true), "sin resumen")
+            assert.are.equal(1, tt.shown)
+            local n = #tt.lines
+            WoW.clickLink("questie:900003:Player-1-0000")        -- misma misión ya resumida: no duplica
+            assert.are.equal(n, #tt.lines)
+            tt.hooks.OnHide(tt)                                   -- al cerrarse se puede volver a añadir
+            tt.lines = {}
+            WoW.clickLink("|Hquest:900003:10|h[x]|h")
+            assert(tt.lines[1], "sin resumen tras cerrar")
+        end)
+
+        it("no toca el tooltip con otros enlaces, Mayús+clic o tooltip cerrado", function()
+            local tt = _G.ItemRefTooltip
+            tt.lines = {}
+            WoW.clickLink("item:16846:0:0")
+            assert.are.equal(0, #tt.lines)
+            WoW.modified = true
+            WoW.clickLink("quest:900003:10")
+            WoW.modified = false
+            assert.are.equal(0, #tt.lines)
+            tt.visible = false
+            WoW.clickLink("quest:900003:10")
+            assert.are.equal(0, #tt.lines)
+        end)
+
+        it("el post-call de tipo Quest no toca ItemRefTooltip (evita duplicados)", function()
+            local tt = _G.ItemRefTooltip
+            tt.lines = {}
+            WoW.tooltipPostCalls[23][1](tt, { id = 900003 })
+            assert.are.equal(0, #tt.lines)
+        end)
+
+        it("QuestIdFromLink acepta enlace completo o fragmento", function()
+            assert.are.equal(53370, ns.Tooltip.QuestIdFromLink("|cffffff00|Hquest:53370:-1:110:120:3|h[Hour]|h|r"))
+            assert.are.equal(40746, ns.Tooltip.QuestIdFromLink("quest:40746:113"))
+            assert.are.equal(3528, ns.Tooltip.QuestIdFromLink("|Hquestie:3528:Player-1234-ABCD|h[El dios Hakkar]|h"))
+            assert.is_nil(ns.Tooltip.QuestIdFromLink("item:16846"))
+            assert.is_nil(ns.Tooltip.QuestIdFromLink(nil))
+        end)
+
+        it("la traza de diagnóstico solo escribe con debug y no repite", function()
+            local trace = WoW.tooltipPostCalls["ALL"][1]
+            WoW.chat = {}
+            trace(nil, { type = 2, id = 5 })
+            assert.are.equal(0, #WoW.chat)
+            ns.db.debug = true
+            trace(nil, { type = 0, id = 9411 })   -- objeto: se ignora
+            trace(nil, { type = 1, id = 133 })    -- hechizo: se ignora
+            trace(nil, { type = 23, id = 900003 })
+            trace(nil, { type = 23, id = 900003 })
+            ns.db.debug = false
+            assert.are.equal(1, #WoW.chat)
+            assert(WoW.chat[1]:find("tipo=23 id=900003", 1, true))
+        end)
+    end)
+
     it("bloquea en combate", function()
         WoW.install({ inCombat = true })
         ns = WoW.loadAddon()

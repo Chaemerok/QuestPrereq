@@ -24,10 +24,18 @@
 - [ ] Probar en el juego real con QuestieDB instalado. (Primera prueba OK: `/qp` con "Establecer contacto" [88821] muestra nivel, raza y la previa "UNA de".)
 
 ## Fase 2 — Interfaz
-- [ ] Ventana movible con buscador y autocompletado.
-- [ ] Árbol plegable de la cadena; clic en una misión previa → ver sus requisitos.
-- [ ] Botón en minimapa (LibDataBroker + LibDBIcon, opcional).
-- [ ] Tooltip: al pasar el ratón por un enlace de misión, mostrar resumen de requisitos.
+- [x] Ventana movible con buscador y autocompletado (`/qp` sin argumentos; busca a partir de 3 letras tras 0,25 s sin teclear).
+- [x] Árbol plegable de la cadena ([+]/[−]); clic en una misión previa → ver sus requisitos, botón "<" para volver. Filas de `Output.ToRows` (puro, testeado).
+- [ ] Botón en minimapa (LibDataBroker + LibDBIcon, opcional). Pendiente: obliga a incluir librerías de terceros en `Libs/`.
+- [x] Tooltip: al pinchar un enlace de misión del chat, resumen de requisitos que faltan. `/qp tooltip` lo activa/desactiva.
+  Probado en el juego 2026-12-01 con Questie. Con Questie el clic no pasa por `TooltipDataProcessor`,
+  `ItemRefTooltip:SetHyperlink` ni `SetItemRef`: se engancha `OnHyperlinkClick` de las ventanas de chat
+  (detalles en `UI/Tooltip.lua`). Al pasar el ratón por el registro de misiones el tipo es 24
+  (`QuestPartyProgress`), no 23; no se usa porque esas misiones ya están aceptadas.
+- [ ] Probar en el juego la Fase 2:
+  - [ ] Ventana: arrastrar, Escape, autocompletado, [+]/[−], clic y "<".
+  - [x] Tooltip en enlaces de misión del chat.
+  - [ ] Que las filas largas se corten bien y el resaltado (`SetColorTexture`) se vea.
 
 ## Fase 3 — Extras
 - [ ] "¿Qué me falta?": orden sugerido de misiones para desbloquear la objetivo.

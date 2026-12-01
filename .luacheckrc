@@ -24,6 +24,7 @@ read_globals = {
     "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer",
     "LibQuestieDB",
     "UISpecialFrames",
+    "TooltipDataProcessor", "Enum", "ItemRefTooltip", "NUM_CHAT_WINDOWS", "IsModifiedClick",
 }
 
 files["tests/**"] = {

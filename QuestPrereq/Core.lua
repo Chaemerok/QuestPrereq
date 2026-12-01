@@ -6,6 +6,7 @@ ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "d
 
 local DEFAULTS = {
     debug = false,
+    tooltip = true,
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0 },
 }
@@ -40,21 +41,34 @@ end
 ---------------------------------------------------------------------------
 -- Acción principal: buscar y mostrar
 ---------------------------------------------------------------------------
-function ns:ShowQuestById(questId)
+--- Evalúa una misión para el personaje actual.
+--- @return table|nil result, string|nil clave de L con el motivo del fallo
+function ns:Evaluate(questId)
     local provider = ns.Provider.GetActive()
-    if not provider then return ns:Print(L["NO_PROVIDER"]) end
+    if not provider then return nil, "NO_PROVIDER" end
     local quest = provider:GetQuest(questId)
-    if not quest then return ns:Print(L["NOT_FOUND"], tostring(questId)) end
-    local result = ns.Requirements.Evaluate(quest, ns.PlayerState, provider)
+    if not quest then return nil, "NOT_FOUND" end
+    return ns.Requirements.Evaluate(quest, ns.PlayerState, provider)
+end
+
+--- Busca por nombre. @return lista de coincidencias (ver Search.Find) | nil, "NO_PROVIDER"
+function ns:Find(text)
+    local provider = ns.Provider.GetActive()
+    if not provider then return nil, "NO_PROVIDER" end
+    return ns.Search.Find(provider, text, self.db.maxResults)
+end
+
+-- Acciones del slash command: salida al chat (y a la ventana si ya está abierta).
+function ns:ShowQuestById(questId)
+    local result, err = self:Evaluate(questId)
+    if not result then return ns:Print(L[err], tostring(questId)) end
     ns.Output.ToChat(result)
-    if ns.MainFrame then ns.MainFrame:ShowResult(result) end
+    if ns.MainFrame and ns.MainFrame:IsShown() then ns.MainFrame:OpenQuest(questId) end
 end
 
 function ns:SearchAndShow(text)
-    local provider = ns.Provider.GetActive()
-    if not provider then return ns:Print(L["NO_PROVIDER"]) end
-
-    local matches = ns.Search.Find(provider, text, self.db.maxResults)
+    local matches, err = self:Find(text)
+    if not matches then return ns:Print(L[err]) end
     if #matches == 0 then
         return ns:Print(L["NOT_FOUND"], text)
     elseif #matches == 1 then
@@ -66,7 +80,6 @@ function ns:SearchAndShow(text)
         ns:Print("  [%d] %s (%s)", m.id, m.name, m.level and tostring(m.level) or "?")
     end
     ns:Print(L["PICK_ONE"])
-    if ns.MainFrame then ns.MainFrame:ShowMatches(matches) end
 end
 
 ---------------------------------------------------------------------------
@@ -90,6 +103,9 @@ SlashCmdList["QUESTPREREQ"] = function(input)
     if cmd == "debug" then
         ns.db.debug = not ns.db.debug
         return ns:Print(ns.db.debug and L["DEBUG_ON"] or L["DEBUG_OFF"])
+    elseif cmd == "tooltip" then
+        ns.db.tooltip = not ns.db.tooltip
+        return ns:Print(ns.db.tooltip and L["TOOLTIP_ON"] or L["TOOLTIP_OFF"])
     elseif cmd == "help" or cmd == "?" then
         return ns:Print(L["USAGE"])
     elseif cmd == "id" and tonumber(rest) then
@@ -115,6 +131,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         events:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         ns.Provider.Initialize()
+        if ns.Tooltip then ns.Tooltip.Install() end
         ns:Print("%s %s", ns.version, L["ADDON_LOADED"])
     end
 end)

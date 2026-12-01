@@ -18,6 +18,7 @@ Cada requisito se marca como ✅ cumplido / ❌ no cumplido / ❔ desconocido, c
 - Sufijos de TOC válidos: `_Forever.toc` o `_Camelot.toc` (alias). Game type: `forever` / `camelot`.
 - Carpeta del juego: `World of Warcraft\_forever_\Interface\AddOns\QuestPrereq\`
 - Aplican las restricciones de "secret values" de Midnight en combate. Este addon **no debe hacer nada en combate**: si `InCombatLockdown()` es true, no abrir/mover frames protegidos ni hacer trabajo pesado.
+- **Questie toma el control de los enlaces de misión** (`LinkUtil.RegisterLinkHandler("quest"/"questie")`, enlaces `|Hquestie:<id>:<guid>|h`) y pinta `ItemRefTooltip` a mano. Para reaccionar a un clic en un enlace hay que enganchar `OnHyperlinkClick` de las ventanas de chat (ver `UI/Tooltip.lua`); `SetItemRef`, `SetHyperlink` y `TooltipDataProcessor` no se disparan.
 - Forever añade contenido nuevo (raza Skyborne, Zephras Isle, Mount Hyjal, Riverglades, Shen'dralas...). Los IDs de raza/misión nuevos **no son los de Classic**: no asumir, verificar.
 
 ### Regla de oro sobre la API
@@ -54,8 +55,9 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Game/PlayerState.lua       ← ÚNICO sitio que llama a la API del juego para el personaje
   Logic/Search.lua           ← nombre → IDs (normaliza acentos/mayúsculas, coincidencia parcial)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
-  UI/Output.lua              ← result → líneas de texto (puro, testeable) + salida a chat
-  UI/MainFrame.lua           ← ventana: buscador + resultado
+  UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
+  UI/MainFrame.lua           ← ventana: buscador con autocompletado + árbol plegable y navegable
+  UI/Tooltip.lua             ← resumen de requisitos en el tooltip de misiones (TooltipDataProcessor)
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
   mocks/wow.lua              ← mock de la API de WoW para cargar el addon ENTERO según el .toc
@@ -101,7 +103,7 @@ busted                              # tests (config en .busted)
 ./scripts/link-addon.sh "<ruta a World of Warcraft>"     # macOS/Linux
 pwsh scripts/link-addon.ps1 -WowPath "C:\...\World of Warcraft"   # Windows
 ```
-En el juego: `/reload` tras cambios; `/qp <nombre>` para buscar; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

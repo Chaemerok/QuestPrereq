@@ -33,6 +33,7 @@ function M.install(opts)
     opts = opts or {}
     M.chat = {}
     M.frames = {}
+    _G.QuestPrereqDB = nil -- SavedVariables limpias en cada test
     _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) M.chat[#M.chat + 1] = msg end }
     _G.CreateFrame = function() local f = frameStub(); M.frames[#M.frames + 1] = f; return f end
     _G.UIParent = frameStub()
@@ -58,6 +59,48 @@ function M.install(opts)
         GetLogIndexForQuestID = function() return nil end,
     }
     _G.C_Reputation = { GetFactionDataByID = function() return nil end }
+    -- Temporizador síncrono: el callback se ejecuta al momento (salvo que opts.deferTimers).
+    M.timers = {}
+    _G.C_Timer = {
+        After = function(_, fn) fn() end,
+        NewTimer = function(_, fn)
+            local t = { cancelled = false }
+            function t:Cancel() self.cancelled = true end
+            M.timers[#M.timers + 1] = { handle = t, fn = fn }
+            if not opts.deferTimers then fn() end
+            return t
+        end,
+    }
+    _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+    _G.Enum = { TooltipDataType = { Item = 0, Spell = 1, Quest = 23 } }
+    M.tooltipPostCalls = {}
+    -- Ventanas de chat: HookScript guarda el post-hook; M.clickLink(link) simula un clic en ChatFrame1.
+    M.modified = false
+    _G.IsModifiedClick = function() return M.modified end
+    _G.NUM_CHAT_WINDOWS = 2
+    for i = 1, 2 do
+        local chat = { hooks = {} }
+        function chat:HookScript(name, fn) self.hooks[name] = fn end
+        _G["ChatFrame" .. i] = chat
+    end
+    function M.clickLink(link)
+        local hook = _G.ChatFrame1.hooks.OnHyperlinkClick
+        if hook then hook(_G.ChatFrame1, link, "[x]", "LeftButton") end
+    end
+    M.itemRef = { lines = {}, shown = 0, visible = true }
+    function M.itemRef:AddLine(text) self.lines[#self.lines + 1] = text end
+    function M.itemRef:Show() self.shown = self.shown + 1 end
+    function M.itemRef:IsShown() return self.visible end
+    function M.itemRef:GetName() return "ItemRefTooltip" end
+    M.itemRef.hooks = {}
+    function M.itemRef:HookScript(name, fn) self.hooks[name] = fn end
+    _G.ItemRefTooltip = M.itemRef
+    _G.TooltipDataProcessor = {
+        AddTooltipPostCall = function(kind, fn)
+            M.tooltipPostCalls[kind] = M.tooltipPostCalls[kind] or {}
+            table.insert(M.tooltipPostCalls[kind], fn)
+        end,
+    }
 end
 
 --- Carga el addon siguiendo el orden del .toc y dispara los eventos de arranque.
