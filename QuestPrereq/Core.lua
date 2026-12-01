@@ -65,6 +65,7 @@ function ns:SearchAndShow(text)
     for _, m in ipairs(matches) do
         ns:Print("  [%d] %s (%s)", m.id, m.name, m.level and tostring(m.level) or "?")
     end
+    ns:Print(L["PICK_ONE"])
     if ns.MainFrame then ns.MainFrame:ShowMatches(matches) end
 end
 

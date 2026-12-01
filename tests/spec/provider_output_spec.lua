@@ -56,6 +56,25 @@ describe("Output.ToLines", function()
         assert(all:find("cannot accept", 1, true), "falta el veredicto")
     end)
 
+    it("no despliega ramas completadas ni repite misiones ya mostradas", function()
+        local ns = H.load({ "Locales/enUS.lua", "Logic/Requirements.lua", "UI/Output.lua" })
+        local quests = {
+            [1] = { id = 1, name = "Root1" },
+            [2] = { id = 2, name = "Done", preAll = { 1 } },       -- completada: no se expande
+            [3] = { id = 3, name = "Shared", preAll = { 1 } },     -- aparece en dos ramas
+            [4] = { id = 4, name = "Left", preAll = { 3 } },
+            [5] = { id = 5, name = "Target", preAll = { 2, 4, 3 } },
+        }
+        local r = ns.Requirements.Evaluate(quests[5], H.fakePlayer({ completed = { 1, 2 } }), H.fakeProvider(quests))
+        local all = table.concat(ns.Output.ToLines(r), "\n")
+        local _, root1 = all:gsub("Root1 %[1%]", "")
+        local _, shared = all:gsub("Shared %[3%]", "")
+        -- Root1 solo aparece bajo la primera "Shared", no bajo "Done" ni bajo la repetición
+        assert.are.equal(1, root1)
+        assert.are.equal(2, shared)
+        assert(all:find("Shared [3] " .. ns.L["CHAIN_SEEN"], 1, true), "falta la marca de repetida")
+    end)
+
     it("misión ya aceptada: lo dice y no afirma que no puedas aceptarla", function()
         local ns = H.load({ "Locales/enUS.lua", "Logic/Requirements.lua", "UI/Output.lua" })
         local quests = { [1] = { id = 1, name = "A", races = { [2] = true } } }

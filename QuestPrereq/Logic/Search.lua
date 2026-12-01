@@ -16,12 +16,22 @@ local ACCENTS = {
     ["í"] = "i", ["ì"] = "i", ["ï"] = "i", ["î"] = "i", ["Í"] = "i", ["Ì"] = "i", ["Ï"] = "i", ["Î"] = "i",
     ["ó"] = "o", ["ò"] = "o", ["ö"] = "o", ["ô"] = "o", ["Ó"] = "o", ["Ò"] = "o", ["Ö"] = "o", ["Ô"] = "o",
     ["ú"] = "u", ["ù"] = "u", ["ü"] = "u", ["û"] = "u", ["Ú"] = "u", ["Ù"] = "u", ["Ü"] = "u", ["Û"] = "u",
+    ["ã"] = "a", ["Ã"] = "a", ["å"] = "a", ["Å"] = "a", ["õ"] = "o", ["Õ"] = "o", ["ø"] = "o", ["Ø"] = "o",
+    ["ý"] = "y", ["ÿ"] = "y", ["Ý"] = "y",
+    ["æ"] = "ae", ["Æ"] = "ae", ["œ"] = "oe", ["Œ"] = "oe",
     ["ñ"] = "n", ["Ñ"] = "n", ["ç"] = "c", ["Ç"] = "c", ["ß"] = "ss",
     ["¡"] = "", ["¿"] = "", ["«"] = "", ["»"] = "",
 }
 
+-- Apóstrofos: se quitan sin dejar hueco, para que "Hogger's" y "hoggers" coincidan.
+local APOSTROPHE_ASCII = "['`]"
+local APOSTROPHE_UTF8 = "\226\128[\152\153]"   -- ‘ ’ (U+2018, U+2019)
+local GENERAL_PUNCT = "\226\128[\128-\191]"     -- U+2000–U+203F: “ ” – — … espacios tipográficos
+
 function Search.Normalize(s)
     if not s then return "" end
+    s = s:gsub(APOSTROPHE_UTF8, ""):gsub(APOSTROPHE_ASCII, "")
+    s = s:gsub(GENERAL_PUNCT, " ")
     s = s:gsub("[\192-\223][\128-\191]", ACCENTS) -- caracteres UTF-8 de 2 bytes
     s = s:lower()
     s = s:gsub("[%p]", " ")

@@ -50,17 +50,26 @@ local function describeCheck(c)
     return c.kind
 end
 
-local function chainLines(node, lines, indent)
+--- Árbol de misiones previas. Para no inundar el chat:
+---  - una misión completada no se despliega (su cadena ya no importa)
+---  - una misión que ya salió antes en el árbol se marca "(ver arriba)" y no se repite su rama
+local function chainLines(node, lines, indent, shown)
     for _, group in ipairs(node.groups or {}) do
         local label = group.mode == "all" and L["REQ_PRE_ALL"] or L["REQ_PRE_ANY"]
         lines[#lines + 1] = ("%s%s %s"):format(indent, icon(group.ok), label)
         for _, child in ipairs(group.children) do
             local suffix = ""
+            local expand = false
             if child.cycle then suffix = " " .. L["CHAIN_CYCLE"]
             elseif child.truncated then suffix = " " .. L["CHAIN_TRUNCATED"]
-            elseif child.missing then suffix = " " .. L["CHAIN_NO_DATA"] end
+            elseif child.missing then suffix = " " .. L["CHAIN_NO_DATA"]
+            elseif shown[child.id] and child.groups[1] then suffix = " " .. L["CHAIN_SEEN"]
+            elseif child.completed ~= true then expand = true end
             lines[#lines + 1] = ("%s    %s %s [%d]%s"):format(indent, icon(child.completed), child.name, child.id, suffix)
-            chainLines(child, lines, indent .. "        ")
+            if expand then
+                shown[child.id] = true
+                chainLines(child, lines, indent .. "        ", shown)
+            end
         end
     end
 end
@@ -88,7 +97,7 @@ function Output.ToLines(result)
         end
     end
 
-    if result.chain then chainLines(result.chain, lines, "  ") end
+    if result.chain then chainLines(result.chain, lines, "  ", {}) end
 
     if result.breadcrumbOf then
         lines[#lines + 1] = "  " .. L["REQ_BREADCRUMB"]:format(result.breadcrumbOf.name)

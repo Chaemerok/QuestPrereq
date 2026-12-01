@@ -17,10 +17,10 @@
 - [x] Evaluar `C_QuestLine` (API del juego) como respaldo para cadenas de misiones que falten en QuestieDB → **no sirve para prerrequisitos** (solo pertenencia a una línea); ver `docs/C_QuestLine.md`. Probado en el juego: devuelve nil fuera de la zona → **descartado**.
 
 ## Fase 1 — MVP (comando de chat)
-- [ ] `/qp <nombre>` imprime en el chat los requisitos y si se cumplen.
-- [ ] Búsqueda insensible a mayúsculas/acentos, coincidencia parcial, varias coincidencias → listado.
-- [ ] Árbol de prerrequisitos recursivo con estado completada/pendiente.
-- [x] Tests de `Logic/` en verde (42 tests: lógica, búsqueda, proveedores —incluido QuestieDB falso—, salida y carga completa con mock).
+- [x] `/qp <nombre>` imprime en el chat los requisitos y si se cumplen (`/qp id <ID>` y `/qp <ID>` también).
+- [x] Búsqueda insensible a mayúsculas/acentos (incl. ã œ æ…), apóstrofos ignorados ("hoggers" = "Hogger's"), coincidencia parcial, varias coincidencias → listado + pista `/qp id`.
+- [x] Árbol de prerrequisitos recursivo con estado completada/pendiente. En el chat no se despliegan las ramas completadas y las misiones repetidas se marcan "(ver arriba)".
+- [x] Tests de `Logic/` en verde (55 tests: lógica, búsqueda, proveedores —incluido QuestieDB falso—, salida y carga completa con mock).
 - [ ] Probar en el juego real con QuestieDB instalado. (Primera prueba OK: `/qp` con "Establecer contacto" [88821] muestra nivel, raza y la previa "UNA de".)
 
 ## Fase 2 — Interfaz
