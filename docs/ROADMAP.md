@@ -59,6 +59,24 @@
   - [x] Probado en el juego (2026-12-01).
 - [ ] Datos propios para misiones que falten en QuestieDB.
 
+## Mejoras (antes de la Fase 4)
+- [x] Resultados de búsqueda con icono de completada / pendiente (ventana y chat).
+- [x] Buscar por zona, mazmorra, banda o clase (`zoneOrSort`, `requiredClasses`): p.ej. "chaman", "profundidades roca negra".
+  Las coincidencias por nombre salen antes que las de categoría.
+- [x] Buscar en español o inglés: alias con el nombre base de QuestieDB (`GetRaw`), símbolos de `Enum.zoneIDs`
+  para zonas y token de clase de `GetClassInfo`.
+- [x] Ventana nueva de dos paneles (resultados | misión) con pestañas Requisitos / Árbol / ¿Qué falta?.
+- [x] Diagrama de misiones previas (cajas y líneas, previas arriba, objetivo abajo; "UNA DE" como nodo de unión).
+  Se abre solo al elegir una misión pendiente con previas. Arrastrar para moverse, rueda para subir/bajar,
+  clic en una caja para abrirla, tooltip con quién la da.
+- [x] Ventana redimensionable (esquina inferior derecha) y separador móvil entre los paneles; tamaño, posición y
+  separador se guardan en `QuestPrereqDB.window`.
+- [x] Letra un punto más grande (cada texto copia la fuente del juego con +1; sin `CreateFont`, que crea globales).
+- [x] Ocultar en la búsqueda las misiones de otra raza o clase (índice con `requiredRaces`/`requiredClasses`).
+  Botón en la ventana y `/qp all` en el chat; el chat dice cuántas se han ocultado.
+- [x] Probado en el juego (2026-12-01): búsqueda por zona/clase/inglés, ✔/✘, ventana de dos paneles y diagrama.
+- [x] Probado en el juego (2026-12-01): redimensionar, separador, letra +1 y filtro de raza/clase.
+
 ## Fase 4 — Publicación
 - [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
 - [ ] Decidir licencia.

@@ -8,11 +8,13 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:IsAvailable()       -> boolean
     provider:Init()              -> nil       (opcional, se llama en PLAYER_LOGIN)
     provider:GetQuest(id)        -> quest normalizado | nil   (formato en CLAUDE.md)
-    provider:ForEachQuest(fn)    -> nil   llama fn(id, name, level) por cada misión conocida
+    provider:ForEachQuest(fn)    -> nil   llama fn(id, name, level, info) por cada misión conocida;
+                                          info = { zoneId, classes, races, altName } (opcional, para la búsqueda)
   Opcionales (quién da la misión, ver Logic/Starters.lua):
     provider:GetNpc(id)          -> { id, name, subName, zoneId (AreaId), spawns = {[AreaId]={{x,y},...}} } | nil
     provider:GetObject(id)       -> { id, name, zoneId, spawns } | nil
     provider:GetItemName(id)     -> string | nil
+    provider:GetZoneAliases(id)  -> { "nombre en inglés", ... } | nil   (AreaId → nombres para buscar)
 
 La lógica (Logic/) solo usa el proveedor COMPUESTO que devuelve Provider.GetActive(),
 que consulta los proveedores disponibles por orden de prioridad.
@@ -56,17 +58,17 @@ local function buildComposite(list)
     function composite:ForEachQuest(fn)
         local seen = {}
         for _, p in ipairs(self.providers) do
-            p:ForEachQuest(function(id, name, level)
+            p:ForEachQuest(function(id, name, level, info)
                 if not seen[id] then
                     seen[id] = true
-                    fn(id, fixName(id, name), level)
+                    fn(id, fixName(id, name), level, info)
                 end
             end)
         end
     end
 
     -- Métodos opcionales: el primer proveedor que los tenga y devuelva algo.
-    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName" }) do
+    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName", "GetZoneAliases" }) do
         composite[method] = function(self, id)
             for _, p in ipairs(self.providers) do
                 if p[method] then

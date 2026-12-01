@@ -105,3 +105,15 @@ function PlayerState.GetZoneName(areaId)
     if ok and type(name) == "string" and name ~= "" then return name end
     return nil
 end
+
+--- Nombres de una clase para buscar: { nombre local, token en inglés } (p.ej. { "Chamán", "SHAMAN" }).
+--- GetClassInfo(classID) -> className, classFile, classID verificada en warcraft.wiki.gg (12.x);
+--- la wiki avisa de que en clientes tipo Classic puede devolver nil para clases que no existen.
+function PlayerState.GetClassNames(classId)
+    if not GetClassInfo then return nil end
+    local ok, name, file = pcall(GetClassInfo, classId)
+    if not ok or type(name) ~= "string" or name == "" then return nil end
+    local names = { name }
+    if type(file) == "string" and file ~= "" then names[2] = file end
+    return names
+end

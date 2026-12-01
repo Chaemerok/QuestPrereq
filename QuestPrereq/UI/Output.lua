@@ -44,6 +44,30 @@ local function icon(state)
 end
 Output.Icon = icon
 
+-- Atlas candidatos para cada estado, por orden de preferencia. Los nombres NO están en la wiki:
+-- la interfaz comprueba en el juego cuáles existen (C_Texture.GetAtlasInfo) y, si ninguno, queda el texto.
+Output.ATLAS_CANDIDATES = {
+    [true]  = { "common-icon-checkmark", "UI-LFG-ReadyMark" },
+    [false] = { "common-icon-redx", "UI-LFG-DeclineMark" },
+    unknown = { "UI-LFG-PendingMark", "QuestRepeatableTurnin" },
+}
+
+--- Cambia los iconos de texto por atlas del juego. exists(atlas) -> bool (lo da la interfaz).
+--- @return tabla { [estado] = atlas elegido } (para depurar)
+function Output.UseAtlasIcons(exists)
+    local chosen = {}
+    for state, candidates in pairs(Output.ATLAS_CANDIDATES) do
+        for _, atlas in ipairs(candidates) do
+            if exists(atlas) then
+                ICON[state] = ("|A:%s:14:14|a"):format(atlas)
+                chosen[state] = atlas
+                break
+            end
+        end
+    end
+    return chosen
+end
+
 local function v(x)
     if x == nil then return L["UNKNOWN"] end
     return tostring(x)

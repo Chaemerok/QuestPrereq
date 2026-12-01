@@ -40,6 +40,17 @@ describe("Carga completa del addon (mock)", function()
         assert(out:find("Puedes aceptar", 1, true), "veredicto esperado 'Puedes aceptar':\n" .. out)
     end)
 
+    it("buscar por clase (español o inglés) lista sus misiones con su estado", function()
+        WoW.chat = {}
+        _G.SlashCmdList.QUESTPREREQ("guerrero")
+        local out = table.concat(WoW.chat, "\n")
+        assert(out:find("Camino del guerrero", 1, true), out)
+        WoW.chat = {}
+        _G.SlashCmdList.QUESTPREREQ("warrior")
+        out = table.concat(WoW.chat, "\n")
+        assert(out:find("[900003]", 1, true), out)
+    end)
+
     it("/qp id <n> y búsquedas sin resultado", function()
         WoW.chat = {}
         _G.SlashCmdList.QUESTPREREQ("id 900004")
@@ -59,7 +70,7 @@ describe("Carga completa del addon (mock)", function()
         it("/qp sin argumentos abre la ventana con la pista", function()
             _G.SlashCmdList.QUESTPREREQ("")
             assert.is_true(ns.MainFrame:IsShown())
-            assert.are.equal(ns.L["WINDOW_HINT"], ns.MainFrame:GetRows()[1].text)
+            assert.are.equal(ns.L["WINDOW_HINT"], ns.MainFrame:GetMatchRows()[1].text)
         end)
 
         it("autocompletado: al escribir lista coincidencias sin tocar el chat", function()
@@ -69,10 +80,33 @@ describe("Carga completa del addon (mock)", function()
             local eb = ns.MainFrame.editBox
             eb:SetText("ejemplo")
             eb:GetScript("OnTextChanged")(eb, true)
-            local rows = ns.MainFrame:GetRows()
+            local rows = ns.MainFrame:GetMatchRows()
             assert.are.equal("match", rows[2].kind)
             assert.are.equal(4, #rows - 1)
             assert.are.equal(0, #WoW.chat)
+        end)
+
+        it("la lista marca completadas (true) y pendientes (false)", function()
+            -- before_each: 900001 y 900002 completadas
+            ns.MainFrame:Search("ejemplo", false)
+            local byId = {}
+            for _, r in ipairs(ns.MainFrame:GetMatchRows()) do
+                if r.questId then byId[r.questId] = r end
+            end
+            assert.is_true(byId[900001].completed)
+            assert.is_false(byId[900004].completed)
+        end)
+
+        it("misión pendiente con previas abre el Árbol; completada o sin previas, Requisitos", function()
+            ns.MainFrame:OpenQuest(900004)   -- pendiente, con previas
+            assert.are.equal("tree", ns.MainFrame:GetTab())
+            local layout = ns.MainFrame:GetTreeLayout()
+            assert.are.equal("target", layout.nodes[1].kind)
+            assert.are.equal(900004, layout.nodes[1].id)
+            ns.MainFrame:OpenQuest(900002)   -- completada
+            assert.are.equal("reqs", ns.MainFrame:GetTab())
+            ns.MainFrame:OpenQuest(900001)   -- sin previas
+            assert.are.equal("reqs", ns.MainFrame:GetTab())
         end)
 
         it("pocas letras o cambios no tecleados no buscan", function()
@@ -96,12 +130,50 @@ describe("Carga completa del addon (mock)", function()
 
         it("clic en una misión previa navega y '<' vuelve", function()
             ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("reqs")
             local rows = ns.MainFrame:GetRows()
             assert(rows[1].text:find("900004", 1, true))
             ns.MainFrame:OpenQuest(rowFor(rows, 900002).questId, true)
             assert(ns.MainFrame:GetRows()[1].text:find("900002", 1, true))
             ns.MainFrame:Back()
             assert(ns.MainFrame:GetRows()[1].text:find("900004", 1, true))
+        end)
+    end)
+
+    describe("misiones de otra raza o clase", function()
+        -- 900003 es solo para guerrero (classes = 1); el personaje será chamán (classId 7)
+        before_each(function()
+            WoW.install({ level = 10, classId = 7 })
+            ns = WoW.loadAddon()
+        end)
+
+        local function listIds()
+            local ids = {}
+            for _, r in ipairs(ns.MainFrame:GetMatchRows()) do
+                if r.questId then ids[r.questId] = true end
+            end
+            return ids
+        end
+
+        it("ventana: se ocultan por defecto y el botón las muestra", function()
+            ns.MainFrame:Search("ejemplo", false)
+            assert.is_nil(listIds()[900003])
+            assert.is_true(listIds()[900004])
+            ns:ToggleUnavailable()
+            assert.is_true(listIds()[900003])
+            assert.is_true(ns.db.showUnavailable)
+        end)
+
+        it("chat: avisa de cuántas hay ocultas y /qp all las muestra", function()
+            WoW.chat = {}
+            _G.SlashCmdList.QUESTPREREQ("ejemplo")
+            local out = table.concat(WoW.chat, "\n")
+            assert(out:find(ns.L["HIDDEN_COUNT"]:format(1), 1, true), out)
+            _G.SlashCmdList.QUESTPREREQ("all")
+            WoW.chat = {}
+            _G.SlashCmdList.QUESTPREREQ("ejemplo")
+            out = table.concat(WoW.chat, "\n")
+            assert(out:find("[900003]", 1, true), out)
         end)
     end)
 

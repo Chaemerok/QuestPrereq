@@ -40,7 +40,11 @@ local FIELDS = {
     "requiredMaxRep",       -- 11 {factionId, valor}
     "breadcrumbForQuestId", -- 12 id; 0 = ninguna
     "startedBy",            -- 13 {[1]=npcIds, [2]=objectIds, [3]=itemIds} (General.t.lua); {} si no hay
+    "zoneOrSort",           -- 14 >0 AreaId de la zona/mazmorra/banda; <0 categoría (QuestSort); 0 = ninguna
 }
+
+-- Campos para el índice de búsqueda (ForEachQuest), en este orden.
+local INDEX_FIELDS = { "name", "questLevel", "zoneOrSort", "requiredClasses", "requiredRaces" }
 
 -- Campos de NPC / objeto del mundo (src/types/Npc.t.lua, Object.t.lua).
 local NPC_FIELDS = { "name", "subName", "zoneID", "spawns" }
@@ -51,6 +55,11 @@ local warnedContract = false
 
 local function num(v)
     if type(v) == "number" and v ~= 0 then return v end
+    return nil
+end
+
+local function positive(v)
+    if type(v) == "number" and v > 0 then return v end
     return nil
 end
 
@@ -139,6 +148,7 @@ function QuestieDBProvider:GetQuest(id)
         repMax = pair(r[11], "factionId", "value"),
         breadcrumbOf = num(r[12]),
         starters = starters(r[13]),
+        zone = positive(r[14]),
         source = "QuestieDB",
     }
 end
@@ -178,6 +188,9 @@ function QuestieDBProvider:GetItemName(id)
     return nil
 end
 
+--- fn(id, nombre, nivel, info) con info = { zoneId, classes, races, altName } para el índice de búsqueda.
+--- altName: nombre base de QuestieDB (inglés) con Quest.GetRaw, que según docs/api.md se salta la
+--- localización ("para herramientas"); se usa solo como alias de búsqueda, nunca para mostrar.
 function QuestieDBProvider:ForEachQuest(fn)
     if not lib then return end
     local Quest = lib.Quest
@@ -187,14 +200,41 @@ function QuestieDBProvider:ForEachQuest(fn)
         ns:Debug("QuestieDB GetAllIds no disponible")
         return
     end
+    local getRaw = Quest.GetRaw
     for i = 1, #ids do
         local id = ids[i]
-        local okName, name = pcall(Quest.name, id)
-        if okName and type(name) == "string" and name ~= "" then
-            local okLevel, level = pcall(Quest.questLevel, id)
-            fn(id, name, okLevel and num(level) or nil)
+        local okAll, r = pcall(Quest.GetAll, id, INDEX_FIELDS)
+        if okAll and type(r) == "table" and type(r[1]) == "string" and r[1] ~= "" then
+            local info = { zoneId = positive(r[3]), classes = num(r[4]),
+                           races = raceSet(r[5], lib.Enum and lib.Enum.raceMaskById) }
+            if getRaw then
+                local okRaw, raw = pcall(getRaw, id, "name")
+                if okRaw and type(raw) == "string" and raw ~= "" and raw ~= r[1] then info.altName = raw end
+            end
+            fn(id, r[1], num(r[2]), info)
         end
     end
+end
+
+--- Nombres en inglés de una zona (AreaId) a partir de los símbolos públicos LibQuestieDB.Enum.zoneIDs
+--- (p.ej. BLACKROCK_DEPTHS = 1584 → "blackrock depths"). Incluye mazmorras, bandas y zonas de Forever.
+local zoneAliases -- [AreaId] = { "blackrock depths", ... }, se construye la primera vez
+function QuestieDBProvider:GetZoneAliases(zoneId)
+    if not lib then return nil end
+    if not zoneAliases then
+        zoneAliases = {}
+        local symbols = lib.Enum and lib.Enum.zoneIDs
+        if type(symbols) == "table" then
+            for symbol, areaId in pairs(symbols) do
+                if type(symbol) == "string" and type(areaId) == "number" then
+                    local names = zoneAliases[areaId] or {}
+                    names[#names + 1] = (symbol:lower():gsub("_", " "))
+                    zoneAliases[areaId] = names
+                end
+            end
+        end
+    end
+    return zoneAliases[zoneId]
 end
 
 ns.QuestieDBProvider = QuestieDBProvider

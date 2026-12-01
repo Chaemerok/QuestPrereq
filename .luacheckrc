@@ -20,12 +20,12 @@ read_globals = {
     "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME",
     "UnitLevel", "UnitRace", "UnitClass", "UnitFactionGroup",
     "GetLocale", "InCombatLockdown",
-    "GetProfessions", "GetProfessionInfo",
+    "GetProfessions", "GetProfessionInfo", "GetClassInfo",
     "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer", "C_Map",
     "LibQuestieDB",
     "UISpecialFrames",
     "TooltipDataProcessor", "Enum", "ItemRefTooltip", "NUM_CHAT_WINDOWS", "IsModifiedClick",
-    "Minimap", "GameTooltip", "GetCursorPosition",
+    "Minimap", "GameTooltip", "GetCursorPosition", "C_Texture",
 }
 
 files["tests/**"] = {

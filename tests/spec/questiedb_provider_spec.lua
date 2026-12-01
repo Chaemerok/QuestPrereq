@@ -5,7 +5,7 @@ describe("QuestieDBProvider", function()
 
     -- Datos con los nombres de campo de QuestieDB (src/types/Quest.t.lua).
     local quests = {
-        [10] = { name = "Primera", questLevel = 5, requiredLevel = 3 },
+        [10] = { name = "Primera", questLevel = 5, requiredLevel = 3, zoneOrSort = 1584, rawName = "First" },
         [11] = {
             name = "Segunda", questLevel = 8, requiredLevel = 6,
             requiredRaces = 1 + 4,            -- Humano (1) + Enano (3)
@@ -19,7 +19,7 @@ describe("QuestieDBProvider", function()
             breadcrumbForQuestId = 15,
             startedBy = { { 500 }, { 600 }, { 700 } },
         },
-        [20] = { name = "Skyborne", requiredRaces = 4294967296 + 8589934592 }, -- 95 + 96
+        [20] = { name = "Skyborne", requiredRaces = 4294967296 + 8589934592, zoneOrSort = -82 }, -- 95 + 96
         [21] = { name = "" },
     }
 
@@ -76,6 +76,17 @@ describe("QuestieDBProvider", function()
             assert.are.equal("QuestieDB", q.source)
         end)
 
+        it("zona (zoneOrSort positivo) en el quest normalizado", function()
+            assert.are.equal(1584, P:GetQuest(10).zone)
+            assert.is_nil(P:GetQuest(20).zone)
+        end)
+
+        it("GetZoneAliases: símbolos de Enum.zoneIDs en texto (inglés)", function()
+            assert.are.same({ "blackrock depths" }, P:GetZoneAliases(1584))
+            assert.are.same({ "blackrock depths shadowforge city" }, P:GetZoneAliases(1585))
+            assert.is_nil(P:GetZoneAliases(999))
+        end)
+
         it("startedBy posicional → starters {npcs, objects, items}", function()
             assert.are.same({ npcs = { 500 }, objects = { 600 }, items = { 700 } }, P:GetQuest(11).starters)
         end)
@@ -120,9 +131,11 @@ describe("QuestieDBProvider", function()
         load(H.fakeQuestieDB(quests))
         ns.Provider.Initialize()
         local seen = {}
-        P:ForEachQuest(function(id, name, level) seen[id] = { name, level } end)
-        assert.are.same({ "Primera", 5 }, seen[10])
-        assert.are.same({ "Skyborne" }, seen[20]) -- nivel 0 → nil
+        P:ForEachQuest(function(id, name, level, info) seen[id] = { name, level, info } end)
+        assert.are.same({ "Primera", 5, { zoneId = 1584, altName = "First" } }, seen[10])
+        -- nivel 0 → nil; zoneOrSort negativo (categoría) no es zona; alias igual al nombre no se pasa
+        assert.are.same({ "Skyborne", nil, { races = { [95] = true, [96] = true } } }, seen[20])
+        assert.are.same({ "Segunda", 8, { classes = 1, races = { [1] = true, [3] = true } } }, seen[11])
         assert.is_nil(seen[21])                   -- nombre vacío se omite
     end)
 

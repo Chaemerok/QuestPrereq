@@ -7,8 +7,9 @@ ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "d
 local DEFAULTS = {
     debug = false,
     tooltip = true,
+    showUnavailable = false,   -- mostrar en la búsqueda las misiones de otra raza o clase
     maxResults = 8,
-    window = { point = "CENTER", x = 0, y = 0 },
+    window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
     minimap = { angle = 225, hide = false },
 }
 
@@ -52,11 +53,52 @@ function ns:Evaluate(questId)
     return ns.Requirements.Evaluate(quest, ns.PlayerState, provider)
 end
 
---- Busca por nombre. @return lista de coincidencias (ver Search.Find) | nil, "NO_PROVIDER"
-function ns:Find(text)
+-- Classic usa los classID 1..11; se recorren hasta 13 (tabla de GetClassInfo en la wiki).
+local NUM_CLASS_IDS = 13
+
+--- Traduce zonas y clases a nombres buscables (idioma del cliente + inglés). Ver Search.categoryTags.
+local function searchResolver(provider)
+    return {
+        NumClasses = NUM_CLASS_IDS,
+        ZoneNames = function(zoneId)
+            local names = {}
+            local localName = ns.PlayerState.GetZoneName(zoneId)
+            if localName then names[1] = localName end
+            for _, alias in ipairs(provider.GetZoneAliases and provider:GetZoneAliases(zoneId) or {}) do
+                names[#names + 1] = alias
+            end
+            return names
+        end,
+        ClassNames = ns.PlayerState.GetClassNames,
+    }
+end
+
+--- Busca por nombre (español o inglés), zona, mazmorra, banda o clase. Salvo db.showUnavailable,
+--- oculta las misiones que el personaje no puede hacer por raza o clase (el nº va en .hidden).
+--- @return lista de coincidencias (ver Search.Find) | nil, "NO_PROVIDER"
+function ns:Find(text, maxResults)
     local provider = ns.Provider.GetActive()
     if not provider then return nil, "NO_PROVIDER" end
-    return ns.Search.Find(provider, text, self.db.maxResults)
+    local filter = nil
+    if not self.db.showUnavailable then
+        filter = { raceId = ns.PlayerState.GetRaceId(), classId = ns.PlayerState.GetClassId() }
+    end
+    return ns.Search.Find(provider, text, maxResults or self.db.maxResults, searchResolver(provider), filter)
+end
+
+--- Alterna mostrar/ocultar las misiones de otra raza o clase.
+function ns:ToggleUnavailable()
+    self.db.showUnavailable = not self.db.showUnavailable
+    if ns.MainFrame then ns.MainFrame:RefreshSearch() end
+    return self.db.showUnavailable
+end
+
+--- Texto de una coincidencia para listas: "[icono] Nombre (nivel) [id] - Zona".
+function ns:MatchText(m)
+    local text = ("%s %s (%s) [%d]"):format(ns.Output.Icon(ns.PlayerState.IsQuestCompleted(m.id)),
+        m.name, m.level and tostring(m.level) or "?", m.id)
+    if m.via then text = text .. " |cff999999- " .. m.via .. "|r" end
+    return text
 end
 
 --- "¿Qué me falta?" para un result de Evaluate.
@@ -86,6 +128,7 @@ function ns:SearchAndShow(text, show)
     local matches, err = self:Find(text)
     if not matches then return ns:Print(L[err]) end
     if #matches == 0 then
+        if matches.hidden and matches.hidden > 0 then ns:Print(L["HIDDEN_COUNT"], matches.hidden) end
         return ns:Print(L["NOT_FOUND"], text)
     elseif #matches == 1 then
         return show(self, matches[1].id)
@@ -93,9 +136,10 @@ function ns:SearchAndShow(text, show)
 
     ns:Print(L["MULTIPLE_FOUND"], matches.total or #matches, text, #matches)
     for _, m in ipairs(matches) do
-        ns:Print("  [%d] %s (%s)", m.id, m.name, m.level and tostring(m.level) or "?")
+        ns:Print("  " .. ns:MatchText(m))
     end
     ns:Print(L["PICK_ONE"])
+    if matches.hidden and matches.hidden > 0 then ns:Print(L["HIDDEN_COUNT"], matches.hidden) end
 end
 
 ---------------------------------------------------------------------------
@@ -119,6 +163,8 @@ SlashCmdList["QUESTPREREQ"] = function(input)
     if cmd == "debug" then
         ns.db.debug = not ns.db.debug
         return ns:Print(ns.db.debug and L["DEBUG_ON"] or L["DEBUG_OFF"])
+    elseif cmd == "all" then
+        return ns:Print(ns:ToggleUnavailable() and L["UNAVAILABLE_SHOWN"] or L["UNAVAILABLE_HIDDEN"])
     elseif cmd == "minimap" then
         return ns.MinimapButton.Toggle()
     elseif cmd == "tooltip" then

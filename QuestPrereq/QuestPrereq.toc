@@ -27,6 +27,7 @@ Logic\Plan.lua
 Logic\Starters.lua
 
 UI\Output.lua
+UI\TreeLayout.lua
 UI\MainFrame.lua
 UI\Tooltip.lua
 UI\MinimapButton.lua

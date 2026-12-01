@@ -24,6 +24,18 @@ local function frameStub()
     f.GetText = function(self) return self.text or "" end
     f.SetText = function(self, t) self.text = t end
     f.GetPoint = function() return "CENTER", nil, "CENTER", 0, 0 end
+    -- tamaño y fuentes con números reales (la ventana calcula su disposición con ellos)
+    f.width, f.height = 840, 540
+    f.SetSize = function(self, w, h) self.width, self.height = w, h end
+    f.SetWidth = function(self, w) self.width = w end
+    f.SetHeight = function(self, h) self.height = h end
+    f.GetWidth = function(self) return self.width end
+    f.GetHeight = function(self) return self.height end
+    f.GetLeft = function() return 100 end
+    f.GetEffectiveScale = function() return 1 end
+    f.GetFrameLevel = function() return 1 end
+    f.GetFont = function(self) return "Fonts/FRIZQT__.TTF", rawget(self, "fontSize") or 12, "" end
+    f.SetFont = function(self, _, size) self.fontSize = size end
     f.TitleText = setmetatable({}, mt)
     f.TitleText.SetText = function() end
     return f
@@ -45,8 +57,13 @@ function M.install(opts)
     _G.InCombatLockdown = function() return opts.inCombat or false end
     _G.UnitLevel = function() return opts.level or 10 end
     _G.UnitRace = function() return "Humano", "Human", 1 end
-    _G.UnitClass = function() return "Guerrero", "WARRIOR", 1 end
+    _G.UnitClass = function() return "Guerrero", "WARRIOR", opts.classId or 1 end
     _G.UnitFactionGroup = function() return "Alliance", "Alianza" end
+    local classInfo = { [1] = { "Guerrero", "WARRIOR" }, [7] = { "Chamán", "SHAMAN" } }
+    _G.GetClassInfo = function(id)
+        local c = classInfo[id]
+        if c then return c[1], c[2], id end
+    end
     _G.GetProfessions = function() return nil end
     _G.C_AddOns = {
         GetAddOnMetadata = function() return "0.1.0-test" end,

@@ -31,7 +31,8 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 - QuestieDB es un addon independiente de Questie (la base de datos que Questie consume), con datos de Forever y una **API pública para otros addons**: https://github.com/Questie/QuestieDB/blob/master/docs/api.md . Tipos/campos: `src/types/Quest.t.lua` de ese repo.
 - Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
 - Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
-- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla).
+- Campos usados (verificados en `Quest.t.lua`): `name`, `questLevel`, `requiredLevel`, `requiredRaces`, `requiredClasses`, `preQuestGroup` (TODAS), `preQuestSingle` (UNA), `exclusiveTo`, `requiredSkill` `{skillId, valor}`, `requiredMinRep` / `requiredMaxRep` `{factionId, valor}`, `breadcrumbForQuestId`, `startedBy` `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla), `zoneOrSort` (>0 AreaId de zona/mazmorra/banda; <0 categoría, sin enum público).
+- Búsqueda: `Quest.GetRaw(id, "name")` da el nombre base (inglés) — solo como alias de búsqueda, nunca para mostrar. `LibQuestieDB.Enum.zoneIDs` (`BLACKROCK_DEPTHS = 1584`…) da nombres en inglés de zonas, mazmorras y bandas (incluidas las de Forever). Clases: `GetClassInfo` (nombre local + token en inglés).
 - NPC/objetos/ítems: `LibQuestieDB.Npc.GetAll(id, {name, subName, zoneID, spawns})`, `.Object` (sin subName), `.Item.name(id)`. `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}`; las zonas son **AreaId** (no UiMapID): el nombre se saca con `C_Map.GetAreaInfo` (`PlayerState.GetZoneName`; comprobado en el juego). Coordenadas 0–100 (comprobado). No hay conversor público AreaId → UiMapID.
 - Semántica de nulos de QuestieDB: número ausente → `0` (nunca nil), tabla vacía → nil, par `{0,0}` → nil, ID desconocido → nil. El adaptador convierte los `0` en nil.
 - **Razas**: la máscara de QuestieDB pasa de 32 bits (Skyborne 95 = bit 32, 96 = bit 33). Nunca usar `bit.band` ni suponer bit = raceId − 1: el adaptador la convierte en un conjunto `{[raceId]=true}` con `Enum.raceMaskById`.
@@ -40,7 +41,7 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject` y `GetItemName` son opcionales). La lógica nunca habla con QuestieDB directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName` y `GetZoneAliases` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -59,7 +60,9 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido de misiones (PURO)
   Logic/Starters.lua         ← quién da cada misión, zona y coordenadas (PURO)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip (puro, testeable) + salida a chat
-  UI/MainFrame.lua           ← ventana: buscador con autocompletado + árbol plegable y navegable
+  UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
+                               Requisitos / Árbol (diagrama) / ¿Qué falta?
+  UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO: filas/columnas/aristas)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
@@ -86,6 +89,7 @@ Principios:
   skill = {id=, value=} | nil,
   repMin = {factionId=, value=} | nil, repMax = {factionId=, value=} | nil,
   breadcrumbOf = id | nil,
+  zone = AreaId | nil,          -- zona/mazmorra/banda de la misión (zoneOrSort > 0)
   starters = { npcs = {ids}|nil, objects = {ids}|nil, items = {ids}|nil } | nil,  -- quién da la misión
   source = "QuestieDB"|"Static",
 }
@@ -108,7 +112,7 @@ busted                              # tests (config en .busted)
 ./scripts/link-addon.sh "<ruta a World of Warcraft>"     # macOS/Linux
 pwsh scripts/link-addon.ps1 -WowPath "C:\...\World of Warcraft"   # Windows
 ```
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead <nombre>`; `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

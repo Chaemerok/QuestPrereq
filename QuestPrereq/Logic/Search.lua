@@ -5,6 +5,7 @@ Búsqueda de misiones por nombre. Lua puro (testeable).
 - Insensible a mayúsculas y acentos (UTF-8)
 - Ignora puntuación
 - Puntuación: exacta > empieza por > contiene la frase > contiene todas las palabras
+- También por nombre en inglés (alias) y por zona/mazmorra/banda/clase (ver categoryTags)
 ]]
 
 local Search = {}
@@ -45,18 +46,71 @@ function Search.InvalidateIndex()
     index = nil
 end
 
-local function buildIndex(provider)
-    local list = {}
-    provider:ForEachQuest(function(id, name, level)
+-- Una misión que admite más de estas clases se considera "para todos", no "de clase".
+local MAX_CLASSES_FOR_CLASS_QUEST = 4
+
+--- ¿Está activo el bit n (1-based) de mask? (sin librería bit; máscaras de QuestieDB: bit classId - 1)
+local function hasBit(mask, n)
+    return math.floor(mask / 2 ^ (n - 1)) % 2 == 1
+end
+
+--[[
+Etiquetas de categoría de una misión: nombres (normalizados) de su zona/mazmorra/banda y de su clase.
+resolver (opcional, lo construye Core con la API del juego y el proveedor):
+  resolver.ZoneNames(zoneId)    -> { "Profundidades de Roca Negra", "blackrock depths", ... } | nil
+  resolver.ClassNames(classId)  -> { "Chamán", "SHAMAN" } | nil
+  resolver.NumClasses           -> nº de classID a recorrer
+]]
+local function categoryTags(info, resolver, cache)
+    if not (info and resolver) then return nil end
+    local tags = {}
+    local function addAll(names)
+        for _, n in ipairs(names or {}) do
+            local norm = Search.Normalize(n)
+            if norm ~= "" then tags[#tags + 1] = { norm = norm, label = n } end
+        end
+    end
+    if info.zoneId and resolver.ZoneNames then
+        local key = "z" .. info.zoneId
+        if cache[key] == nil then cache[key] = resolver.ZoneNames(info.zoneId) or false end
+        addAll(cache[key] or nil)
+    end
+    if info.classes and resolver.ClassNames then
+        local ids = {}
+        for classId = 1, resolver.NumClasses or 13 do
+            if hasBit(info.classes, classId) then ids[#ids + 1] = classId end
+        end
+        if #ids <= MAX_CLASSES_FOR_CLASS_QUEST then
+            for _, classId in ipairs(ids) do
+                local key = "c" .. classId
+                if cache[key] == nil then cache[key] = resolver.ClassNames(classId) or false end
+                addAll(cache[key] or nil)
+            end
+        end
+    end
+    if tags[1] then return tags end
+    return nil
+end
+
+local function buildIndex(provider, resolver)
+    local list, cache = {}, {}
+    provider:ForEachQuest(function(id, name, level, info)
         if name then
-            list[#list + 1] = { id = id, name = name, level = level, norm = Search.Normalize(name) }
+            local entry = { id = id, name = name, level = level, norm = Search.Normalize(name) }
+            if info and info.altName then
+                local alt = Search.Normalize(info.altName)
+                if alt ~= "" and alt ~= entry.norm then entry.alt = alt end
+            end
+            entry.tags = categoryTags(info, resolver, cache)
+            if info then entry.races, entry.classes = info.races, info.classes end
+            list[#list + 1] = entry
         end
     end)
     return list
 end
 
-local function score(entry, query, words)
-    local n = entry.norm
+--- Puntuación de un texto normalizado: exacta 100 > empieza por 75 > contiene la frase 50 > todas las palabras 25.
+local function scoreText(n, query, words)
     if n == query then return 100 end
     if n:sub(1, #query) == query then return 75 end
     if n:find(query, 1, true) then return 50 end
@@ -66,22 +120,52 @@ local function score(entry, query, words)
     return 25
 end
 
---- @return table lista de {id, name, level, score}; campo .total = nº total de coincidencias
-function Search.Find(provider, text, maxResults)
+-- Nombre en el idioma del cliente > alias en inglés (un punto menos) > categoría (zona/clase: 15).
+local CATEGORY_SCORE = 15
+
+local function score(entry, query, words)
+    local best = scoreText(entry.norm, query, words)
+    if entry.alt then
+        local s = scoreText(entry.alt, query, words) - 1
+        if s > best then best = s end
+    end
+    if best > 0 then return best end
+    for _, tag in ipairs(entry.tags or {}) do
+        if scoreText(tag.norm, query, words) > 0 then return CATEGORY_SCORE, tag.label end
+    end
+    return 0
+end
+
+--- ¿Puede hacerla el personaje? filter = { raceId, classId } (cualquiera puede faltar: entonces no filtra).
+local function available(entry, filter)
+    if filter.raceId and entry.races and not entry.races[filter.raceId] then return false end
+    if filter.classId and entry.classes and not hasBit(entry.classes, filter.classId) then return false end
+    return true
+end
+
+--- @param resolver table|nil  ver categoryTags (zona/clase); sin él solo se busca por nombre
+--- @param filter table|nil    { raceId, classId }: oculta las misiones de otra raza o clase (cuenta en .hidden)
+--- @return table lista de {id, name, level, score, via}; via = zona/clase por la que coincidió (si no fue por nombre);
+---         campos .total = nº de coincidencias visibles, .hidden = nº ocultas por el filtro (nil sin filtro)
+function Search.Find(provider, text, maxResults, resolver, filter)
     maxResults = maxResults or 10
     local query = Search.Normalize(text)
     if query == "" then return { total = 0 } end
 
-    if not index then index = buildIndex(provider) end
+    if not index then index = buildIndex(provider, resolver) end
 
     local words = {}
     for w in query:gmatch("%S+") do words[#words + 1] = w end
 
-    local hits = {}
+    local hits, hidden = {}, 0
     for _, entry in ipairs(index) do
-        local s = score(entry, query, words)
+        local s, via = score(entry, query, words)
         if s > 0 then
-            hits[#hits + 1] = { id = entry.id, name = entry.name, level = entry.level, score = s }
+            if filter and not available(entry, filter) then
+                hidden = hidden + 1
+            else
+                hits[#hits + 1] = { id = entry.id, name = entry.name, level = entry.level, score = s, via = via }
+            end
         end
     end
 
@@ -98,11 +182,13 @@ function Search.Find(provider, text, maxResults)
             if h.score == 100 then exact[#exact + 1] = h end
         end
         exact.total = #exact
+        if filter then exact.hidden = hidden end
         if #exact == 1 then return exact end
         hits = exact
     end
 
     local result = { total = #hits }
+    if filter then result.hidden = hidden end
     for i = 1, math.min(maxResults, #hits) do result[i] = hits[i] end
     return result
 end

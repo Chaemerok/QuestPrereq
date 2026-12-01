@@ -63,7 +63,7 @@ end
 -- Campos numéricos del esquema de QuestieDB que usamos: si faltan, QuestieDB devuelve 0 (nunca nil).
 local QDB_NUMERIC = {
     questLevel = true, requiredLevel = true, requiredRaces = true,
-    requiredClasses = true, breadcrumbForQuestId = true,
+    requiredClasses = true, breadcrumbForQuestId = true, zoneOrSort = true,
 }
 
 --- LibQuestieDB falso que imita la API pública documentada (docs/api.md de QuestieDB):
@@ -85,6 +85,11 @@ function M.fakeQuestieDB(quests, opts)
     function Quest.Get(id, key) return field(id, key) end
     function Quest.name(id) return field(id, "name") end
     function Quest.questLevel(id) return field(id, "questLevel") end
+    -- GetRaw: datos base (inglés) sin localización; en el falso, `rawName` o el propio nombre.
+    function Quest.GetRaw(id, key)
+        if key == "name" and quests[id] then return quests[id].rawName or quests[id].name end
+        return field(id, key)
+    end
     function Quest.GetAll(id, keys)
         if not quests[id] then return nil end
         local out = { n = #keys }
@@ -124,6 +129,8 @@ function M.fakeQuestieDB(quests, opts)
         end,
         Enum = {
             -- Valores documentados en docs/api.md ("Race mask encoding").
+            zoneIDs = opts.zoneIDs or { BLACKROCK_DEPTHS = 1584, BLACKROCK_DEPTHS_SHADOWFORGE_CITY = 1585,
+                                        ELWYNN_FOREST = 12 },
             raceMaskById = {
                 [1] = 1, [2] = 2, [3] = 4, [4] = 8, [5] = 16, [6] = 32, [7] = 64, [8] = 128,
                 [95] = 4294967296, [96] = 8589934592,
