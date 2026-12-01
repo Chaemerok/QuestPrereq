@@ -9,16 +9,19 @@
   - nombre localizado: QuestieDB detecta el idioma con `GetLocale()`
   - Skyborne: raza 95 = bit 32, 96 = bit 33 (`Enum.raceMaskById`, contrato 3)
 - [x] `Data/QuestieDBProvider.lua` reescrito con lo verificado (sustituye a `QuestieProvider.lua`), con tests.
-- [ ] Probar en el juego que QuestieDB para Forever carga y expone `LibQuestieDB` (su propia doc dice que la aceptación en el cliente de Forever está pendiente).
-- [ ] Confirmar en warcraft.wiki.gg las funciones usadas en `Game/PlayerState.lua` para mainline/Forever.
-- [ ] Evaluar `C_QuestLine` (API del juego) como respaldo para cadenas de misiones que falten en QuestieDB.
+- [x] Probar en el juego que QuestieDB para Forever carga y expone `LibQuestieDB` (verificado 2026-12-01: `LibQuestieDB` existe y `RequireContract(3)` → true).
+- [x] Confirmar en warcraft.wiki.gg las funciones usadas en `Game/PlayerState.lua` para mainline/Forever (todas existen y no están deprecadas).
+  - [x] En el juego: `currentStanding` usa la escala bruta de QuestieDB (Venerado = 21000…42000).
+  - [x] En el juego: Primeros Auxilios existe en Forever.
+  - [x] En el juego: `GetProfessions()` la devuelve en el 3.er hueco (skillLine 129), así que se evalúa como cualquier profesión.
+- [x] Evaluar `C_QuestLine` (API del juego) como respaldo para cadenas de misiones que falten en QuestieDB → **no sirve para prerrequisitos** (solo pertenencia a una línea); ver `docs/C_QuestLine.md`. Probado en el juego: devuelve nil fuera de la zona → **descartado**.
 
 ## Fase 1 — MVP (comando de chat)
 - [ ] `/qp <nombre>` imprime en el chat los requisitos y si se cumplen.
 - [ ] Búsqueda insensible a mayúsculas/acentos, coincidencia parcial, varias coincidencias → listado.
 - [ ] Árbol de prerrequisitos recursivo con estado completada/pendiente.
 - [x] Tests de `Logic/` en verde (42 tests: lógica, búsqueda, proveedores —incluido QuestieDB falso—, salida y carga completa con mock).
-- [ ] Probar en el juego real con QuestieDB instalado.
+- [ ] Probar en el juego real con QuestieDB instalado. (Primera prueba OK: `/qp` con "Establecer contacto" [88821] muestra nivel, raza y la previa "UNA de".)
 
 ## Fase 2 — Interfaz
 - [ ] Ventana movible con buscador y autocompletado.

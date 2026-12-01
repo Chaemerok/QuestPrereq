@@ -37,7 +37,7 @@ function PlayerState.IsQuestCompleted(questId)
 end
 
 function PlayerState.IsQuestInLog(questId)
-    -- TODO(verificar-api): C_QuestLog.GetLogIndexForQuestID en Forever
+    -- Verificado (warcraft.wiki.gg): devuelve number? → nil si la misión no está en el registro.
     if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then
         return C_QuestLog.GetLogIndexForQuestID(questId) ~= nil
     end
@@ -47,14 +47,17 @@ end
 --- Nivel de habilidad de una profesión por su skillLine ID (p.ej. 164 = Herrería).
 --- Devuelve 0 si no la tiene, nil si no se puede determinar.
 function PlayerState.GetSkill(skillLineId)
-    -- TODO(verificar-api): en Forever, ¿GetProfessions incluye Primeros Auxilios y otras secundarias?
     if not GetProfessions then return nil end
-    local profs = { GetProfessions() } -- prof1, prof2, archaeology, fishing, cooking (pueden ser nil)
+    -- Verificado: prof1, prof2, archaeology, fishing, cooking (índices o nil).
+    -- En Forever (verificado en el juego, 1.60.1) el 3.er hueco es Primeros Auxilios (skillLine 129),
+    -- así que se recorren los 5 y se identifica cada uno por su skillLine, nunca por la posición.
+    local profs = { GetProfessions() }
     for i = 1, 5 do
         local index = profs[i]
         if index then
-            local _, _, rank, _, _, _, skillLine = GetProfessionInfo(index)
-            if skillLine == skillLineId then return rank end
+            -- Verificado: retorno 3 = skillLevel, retorno 7 = skillLine
+            local _, _, skillLevel, _, _, _, skillLine = GetProfessionInfo(index)
+            if skillLine == skillLineId then return skillLevel end
         end
     end
     return 0
@@ -75,7 +78,9 @@ end
 
 --- Reputación "en bruto" (mismo sistema que usa Questie: neutral = 0, amistoso = 3000...).
 function PlayerState.GetReputation(factionId)
-    -- TODO(verificar-api): confirmar que currentStanding usa la misma escala que requiredMinRep de Questie
+    -- C_Reputation.GetFactionDataByID existe en mainline (11.0.0+) y devuelve FactionData? con currentStanding.
+    -- Verificado en el juego (Forever 1.60.1): currentStanding es el valor bruto acumulado, misma escala
+    -- que requiredMinRep de QuestieDB (Venerado: reaction=7, umbral 21000, siguiente 42000).
     if C_Reputation and C_Reputation.GetFactionDataByID then
         local data = C_Reputation.GetFactionDataByID(factionId)
         if data then return data.currentStanding end
