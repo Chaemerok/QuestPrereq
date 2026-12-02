@@ -6,10 +6,10 @@ Ventana principal: dos paneles.
 
   Izquierda : buscador con autocompletado + lista de resultados (icono completada / pendiente).
   Derecha   : la misión elegida, con pestañas
-                Requisitos  → filas de Output.ToRows (árbol de texto plegable con [+]/[-])
-                Árbol       → diagrama de cajas y líneas (disposición en UI/TreeLayout.lua, pura)
-                ¿Qué falta? → filas de Output.PlanRows
                 Ficha       → objetivos y recompensas (Output.DetailRows vía ns:DetailRows)
+                Requisitos  → filas de Output.ToRows (árbol de texto plegable con [+]/[-])
+                ¿Qué falta? → filas de Output.PlanRows (clic en un paso → su Ficha)
+                Árbol       → diagrama de cajas y líneas (disposición en UI/TreeLayout.lua, pura)
               En el Árbol, clic derecho en una caja abre su ficha en un panel lateral (sin tapar el árbol).
               y botones "<" (volver) y "Wowhead" (URL para copiar).
 
@@ -87,7 +87,7 @@ local ROW_BUTTON = 24                 -- botones con icono de cada fila (Wowhead
 local ICON_WOWHEAD = "Interface\\Icons\\INV_Misc_Spyglass_03"   -- icono del juego (no el logo de Wowhead)
 local ICON_WAYPOINT = "Interface\\Icons\\INV_Misc_Map_01"          -- respaldo si no está la chincheta
 local ATLAS_WAYPOINT = "Waypoint-MapPin-ChatIcon"  -- chincheta de mapa del juego (la del waypoint)
-local history = {}
+local history = {}                       -- { {questId, tab}, ... } para el botón "<"
 local setView                            -- se define más abajo (la usa también el clic del árbol)
 
 --- FontString con la plantilla del juego y FONT_BUMP puntos más (GetFont/SetFont verificadas; sin
@@ -190,7 +190,10 @@ end
 local function onRowClick(self)
     local row = self.data
     if hasWaypoint(row) then return ns:GoTo({ row.starter }) end
-    if row and row.questId and row.kind ~= "header" then MainFrame:OpenQuest(row.questId, true) end
+    if row and row.questId and row.kind ~= "header" then
+        -- desde ¿Qué falta?, el paso se abre en su Ficha (qué hay que hacer y dónde)
+        MainFrame:OpenQuest(row.questId, true, currentTab == "plan" and "info" or nil)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -948,7 +951,7 @@ function MainFrame:SelectInTree(questId)
     local result = ns:Evaluate(questId)
     if not result then return end
     local keep = view
-    history[#history + 1] = view.questId
+    history[#history + 1] = { questId = view.questId, tab = currentTab }
     setView(questId, result)
     currentTab = "tree"
     view.layout, view.treeAnchor = keep.layout, keep.treeAnchor or keep.questId
@@ -1236,8 +1239,9 @@ setView = function(questId, result)
     view.panX, view.panY = nil, nil
 end
 
---- Muestra una misión. pushHistory: guardar la actual para el botón "<".
-function MainFrame:OpenQuest(questId, pushHistory)
+--- Muestra una misión. pushHistory: guardar la actual para el botón "<". tab: pestaña con la que se abre
+--- (por defecto, defaultTab).
+function MainFrame:OpenQuest(questId, pushHistory, tab)
     if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
     if not frame then self:Create() end
     local result, err = ns:Evaluate(questId)
@@ -1245,22 +1249,24 @@ function MainFrame:OpenQuest(questId, pushHistory)
         matchState = { kind = "message", text = L[err]:format(tostring(questId)) }
     else
         if pushHistory and view and view.questId ~= questId then
-            history[#history + 1] = view.questId
+            history[#history + 1] = { questId = view.questId, tab = currentTab }
         elseif not pushHistory then
             wipe(history)
         end
         setView(questId, result)
+        if tab then currentTab = tab end
     end
     self:Render()
     frame:Show()
 end
 
 function MainFrame:Back()
-    local id = table.remove(history)
-    if not id then return end
-    local result = ns:Evaluate(id)
+    local entry = table.remove(history)
+    if not entry then return end
+    local result = ns:Evaluate(entry.questId)
     if not result then return end
-    setView(id, result)
+    setView(entry.questId, result)
+    if entry.tab then currentTab = entry.tab end
     self:Render()
 end
 
@@ -1580,11 +1586,11 @@ function MainFrame:Create()
     subtitleText:SetPoint("TOPRIGHT", -8, -32)
     subtitleText:SetJustifyH("LEFT")
 
-    local tReqs = createTab(right, "reqs", L["TAB_REQS"])
-    tReqs:SetPoint("TOPLEFT", 8, -50)
+    local tInfo = createTab(right, "info", L["TAB_INFO"])
+    tInfo:SetPoint("TOPLEFT", 8, -50)
+    local tReqs = createTab(right, "reqs", L["TAB_REQS"], tInfo)
     local tPlan = createTab(right, "plan", L["PLAN_BUTTON"], tReqs)
-    local tTree = createTab(right, "tree", L["TAB_TREE"], tPlan)
-    createTab(right, "info", L["TAB_INFO"], tTree)
+    createTab(right, "tree", L["TAB_TREE"], tPlan)
 
     -- Contenido: filas de texto
     rowScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")

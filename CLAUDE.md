@@ -83,7 +83,8 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                juego (pergamino, banda de recompensas) con respaldo si no existen
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados (en bloques por cadena, con líneas
-                               acodadas) | misión con pestañas Requisitos / ¿Qué falta? / Árbol / Ficha.
+                               acodadas) | misión con pestañas Ficha / Requisitos / ¿Qué falta? / Árbol
+                               (clic en un paso de ¿Qué falta? → su Ficha; "<" vuelve a la pestaña de antes).
                                Árbol: cadena ENTERA de la misión abierta (view.treeAnchor); clic en una caja → la
                                selecciona sin rehacer el árbol (SelectInTree); clic derecho → su ficha en un
                                panel lateral; se mueve sin límites (view.panX/panY) y "C" lo centra.

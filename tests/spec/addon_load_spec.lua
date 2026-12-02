@@ -404,6 +404,25 @@ describe("Carga completa del addon (mock)", function()
             assert(out:find("3. Ejemplo: El otro camino [900004]", 1, true), out)
         end)
 
+        it("ventana: clic en un paso de '¿Qué falta?' abre su Ficha y '<' vuelve al plan", function()
+            WoW.install({ level = 10 })
+            ns = WoW.loadAddon()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("plan")
+            local stepBtn
+            for _, f in ipairs(WoW.frames) do
+                local d = rawget(f, "data")
+                if type(d) == "table" and d.questId == 900001 and d.kind ~= "header" and f.scripts.OnClick then
+                    stepBtn = f
+                end
+            end
+            assert(stepBtn, "fila del paso 900001")
+            stepBtn.scripts.OnClick(stepBtn, "LeftButton")
+            assert.are.equal("info", ns.MainFrame:GetTab())
+            ns.MainFrame:Back()
+            assert.are.equal("plan", ns.MainFrame:GetTab())
+        end)
+
         it("ventana: botón '¿Qué falta?' muestra el plan y '<' vuelve a los requisitos", function()
             WoW.install({ level = 10 })
             ns = WoW.loadAddon()
@@ -499,7 +518,7 @@ describe("Carga completa del addon (mock)", function()
             assert(titleBtn, "botón del título")
             titleBtn.scripts.OnClick(titleBtn, "LeftButton")
             assert.is_true(ns.MainFrame:IsShown())
-            assert.are.equal("plan", ns.MainFrame:GetTab())
+            assert.are.equal("info", ns.MainFrame:GetTab())
             titleBtn.scripts.OnClick(titleBtn, "RightButton")
             assert.is_false(ns:IsTracking(900004))
         end)

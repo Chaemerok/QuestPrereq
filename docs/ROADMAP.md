@@ -145,7 +145,7 @@ El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. 
       formato antiguo (una sola misión) se migra solo (`Tracking.Normalize`). Lógica pura en `Logic/Tracking.lua`.
 - [x] Panel en pantalla (`UI/Tracker.lua`, `db.tracker`): por misión, progreso X/Y, bloqueos (nivel, profesión…),
       paso siguiente con quién lo da y dónde (clic → waypoint) y, si ese paso está en el registro, sus objetivos
-      con progreso y "Entregar a" cuando están hechos. Clic en el título → ventana en ¿Qué falta?; clic derecho →
+      con progreso y "Entregar a" cuando están hechos. Clic en el título o en el paso siguiente → su Ficha; clic derecho →
       dejar de seguir. Se arrastra, se pliega ("−") y se oculta ("x" o `/qp tracker`). Se repinta con
       UNIT_QUEST_LOG_CHANGED / PLAYER_LEVEL_UP (verificados en la wiki), nunca en combate.
 - [x] Menos chat: ya no se anuncia cada paso ni el estado al entrar; solo "ya puedes aceptarla", objetivo
@@ -209,6 +209,8 @@ El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. 
       botones de Wowhead y waypoint (misión → quien la da; quien la da → donde está).
 - [x] Pestañas sin sombra y en orden Requisitos, ¿Qué falta?, Árbol, Ficha.
 - [x] Probado en el juego (2026-12-02): cadena entera, selección, fondos, Requisitos/¿Qué falta? y pestañas.
+- [x] Pestañas en orden Ficha, Requisitos, ¿Qué falta?, Árbol; clic en un paso de ¿Qué falta? abre su Ficha y
+      "<" vuelve a la pestaña de antes (el historial guarda la pestaña). Probado en el juego (2026-12-02).
 - [ ] Botones de las recompensas detrás del marco del nombre (antes se montaban encima); falta verlo en el juego.
 
 Pendiente de aspecto:

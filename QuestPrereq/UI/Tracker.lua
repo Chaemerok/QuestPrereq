@@ -6,7 +6,8 @@ Panel de seguimiento en pantalla (parecido al de objetivos del juego): las misio
 su progreso (pasos hechos / total), lo que la bloquea, el paso siguiente con quién lo da y dónde, y, si ese
 paso está en el registro, sus objetivos y a quién se entrega.
 
-  - Clic en el título de una misión → la abre en la ventana (pestaña ¿Qué falta?); clic derecho → dejar de seguir.
+  - Clic en el título de una misión o en su paso siguiente → lo abre en la ventana, en la Ficha; clic derecho en
+    el título → dejar de seguir.
   - Clic en una línea de "quién da / a quién se entrega" → waypoint (ns:GoTo).
   - Se arrastra por la cabecera (posición en QuestPrereqDB.tracker), "−" lo pliega y "x" lo oculta (/qp tracker).
 
@@ -78,13 +79,12 @@ local function onLineClick(self, button)
         if button == "RightButton" then
             ns:Untrack(line.questId)
         elseif ns.MainFrame then
-            ns.MainFrame:OpenQuest(line.questId)
-            ns.MainFrame:SetTab("plan")
+            ns.MainFrame:OpenQuest(line.questId, false, "info")
         end
     elseif line.starter then
         ns:GoTo({ line.starter })
     elseif line.questId and ns.MainFrame then
-        ns.MainFrame:OpenQuest(line.questId)
+        ns.MainFrame:OpenQuest(line.questId, false, "info")
     end
 end
 
