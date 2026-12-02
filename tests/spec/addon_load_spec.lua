@@ -157,6 +157,24 @@ describe("Carga completa del addon (mock)", function()
             assert(ns.MainFrame:GetRows()[1].text:find("Segunda parte", 1, true), ns.MainFrame:GetRows()[1].text)
         end)
 
+        it("árbol: iconos dibujados en ajustar/centrar y leyenda de colores plegable", function()
+            ns.MainFrame:OpenQuest(900004)
+            local tools = ns.MainFrame:GetTreeTools()
+            assert.are.equal("fit", tools.fit.glyph)
+            assert.are.equal("center", tools.center.glyph)
+            assert.are.equal("", tools.center:GetText(), "sin la C")
+            local legend = tools.legend
+            assert.are.equal(7, #legend.rows)
+            assert.are.equal(ns.L["LEGEND_DONE"], legend.rows[1].text:GetText())
+            assert.is_true(legend.rows[1].swatch:IsShown())
+            legend.title:GetScript("OnClick")(legend.title)
+            assert.is_false(ns.db.treeLegend)
+            assert.is_false(legend.rows[1].swatch:IsShown())
+            legend.title:GetScript("OnClick")(legend.title)
+            assert.is_true(ns.db.treeLegend)
+            assert.is_true(legend.rows[7].text:IsShown())
+        end)
+
         it("pocas letras o cambios no tecleados no buscan", function()
             ns.MainFrame:Create()
             local eb = ns.MainFrame.editBox
@@ -206,6 +224,28 @@ describe("Carga completa del addon (mock)", function()
             local cards = ns.MainFrame:GetCards()
             assert.are.equal(rows[2].questId, cards[1].id)
             for _, c in ipairs(cards) do assert.are.equal(depth[c.id], c.depth) end
+        end)
+
+        it("clic en la lista de la izquierda: siempre al Árbol (tarjetas y lista compacta)", function()
+            ns.MainFrame:Toggle()
+            ns.MainFrame:Search("ejemplo", false)
+            local cards = ns.MainFrame:GetListButtons()
+            local card
+            for _, c in ipairs(cards) do if c.questId == 900001 then card = c end end   -- completada, sin previas
+            card:GetScript("OnClick")(card)
+            assert.are.equal("tree", ns.MainFrame:GetTab())
+
+            ns.MainFrame:SetTab("info")
+            ns.MainFrame:ToggleListStyle()
+            local _, rows = ns.MainFrame:GetListButtons()
+            local row
+            for _, b in ipairs(rows) do
+                if b:IsShown() and rawget(b, "data") and b.data.questId == 900002 then row = b end
+            end
+            assert(row, "fila de 900002 en la lista compacta")
+            row:GetScript("OnClick")(row)
+            assert.are.equal("tree", ns.MainFrame:GetTab())
+            ns.MainFrame:ToggleListStyle()
         end)
 
         it("buscando por clase, la clase no sale dos veces en la tarjeta", function()

@@ -84,7 +84,8 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados (en bloques por cadena, con líneas
                                acodadas) | misión con pestañas Ficha / Requisitos / ¿Qué falta? / Árbol
-                               (clic en un paso de ¿Qué falta? → su Ficha; "<" vuelve a la pestaña de antes).
+                               (clic en un paso de ¿Qué falta? → su Ficha; clic en la lista de la izquierda →
+                               siempre el Árbol; "<" vuelve a la pestaña de antes).
                                Árbol: cadena ENTERA de la misión abierta (view.treeAnchor); clic en una caja → la
                                selecciona sin rehacer el árbol (SelectInTree); clic derecho → su ficha en un
                                panel lateral; se mueve sin límites (view.panX/panY) y "C" lo centra.
@@ -101,11 +102,13 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                en un menú propio del engranaje de la ventana (Options.CreateMenu). Toda opción
                                nueva va en DEFS y se cambia con Options.Set (así se sincronizan los dos)
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
+  Media/icon.tga             ← icono propio (lista de addons); icon-round.tga, el del minimapa. Se generan desde
+                               art/icon-source.png con scripts/convert-icon.py (Pillow)
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
   mocks/wow.lua              ← mock de la API de WoW para cargar el addon ENTERO según el .toc
   spec/*_spec.lua            ← tests (busted)
-scripts/                     ← enlazar el addon a la carpeta del juego
+scripts/                     ← enlazar el addon a la carpeta del juego; convert-icon.py (Pillow) crea los iconos de Media/
 ```
 
 Principios:

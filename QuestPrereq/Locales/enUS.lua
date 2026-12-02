@@ -104,7 +104,7 @@ L["STARTER_OBJECT"] = "%s (object)"
 L["TAB_REQS"] = "Requirements"
 L["TAB_TREE"] = "Tree"
 L["TREE_ANY"] = "ONE OF"
-L["TREE_HINT"] = "Drag to move (C: center). Ctrl+wheel: zoom. Click: select (the tabs show it); right-click: details."
+L["TREE_HINT"] = "Drag to move. Ctrl+wheel: zoom. Click: select (the tabs show it); right-click: details."
 L["TREE_PENDING"] = "Not completed yet."
 L["TREE_CLICK"] = "Click: select it (Requirements, What's missing and Details show it)"
 L["RIGHT_HINT"] = "Pick a quest from the list on the left."
@@ -164,6 +164,14 @@ ns.FACTION_NAMES = {
     [889] = "Warsong Outriders", [890] = "Silverwing Sentinels", [909] = "Darkmoon Faire",
     [910] = "Brood of Nozdormu",
 }
+L["LEGEND_TITLE"] = "Colors"
+L["LEGEND_DONE"] = "Completed"
+L["LEGEND_IN_LOG"] = "In your quest log"
+L["LEGEND_AVAIL"] = "Can be accepted"
+L["LEGEND_PENDING"] = "Not available yet"
+L["LEGEND_UNKNOWN"] = "Unknown"
+L["LEGEND_ANY"] = "ONE OF (any one)"
+L["LEGEND_SELECTED"] = "Selected"
 L["TREE_FIT"] = "Fit to panel"
 L["TREE_CENTER"] = "Center the tree"
 L["CARD_FROM"] = "from %d"

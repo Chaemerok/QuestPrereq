@@ -101,7 +101,7 @@ L["STARTER_OBJECT"] = "%s (objeto)"
 L["TAB_REQS"] = "Requisitos"
 L["TAB_TREE"] = "Árbol"
 L["TREE_ANY"] = "UNA DE"
-L["TREE_HINT"] = "Arrastra para moverte (C: centrar). Ctrl+rueda: zoom. Clic: seleccionar (las pestañas la muestran); clic derecho: ficha."
+L["TREE_HINT"] = "Arrastra para moverte. Ctrl+rueda: zoom. Clic: seleccionar (las pestañas la muestran); clic derecho: ficha."
 L["TREE_PENDING"] = "Todavía sin completar."
 L["TREE_CLICK"] = "Clic: seleccionarla (Requisitos, ¿Qué falta? y Ficha la muestran)"
 L["RIGHT_HINT"] = "Elige una misión de la lista de la izquierda."
@@ -159,6 +159,14 @@ ns.FACTION_NAMES = {
     [749] = "Srs. del Agua de Hydraxis", [809] = "Shen'dralar", [889] = "Escoltas Grito de Guerra",
     [890] = "Centinelas Ala de Plata", [909] = "Feria de la Luna Negra", [910] = "Linaje de Nozdormu",
 }
+L["LEGEND_TITLE"] = "Colores"
+L["LEGEND_DONE"] = "Completada"
+L["LEGEND_IN_LOG"] = "En el registro"
+L["LEGEND_AVAIL"] = "Se puede aceptar"
+L["LEGEND_PENDING"] = "Aún no disponible"
+L["LEGEND_UNKNOWN"] = "Desconocido"
+L["LEGEND_ANY"] = "UNA DE (basta una)"
+L["LEGEND_SELECTED"] = "Seleccionada"
 L["TREE_FIT"] = "Ajustar al panel"
 L["TREE_CENTER"] = "Centrar el árbol"
 L["CARD_FROM"] = "desde %d"

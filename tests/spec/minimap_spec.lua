@@ -50,6 +50,15 @@ describe("MinimapButton (addon cargado)", function()
         assert.are.equal(225, ns.db.minimap.angle)
     end)
 
+    it("icono propio: Media/icon-round.tga (minimapa) e icon.tga (lista de addons) dentro del addon", function()
+        assert.are.equal("Interface/AddOns/QuestPrereq/Media/icon-round", ns.MinimapButton.ICON)
+        for _, name in ipairs({ "icon-round.tga", "icon.tga" }) do
+            local f = io.open("QuestPrereq/Media/" .. name, "rb")
+            assert(f, "falta QuestPrereq/Media/" .. name)
+            f:close()
+        end
+    end)
+
     it("clic abre y cierra la ventana", function()
         local b = ns.MinimapButton._GetButton()
         b:GetScript("OnClick")(b)

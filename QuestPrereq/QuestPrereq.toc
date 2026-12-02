@@ -5,6 +5,7 @@
 ## Author: TU_NOMBRE
 ## Version: 0.1.0-dev
 ## Category: Quests
+## IconTexture: Interface\AddOns\QuestPrereq\Media\icon
 ## SavedVariables: QuestPrereqDB
 ## OptionalDeps: QuestieDB, TomTom
 

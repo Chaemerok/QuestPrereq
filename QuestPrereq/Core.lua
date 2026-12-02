@@ -10,6 +10,7 @@ local DEFAULTS = {
     showUnavailable = false,   -- mostrar en la búsqueda las misiones de otra raza o clase
     treeRoute = false,         -- árbol: solo la ruta sugerida
     treeAllVariants = false,   -- árbol: mostrar también las alternativas de otra raza o clase
+    treeLegend = true,         -- árbol: leyenda de colores desplegada
     listStyle = "cards",       -- lista de resultados: "cards" (tarjetas) | "compact" (una línea)
     planByZone = false,        -- "¿Qué falta?": agrupar los pasos por zona
     trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar

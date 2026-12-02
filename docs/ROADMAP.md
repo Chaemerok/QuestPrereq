@@ -4,7 +4,7 @@
 - [ ] Probar en el juego lo que falta (ver cada sección):
   - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
-- [ ] Resto de **Mejoras 4**: iconos de "C" y "[ ]" y del minimapa, leyenda de colores del árbol.
+- [ ] Resto de **Mejoras 4**: diagrama con cajas más suaves y líneas curvas o en codo; tamaño de letra.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
 - [ ] Fase 4: publicación.
 
@@ -36,7 +36,10 @@
 - [x] Árbol plegable de la cadena ([+]/[−]); clic en una misión previa → ver sus requisitos, botón "<" para volver. Filas de `Output.ToRows` (puro, testeado).
 - [x] Botón en el minimapa: propio, sin LibDBIcon (cero dependencias y sin dudas de licencia). Clic abre/cierra la ventana,
   se arrastra alrededor del minimapa (ángulo guardado) y `/qp minimap` lo oculta/muestra.
-  - [ ] Icono propio (ahora usa el interrogante genérico `INV_Misc_QuestionMark`, en `MinimapButton.ICON`).
+  - [x] Icono propio: pergamino de misión con "!" y una cadena de previas (dos hechas en verde, una disponible en
+        azul). Imagen aportada por el usuario en `art/icon-source.png`; `scripts/convert-icon.py` la convierte en
+        `Media/icon.tga` (cuadrado, lista de addons con `## IconTexture`) y `Media/icon-round.tga` (minimapa).
+    - [x] Probado en el juego (2026-12-02).
   - [x] Probado en el juego (2026-12-01): borde, arrastre y tooltip funcionan.
 - [x] Tooltip: al pinchar un enlace de misión del chat, resumen de requisitos que faltan. `/qp tooltip` lo activa/desactiva.
   Probado en el juego 2026-12-01 con Questie. Con Questie el clic no pasa por `TooltipDataProcessor`,
@@ -217,8 +220,16 @@ El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. 
 - [ ] Botones de las recompensas detrás del marco del nombre (antes se montaban encima); falta verlo en el juego.
 
 Pendiente de aspecto:
-- [ ] Iconos propios: botón del minimapa y botones de centrar/ajustar con iconos en vez de texto ("C", "[ ]").
-- [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
+- [x] Iconos propios: botón del minimapa (`Media/icon-round.tga`) y botones de ajustar/centrar dibujados con
+      rectángulos (cuatro esquinas / punto de mira) en vez de "[ ]" y "C".
+  - [x] Probado en el juego (2026-12-02).
+- [x] Leyenda de colores del árbol (arriba a la izquierda, plegable con clic en el título; `QuestPrereqDB.treeLegend`).
+  - [x] Muestras rellenas con el color de cada estado (con el borde de BACKDROP apenas se veía el color).
+  - [x] Probado en el juego (2026-12-02).
+- [x] Clic en una misión de la lista de la izquierda (tarjetas o lista compacta, y Intro con un solo resultado):
+      siempre al Árbol. Antes dependía de la misión (Árbol si estaba pendiente con previas; si no, Requisitos).
+  - [x] Probado en el juego (2026-12-02).
+- [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo.
 - [x] Opciones de aspecto en Opciones → AddOns → QuestPrereq (deslizadores, `UI/Options.lua`): escala de la
       ventana (`QuestPrereqDB.scale`), escala y opacidad del fondo del panel de seguimiento
       (`QuestPrereqDB.tracker.scale/alpha`). Valores recortados a 0,6–1,5 y 0–1, en pasos de 0,05. Nunca en combate.

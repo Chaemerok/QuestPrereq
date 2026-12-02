@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local L = ns.L
 
 --[[
@@ -17,8 +17,8 @@ TODO(verificar-api): sin página en la wiki → global `Minimap`, Region:GetCent
 local MinimapButton = {}
 ns.MinimapButton = MinimapButton
 
--- Icono provisional (se cambiará por uno propio).
-MinimapButton.ICON = "Interface/Icons/INV_Misc_QuestionMark"
+-- Icono propio, recortado en círculo (Media/icon-round.tga, de art/icon-source.png con scripts/convert-icon.py).
+MinimapButton.ICON = "Interface/AddOns/" .. ADDON_NAME .. "/Media/icon-round"
 local BORDER = "Interface/Minimap/MiniMap-TrackingBorder"
 local BACKGROUND = "Interface/Minimap/UI-Minimap-Background"
 local HIGHLIGHT = "Interface/Minimap/UI-Minimap-ZoomButton-Highlight"

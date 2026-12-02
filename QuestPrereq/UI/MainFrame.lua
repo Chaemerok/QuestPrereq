@@ -196,6 +196,12 @@ local function onRowClick(self)
     end
 end
 
+--- Clic en la lista de resultados (izquierda): siempre al Árbol, sea cual sea la misión.
+local function onListRowClick(self)
+    local row = self.data
+    if row and row.questId and row.kind ~= "header" then MainFrame:OpenQuest(row.questId, true, "tree") end
+end
+
 ---------------------------------------------------------------------------
 -- Panel izquierdo: resultados de búsqueda
 ---------------------------------------------------------------------------
@@ -252,7 +258,7 @@ local CARD_COLORS = {
 }
 
 local function onCardClick(self)
-    if self.questId then MainFrame:OpenQuest(self.questId, true) end
+    if self.questId then MainFrame:OpenQuest(self.questId, true, "tree") end
 end
 
 local function getCard(i)
@@ -325,7 +331,7 @@ end
 
 local function renderCards(rows)
     -- cabecera (nº de resultados o mensaje) como primera fila de texto
-    local header = listPool[1] or createTextRow(listContent, listPool, 1, LIST_ROW_HEIGHT, onRowClick, false)
+    local header = listPool[1] or createTextRow(listContent, listPool, 1, LIST_ROW_HEIGHT, onListRowClick, false)
     fillTextRow(header, rows[1], rows[1].text)
     for i = 2, #listPool do listPool[i]:Hide() end
     local cards = MainFrame:GetCards()
@@ -364,7 +370,7 @@ local function renderList()
     else
         local entries = {}
         for i, row in ipairs(rows) do
-            local b = listPool[i] or createTextRow(listContent, listPool, i, LIST_ROW_HEIGHT, onRowClick, false)
+            local b = listPool[i] or createTextRow(listContent, listPool, i, LIST_ROW_HEIGHT, onListRowClick, false)
             fillTextRow(b, row, row.text, CHAIN_INDENT)
             entries[i] = { top = (i - 1) * LIST_ROW_HEIGHT, height = LIST_ROW_HEIGHT, depth = row.depth or 0 }
         end
@@ -1330,7 +1336,7 @@ function MainFrame:Search(text, submit)
     else
         matchState = { kind = "matches", matches = matches, query = text }
         listScroll:SetVerticalScroll(0)
-        if #matches == 1 and submit then return self:OpenQuest(matches[1].id) end
+        if #matches == 1 and submit then return self:OpenQuest(matches[1].id, false, "tree") end
     end
     self:Render()
 end
@@ -1505,6 +1511,105 @@ local function createOptionsButton()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return b
+end
+
+--- Dibuja un icono sencillo con rectángulos (sin texturas ni atlas que puedan faltar) en lugar del texto.
+---   "fit":    cuatro esquinas, como un marco (ajustar al panel)
+---   "center": punto de mira (centrar)
+local function drawGlyph(btn, kind)
+    btn:SetText("")
+    local holder = CreateFrame("Frame", nil, btn)
+    holder:SetSize(14, 14)
+    holder:SetPoint("CENTER")
+    local col = ns.Theme.colors.tabText
+    local function bar(w, h, point)
+        local t = holder:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(col[1], col[2], col[3], 1)
+        t:SetSize(w, h)
+        t:SetPoint(point)
+        return t
+    end
+    if kind == "fit" then
+        for _, corner in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+            bar(5, 2, corner)
+            bar(2, 5, corner)
+        end
+    else
+        bar(4, 2, "LEFT"); bar(4, 2, "RIGHT"); bar(2, 4, "TOP"); bar(2, 4, "BOTTOM")
+        bar(4, 4, "CENTER")
+    end
+    btn.glyph = kind
+end
+
+--- Leyenda de colores del árbol (arriba a la izquierda): una muestra por estado; clic en el título la pliega
+--- (QuestPrereqDB.treeLegend).
+local LEGEND = {
+    { "done", "LEGEND_DONE" }, { "inLog", "LEGEND_IN_LOG" }, { "avail", "LEGEND_AVAIL" },
+    { "pending", "LEGEND_PENDING" }, { "unknown", "LEGEND_UNKNOWN" }, { "any", "LEGEND_ANY" },
+    { "selected", "LEGEND_SELECTED" },
+}
+
+local function createLegend(parent)
+    local box = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    box:SetBackdrop(BACKDROP)
+    local bg, bd = ns.Theme.colors.panelBg, ns.Theme.colors.panelBorder
+    box:SetBackdropColor(bg[1], bg[2], bg[3], 0.85)
+    box:SetBackdropBorderColor(bd[1], bd[2], bd[3], 1)
+    box:SetPoint("TOPLEFT", 6, -6)
+    box:SetWidth(150)
+    local title = CreateFrame("Button", nil, box)
+    title:SetPoint("TOPLEFT", 6, -4)
+    title:SetPoint("TOPRIGHT", -6, -4)
+    title:SetHeight(16)
+    title.text = newText(title, "GameFontNormalSmall")
+    title.text:SetPoint("LEFT")
+    box.title = title
+    box.rows = {}
+    local y = -22
+    for _, e in ipairs(LEGEND) do
+        local key, label = e[1], e[2]
+        -- muestra: cuadrado relleno con el color del borde de las cajas (el que se distingue) y, dentro, su
+        -- fondo; la seleccionada, solo el marco dorado. Texturas lisas: el borde de BACKDROP se comía el color.
+        local sw = CreateFrame("Frame", nil, box)
+        sw:SetSize(18, 12)
+        sw:SetPoint("TOPLEFT", 8, y)
+        local outer = sw:CreateTexture(nil, "ARTWORK")
+        outer:SetAllPoints()
+        local inner = sw:CreateTexture(nil, "OVERLAY")
+        inner:SetPoint("TOPLEFT", 2, -2)
+        inner:SetPoint("BOTTOMRIGHT", -2, 2)
+        if key == "selected" then
+            local c = ns.Theme.colors.selected
+            outer:SetColorTexture(c[1], c[2], c[3], 1)
+            inner:SetColorTexture(0.06, 0.04, 0.02, 1)
+        else
+            local c = ns.Theme.status[key]
+            outer:SetColorTexture(c.border[1], c.border[2], c.border[3], 1)
+            inner:SetColorTexture(c.border[1] * 0.75, c.border[2] * 0.75, c.border[3] * 0.75, 1)
+        end
+        sw.outer, sw.inner = outer, inner
+        local text = newText(box, "GameFontHighlightSmall")
+        text:SetPoint("LEFT", sw, "RIGHT", 6, 0)
+        text:SetText(L[label])
+        box.rows[#box.rows + 1] = { swatch = sw, text = text, key = key }
+        y = y - 15
+    end
+    local fullH = -y + 6
+    function box:Refresh()
+        local open = ns.db.treeLegend ~= false
+        title.text:SetText((open and "- " or "+ ") .. L["LEGEND_TITLE"])
+        for _, r in ipairs(self.rows) do
+            r.swatch:SetShown(open)
+            r.text:SetShown(open)
+        end
+        self:SetHeight(open and fullH or 24)
+    end
+    title:SetScript("OnClick", function()
+        ns.db.treeLegend = ns.db.treeLegend == false
+        box:Refresh()
+    end)
+    box:Refresh()
+    return box
 end
 
 local function createTab(parent, name, text, anchor)
@@ -1715,6 +1820,7 @@ function MainFrame:Create()
     zOne:SetPoint("TOP", zOut, "BOTTOM", 0, -2)
     zOne:SetScript("OnClick", function() MainFrame:SetZoom(1) end)
     local zFit = createButton(treeTools, "[ ]", 36)
+    drawGlyph(zFit, "fit")
     zFit:SetPoint("TOP", zOne, "BOTTOM", 0, -2)
     zFit:SetScript("OnClick", function()
         MainFrame:SetZoom(nil)
@@ -1727,6 +1833,8 @@ function MainFrame:Create()
     end)
     zFit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     local zCenter = createButton(treeTools, "C", 36)
+    drawGlyph(zCenter, "center")
+    treeTools.fit, treeTools.center = zFit, zCenter
     zCenter:SetPoint("TOP", zFit, "BOTTOM", 0, -2)
     zCenter:SetScript("OnClick", function() MainFrame:CenterTree() end)
     zCenter:SetScript("OnEnter", function(b)
@@ -1735,6 +1843,7 @@ function MainFrame:Create()
         GameTooltip:Show()
     end)
     zCenter:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    treeTools.legend = createLegend(treeTools)
     treeTools.zoomText = newText(treeTools, "GameFontHighlightSmall")
     treeTools.zoomText:SetPoint("TOP", zCenter, "BOTTOM", 0, -4)
     treeTools.route = createButton(right, "", 150)
@@ -1831,6 +1940,15 @@ end
 
 function MainFrame:IsShown()
     return frame ~= nil and frame:IsShown()
+end
+
+--- Para los tests: botones de la lista (tarjetas y filas del estilo compacto).
+function MainFrame:GetListButtons()
+    return cardPool, listPool
+end
+
+function MainFrame:GetTreeTools()
+    return treeTools
 end
 
 function MainFrame:GetFrame()
