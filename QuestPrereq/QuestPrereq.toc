@@ -24,6 +24,7 @@ Game\PlayerState.lua
 Logic\Search.lua
 Logic\Requirements.lua
 Logic\Plan.lua
+Logic\Tracking.lua
 Logic\Starters.lua
 Logic\Waypoint.lua
 Logic\Chains.lua
@@ -33,5 +34,6 @@ UI\Theme.lua
 UI\Output.lua
 UI\TreeLayout.lua
 UI\MainFrame.lua
+UI\Tracker.lua
 UI\Tooltip.lua
 UI\MinimapButton.lua

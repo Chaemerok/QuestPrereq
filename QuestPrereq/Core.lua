@@ -13,7 +13,8 @@ local DEFAULTS = {
     listStyle = "cards",       -- lista de resultados: "cards" (tarjetas) | "compact" (una línea)
     planByZone = false,        -- "¿Qué falta?": agrupar los pasos por zona
     trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar
-    tracking = {},             -- misión seguida por personaje: { ["Nombre-Reino"] = { questId, keep, ready } }
+    tracking = {},             -- misiones seguidas por personaje: { ["Nombre-Reino"] = { list = { {questId, keep, ready} } } }
+    tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false }, -- panel de seguimiento
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
     minimap = { angle = 225, hide = false },
@@ -327,29 +328,31 @@ function ns:MatchText(m)
 end
 
 ---------------------------------------------------------------------------
--- Seguimiento de una misión objetivo (uno por personaje)
+-- Seguimiento de varias misiones objetivo (Logic/Tracking.lua; panel en UI/Tracker.lua)
 ---------------------------------------------------------------------------
---- Estado del seguimiento del personaje: { questId, keep = {[id]=true}, ready = bool } o nil.
-function ns:GetTracking()
+--- Estado del seguimiento del personaje: { list = { {questId, keep, ready}, ... } } (migra el formato antiguo).
+function ns:GetTrackingState()
     local key = ns.PlayerState.GetCharacterKey()
-    return key and self.db.tracking[key] or nil
+    if not key then return { list = {} } end
+    local state = ns.Tracking.Normalize(self.db.tracking[key])
+    self.db.tracking[key] = state
+    return state
 end
 
-local function setTracking(t)
-    local key = ns.PlayerState.GetCharacterKey()
-    if key then ns.db.tracking[key] = t end
+--- Entradas seguidas, en orden.
+function ns:GetTracked()
+    return self:GetTrackingState().list
 end
 
 function ns:IsTracking(questId)
-    local t = self:GetTracking()
-    return t ~= nil and t.questId == questId
+    return ns.Tracking.Find(self:GetTrackingState(), questId) ~= nil
 end
 
---- "¿Qué me falta?" para un result de Evaluate. Si es la misión seguida, conserva sus pasos ya hechos.
+--- "¿Qué me falta?" para un result de Evaluate. Si es una misión seguida, conserva sus pasos ya hechos.
 function ns:BuildPlan(result)
-    local t = self:GetTracking()
+    local entry = ns.Tracking.Find(self:GetTrackingState(), result.quest.id)
     local opts = nil
-    if t and t.questId == result.quest.id then opts = { keep = t.keep } end
+    if entry then opts = { keep = entry.keep } end
     return ns.Plan.Build(result, ns.Provider.GetActive(), ns.PlayerState, opts)
 end
 
@@ -465,18 +468,22 @@ function ns:WayToQuest(questId)
     return self:GoTo(starters)
 end
 
---- Seguimiento: waypoint al siguiente paso (con TomTom, toda la ruta pendiente con la flecha en el siguiente).
-function ns:WayToTracked(quiet)
-    local t = self:GetTracking()
-    if not t then
+--- Seguimiento: waypoint al siguiente paso de una misión seguida (sin questId: la primera). Con TomTom, toda
+--- la ruta pendiente con la flecha en el siguiente; si el paso está hecho, a quien lo recoge.
+function ns:WayToTracked(questId, quiet)
+    local list = self:GetTracked()
+    local entry = questId and ns.Tracking.Find(self:GetTrackingState(), questId) or list[1]
+    if not entry then
         if not quiet then ns:Print(L["TRACK_NONE"]) end
         return nil
     end
-    local result = self:Evaluate(t.questId)
+    local result = self:Evaluate(entry.questId)
     if not result then return nil end
     local plan = self:BuildPlan(result)
+    local view = ns.Tracking.View(entry, result, plan, ns.Provider.GetActive(), ns.PlayerState)
     local starters = {}
-    if plan.next and plan.next.starter then starters[1] = plan.next.starter end
+    local nxt = view.next
+    if nxt then starters[1] = (nxt.complete and nxt.ender) or nxt.starter end
     if ns.PlayerState.HasTomTom() then
         for _, step in ipairs(plan.steps) do
             if not step.done and step ~= plan.next and step.starter then starters[#starters + 1] = step.starter end
@@ -516,73 +523,87 @@ local function refreshWindow()
     if ns.MainFrame and ns.MainFrame.RefreshQuest then ns.MainFrame:RefreshQuest() end
 end
 
+local function refreshTracker()
+    if ns.Tracker and ns.Tracker.Refresh then ns.Tracker:Refresh() end
+end
+
 function ns:Track(questId)
     local result, err = self:Evaluate(questId)
     if not result then return ns:Print(L[err], tostring(questId)) end
     if result.alreadyDone then return ns:Print(L["ALREADY_DONE"]) end
+    local label = stepLabel({ id = questId, name = result.quest.name })
     local plan = ns.Plan.Build(result, ns.Provider.GetActive(), ns.PlayerState)
-    setTracking({ questId = questId, keep = ns.Plan.StepIds(plan), ready = result.status == true })
-    ns:Print(L["TRACK_STARTED"], stepLabel({ id = questId, name = result.quest.name }), #plan.steps)
-    if plan.next then ns:Print(L["TRACK_NEXT"], stepLabel(plan.next)) end
+    local entry, why = ns.Tracking.Add(self:GetTrackingState(), questId, ns.Plan.StepIds(plan), result.status == true)
+    if not entry then
+        if why == "max" then return ns:Print(L["TRACK_MAX"], ns.Tracking.MAX) end
+        return ns:Print(L["TRACK_ALREADY"], label)
+    end
+    ns:Print(L["TRACK_STARTED"], label)
+    if ns.Tracker then ns.Tracker:ShowPanel() end
     refreshWindow()
+    refreshTracker()
 end
 
-function ns:Untrack()
-    local t = self:GetTracking()
-    if not t then return ns:Print(L["TRACK_NONE"]) end
-    setTracking(nil)
+--- Deja de seguir una misión; sin questId, todas.
+function ns:Untrack(questId)
+    local state = self:GetTrackingState()
+    if not state.list[1] then return ns:Print(L["TRACK_NONE"]) end
     local provider = ns.Provider.GetActive()
-    ns:Print(L["TRACK_STOPPED"], provider and provider:GetQuestName(t.questId) or ("#" .. t.questId))
+    local function name(id) return provider and provider:GetQuestName(id) or ("#" .. id) end
+    if questId then
+        local entry = ns.Tracking.Remove(state, questId)
+        if not entry then return ns:Print(L["TRACK_NOT_TRACKED"], name(questId)) end
+        ns:Print(L["TRACK_STOPPED"], name(questId))
+    else
+        wipe(state.list)
+        ns:Print(L["TRACK_STOPPED_ALL"])
+    end
     refreshWindow()
+    refreshTracker()
 end
 
---- Progreso de la misión seguida en el chat.
+--- Progreso de las misiones seguidas en el chat.
 function ns:TrackStatus()
-    local t = self:GetTracking()
-    if not t then return ns:Print(L["TRACK_NONE"]) end
-    local result = self:Evaluate(t.questId)
-    if not result then return end
-    local plan = self:BuildPlan(result)
-    local done, total = ns.Plan.Progress(plan)
-    ns:Print(L["TRACK_STATUS"], stepLabel({ id = t.questId, name = result.quest.name }), done, total)
-    if plan.next then ns:Print(L["TRACK_NEXT"], stepLabel(plan.next)) end
-end
-
---- Tras entregar/aceptar/abandonar misiones: avisa en el chat del avance de la misión seguida.
---- turnedIn = { [questId] = true } entregadas desde la última comprobación.
-function ns:CheckTracking(turnedIn)
-    local t = self:GetTracking()
-    if not t then return end
-    local result = self:Evaluate(t.questId)
-    if not result then return end
-    local label = stepLabel({ id = t.questId, name = result.quest.name })
-    if result.alreadyDone then
-        setTracking(nil)
-        return ns:Print(L["TRACK_TARGET_DONE"], label)
-    end
-    local plan = self:BuildPlan(result)
-    if plan.blocked then
-        setTracking(nil)
-        return ns:Print(L["TRACK_BLOCKED"], label)
-    end
-    local done, total = ns.Plan.Progress(plan)
-    local advanced = false
-    for _, step in ipairs(plan.steps) do
-        if step.done and turnedIn and turnedIn[step.id] then
-            advanced = true
-            ns:Print(L["TRACK_STEP_DONE"], stepLabel(step), done, total)
+    local list = self:GetTracked()
+    if not list[1] then return ns:Print(L["TRACK_NONE"]) end
+    for _, entry in ipairs(list) do
+        local result = self:Evaluate(entry.questId)
+        if result then
+            local plan = self:BuildPlan(result)
+            local done, total = ns.Plan.Progress(plan)
+            ns:Print(L["TRACK_STATUS"], stepLabel({ id = entry.questId, name = result.quest.name }), done, total)
+            if plan.next then ns:Print("  " .. L["TRACK_NEXT"], stepLabel(plan.next)) end
         end
     end
-    local ready = result.status == true
-    if ready and not t.ready then
-        ns:Print(L["TRACK_READY"], label)
-    elseif advanced and plan.next then
-        ns:Print(L["TRACK_NEXT"], stepLabel(plan.next))
+end
+
+--- Tras entregar/aceptar/abandonar misiones. El progreso se ve en el panel; al chat solo va lo importante:
+--- ya se puede aceptar la objetivo, objetivo completada o imposible (y entonces se deja de seguir).
+--- turnedIn = { [questId] = true } entregadas desde la última comprobación.
+function ns:CheckTracking(turnedIn)
+    local state = self:GetTrackingState()
+    local finished, advanced = {}, nil
+    for _, entry in ipairs(state.list) do
+        local result = self:Evaluate(entry.questId)
+        if result then
+            local label = stepLabel({ id = entry.questId, name = result.quest.name })
+            for _, ev in ipairs(ns.Tracking.Update(entry, result, self:BuildPlan(result), turnedIn)) do
+                if ev.kind == "done" then
+                    finished[#finished + 1] = entry.questId
+                    ns:Print(L["TRACK_TARGET_DONE"], label)
+                elseif ev.kind == "blocked" then
+                    finished[#finished + 1] = entry.questId
+                    ns:Print(L["TRACK_BLOCKED"], label)
+                elseif ev.kind == "ready" then
+                    ns:Print(L["TRACK_READY"], label)
+                elseif ev.kind == "step" then
+                    advanced = advanced or entry.questId
+                end
+            end
+        end
     end
-    if advanced and ns.db.trackWaypoint then ns:WayToTracked(true) end
-    t.ready = ready
-    -- pasos nuevos (p.ej. otra alternativa de un "UNA de") pasan a formar parte del seguimiento
-    for id in pairs(ns.Plan.StepIds(plan)) do t.keep[id] = true end
+    for _, id in ipairs(finished) do ns.Tracking.Remove(state, id) end
+    if advanced and ns.db.trackWaypoint and ns:IsTracking(advanced) then ns:WayToTracked(advanced, true) end
 end
 
 -- Acciones del slash command: salida al chat (y a la ventana si ya está abierta).
@@ -660,7 +681,11 @@ SlashCmdList["QUESTPREREQ"] = function(input)
         if tonumber(rest) then return ns:Track(tonumber(rest)) end
         return ns:SearchAndShow(rest, ns.Track)
     elseif cmd == "untrack" then
-        return ns:Untrack()
+        if rest == "" then return ns:Untrack() end
+        if tonumber(rest) then return ns:Untrack(tonumber(rest)) end
+        return ns:SearchAndShow(rest, ns.Untrack)
+    elseif cmd == "tracker" then
+        return ns.Tracker:TogglePanel()
     elseif cmd == "way" then
         if rest == "" then return ns:WayToTracked() end
         if tonumber(rest) then return ns:WayToQuest(tonumber(rest)) end
@@ -701,6 +726,7 @@ local function runQuestCheck()
     turnedIn = {}
     ns:CheckTracking(done)
     refreshWindow()
+    refreshTracker()
 end
 
 local function onQuestEvent(event, questId)
@@ -723,7 +749,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         ns:Print("%s %s", ns.version, L["ADDON_LOADED"])
         for name in pairs(QUEST_EVENTS) do events:RegisterEvent(name) end
         events:RegisterEvent("PLAYER_REGEN_ENABLED")
-        if ns:GetTracking() then ns:TrackStatus() end
+        if ns.Tracker then ns.Tracker:Init() end
     elseif QUEST_EVENTS[event] then
         onQuestEvent(event, arg1)
     elseif event == "PLAYER_REGEN_ENABLED" and waitingCombat then

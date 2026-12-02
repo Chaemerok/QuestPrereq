@@ -1289,7 +1289,7 @@ end
 --- "¿Qué falta?": seguir / dejar de seguir la misión abierta.
 function MainFrame:ToggleTrack()
     if not view then return end
-    if ns:IsTracking(view.questId) then ns:Untrack() else ns:Track(view.questId) end
+    if ns:IsTracking(view.questId) then ns:Untrack(view.questId) else ns:Track(view.questId) end
     view.plan = nil
     self:Render()
 end

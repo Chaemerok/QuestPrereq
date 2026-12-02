@@ -426,28 +426,82 @@ describe("Carga completa del addon (mock)", function()
             WoW.chat = {}
         end)
 
-        it("/qp track: avisa de cada paso, de cuándo se puede aceptar y del final", function()
+        local function trackerText()
+            local out = {}
+            for _, line in ipairs(ns.Tracker:GetLines()) do out[#out + 1] = line.text end
+            return table.concat(out, NL)
+        end
+
+        it("/qp track: el progreso va al panel; al chat solo 'ya puedes aceptarla' y el final", function()
             _G.SlashCmdList.QUESTPREREQ("track 900004")
-            assert(chat():find("(3 ", 1, true) or chat():find("3 pasos", 1, true), chat())
-            assert.are.equal(900004, ns:GetTracking().questId)
-            assert(ns.db.tracking["Tester-Reino"], "se guarda por personaje")
+            assert(chat():find("900004", 1, true), chat())
+            assert.is_true(ns:IsTracking(900004))
+            assert(ns.db.tracking["Tester-Reino"].list, "se guarda por personaje")
+            assert(ns.Tracker:IsShown(), "el panel se muestra")
+            assert(trackerText():find("0/3", 1, true), trackerText())
+            assert(trackerText():find("Ejemplo: El comienzo", 1, true), "paso siguiente: " .. trackerText())
 
             WoW.chat = {}
             WoW.complete(900001)
             WoW.fire("QUEST_TURNED_IN", 900001, 0, 0)
-            assert(chat():find(ns.L["TRACK_STEP_DONE"]:format("|cffffd100Ejemplo: El comienzo|r [900001]", 1, 3), 1, true), chat())
-            assert(chat():find("900002", 1, true), "anuncia el siguiente paso: " .. chat())
+            assert.are.equal(0, #WoW.chat, "sin avisos de paso en el chat: " .. chat())
+            assert(trackerText():find("1/3", 1, true), trackerText())
 
-            WoW.chat = {}
             WoW.complete(900002)
             WoW.fire("QUEST_TURNED_IN", 900002, 0, 0)
             assert(chat():find(ns.L["TRACK_READY"]:sub(1, 10), 1, true), chat())
+            assert(trackerText():find(ns.L["TRACKER_READY"], 1, true), trackerText())
 
             WoW.chat = {}
             WoW.complete(900004)
             WoW.fire("QUEST_TURNED_IN", 900004, 0, 0)
             assert(chat():find(ns.L["TRACK_TARGET_DONE"]:sub(1, 10), 1, true), chat())
-            assert.is_nil(ns:GetTracking())
+            assert.is_false(ns:IsTracking(900004))
+            assert.is_false(ns.Tracker:IsShown(), "sin misiones seguidas el panel se oculta")
+        end)
+
+        it("varias misiones a la vez; /qp untrack <ID> quita una y sin nada, todas", function()
+            ns:Track(900004)
+            ns:Track(900002)
+            assert.are.equal(2, #ns:GetTracked())
+            local blocks = {}
+            for _, line in ipairs(ns.Tracker:GetLines()) do
+                if line.kind == "title" then blocks[#blocks + 1] = line.questId end
+            end
+            assert.are.same({ 900004, 900002 }, blocks)
+            WoW.chat = {}
+            ns:Track(900004)
+            assert(chat():find(ns.L["TRACK_ALREADY"]:sub(1, 6), 1, true), chat())
+            _G.SlashCmdList.QUESTPREREQ("untrack 900004")
+            assert.is_false(ns:IsTracking(900004))
+            assert.is_true(ns:IsTracking(900002))
+            _G.SlashCmdList.QUESTPREREQ("untrack")
+            assert.are.equal(0, #ns:GetTracked())
+        end)
+
+        it("migra el seguimiento guardado con el formato antiguo", function()
+            ns.db.tracking["Tester-Reino"] = { questId = 900004, keep = { [900001] = true }, ready = false }
+            assert.is_true(ns:IsTracking(900004))
+            assert.are.equal(900004, ns.db.tracking["Tester-Reino"].list[1].questId)
+        end)
+
+        it("/qp tracker oculta y muestra el panel; clic derecho en el título deja de seguir", function()
+            ns:Track(900004)
+            _G.SlashCmdList.QUESTPREREQ("tracker")
+            assert.is_false(ns.Tracker:IsShown())
+            _G.SlashCmdList.QUESTPREREQ("tracker")
+            assert.is_true(ns.Tracker:IsShown())
+            local titleBtn
+            for _, f in ipairs(WoW.frames) do
+                local d = rawget(f, "data")
+                if type(d) == "table" and d.kind == "title" then titleBtn = f end
+            end
+            assert(titleBtn, "botón del título")
+            titleBtn.scripts.OnClick(titleBtn, "LeftButton")
+            assert.is_true(ns.MainFrame:IsShown())
+            assert.are.equal("plan", ns.MainFrame:GetTab())
+            titleBtn.scripts.OnClick(titleBtn, "RightButton")
+            assert.is_false(ns:IsTracking(900004))
         end)
 
         it("en combate espera a PLAYER_REGEN_ENABLED", function()
@@ -456,11 +510,12 @@ describe("Carga completa del addon (mock)", function()
             local old = _G.InCombatLockdown
             _G.InCombatLockdown = function() return true end
             WoW.complete(900001)
-            WoW.fire("QUEST_TURNED_IN", 900001, 0, 0)
+            WoW.complete(900002)
+            WoW.fire("QUEST_TURNED_IN", 900002, 0, 0)
             assert.are.equal(0, #WoW.chat)
             _G.InCombatLockdown = old
             WoW.fire("PLAYER_REGEN_ENABLED")
-            assert(chat():find("900001", 1, true), chat())
+            assert(chat():find(ns.L["TRACK_READY"]:sub(1, 10), 1, true), chat())
         end)
 
         it("/qp untrack y /qp track sin argumentos", function()
@@ -471,7 +526,7 @@ describe("Carga completa del addon (mock)", function()
             _G.SlashCmdList.QUESTPREREQ("track")
             assert(chat():find("0/3", 1, true), chat())
             _G.SlashCmdList.QUESTPREREQ("untrack")
-            assert.is_nil(ns:GetTracking())
+            assert.are.equal(0, #ns:GetTracked())
         end)
 
         it("ventana: 'Seguir' muestra el progreso y los pasos hechos se tachan solos", function()

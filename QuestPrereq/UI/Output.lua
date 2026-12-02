@@ -249,6 +249,45 @@ end
 
 local GREY = "|cff808080%s|r"
 
+--- Panel de seguimiento: líneas de una misión seguida (Tracking.View).
+--- line = { kind = "title"|"warn"|"blocker"|"next"|"ready"|"starter"|"objective"|"turnin", depth, text,
+---          questId (title), starter (líneas con waypoint) }
+function Output.TrackerLines(tv)
+    local out = {}
+    local function add(line) out[#out + 1] = line end
+    local count = tv.total > 0 and (" |cff999999%d/%d|r"):format(tv.done, tv.total) or ""
+    add({ kind = "title", depth = 0, questId = tv.id,
+          text = Output.StatusIcon(tv.state or "unknown") .. " " .. (tv.name or "?") .. count })
+    if tv.impossible then
+        add({ kind = "warn", depth = 1, text = "|cffff6040" .. L["PLAN_IMPOSSIBLE"] .. "|r" })
+        return out
+    end
+    for _, b in ipairs(tv.blockers or {}) do
+        add({ kind = "blocker", depth = 1, text = "|cffff8040" .. describeBlocker(b) .. "|r" })
+    end
+    local n = tv.next
+    if not n then return out end
+    if n.target and tv.ready and not n.inLog then
+        add({ kind = "ready", depth = 1, text = "|cff40ff40" .. L["TRACKER_READY"] .. "|r" })
+    else
+        add({ kind = "next", depth = 1, questId = n.id,
+              text = L["TRACKER_NEXT"]:format("|cffffd100" .. (n.name or "?") .. "|r") })
+    end
+    if n.inLog then
+        for _, o in ipairs(n.objectives or {}) do
+            local color = o.finished and "|cff40c040" or "|cffd0d0d0"
+            add({ kind = "objective", depth = 2, text = color .. "- " .. o.text .. "|r" })
+        end
+        if n.complete and n.ender then
+            add({ kind = "turnin", depth = 2, starter = n.ender,
+                  text = "|cff40ff40" .. L["TRACKER_TURN_IN"]:format(describeStarter(n.ender)) .. "|r" })
+        end
+    elseif n.starter then
+        add({ kind = "starter", depth = 2, starter = n.starter, text = describeStarter(n.starter) })
+    end
+    return out
+end
+
 --- "¿Qué me falta?": filas del plan (Logic/Plan.lua).
 --- opts = { byZone = bool (agrupar por zona), tracking = bool (la misión se está siguiendo) }
 function Output.PlanRows(result, plan, opts)

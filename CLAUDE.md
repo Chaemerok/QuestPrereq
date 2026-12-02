@@ -76,6 +76,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Waypoint.lua         ← AreaId → UiMapID por nombre de zona y destino del waypoint (PURO; docs/TomTom.md)
   Logic/Chains.lua           ← agrupa los resultados de búsqueda por cadena: la final arriba, sus previas
                                (a cualquier distancia, y breadcrumbs) debajo con sangría (PURO)
+  Logic/Tracking.lua         ← seguimiento de varias misiones: estado guardado, avisos y lo que pinta el panel (PURO)
   Logic/Followers.lua        ← misiones que van DESPUÉS (índice inverso de previas, por tramos) y finales de la
                                cadena; el Árbol dibuja la cadena entera con una raíz virtual (ns:TreeChain) (PURO)
   UI/Theme.lua               ← tema "libro de misiones": paleta, fuentes (QuestTitleFont/QuestFont) y atlas del
@@ -91,6 +92,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
                                variantes con el mismo nombre agrupadas en una caja "(xN)"; raíz virtual que une
                                los finales de la cadena entera y no se dibuja; opts.targetId = la elegida)
+  UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
@@ -162,9 +164,12 @@ si no, la chincheta del juego (`C_Map.SetUserWaypoint`). Nunca en combate. Boton
 construye por tramos la primera vez que se abre un árbol y, al terminar, el árbol abierto se rehace solo
 (`MainFrame:OnFollowersReady`). Si la cadena hacia delante pasa de 60 misiones u 8 finales, solo las previas.
 
-Seguimiento: `QuestPrereqDB.tracking["Nombre-Reino"]` (por personaje dentro del único global; la lógica de avisos está en `Core.lua`, `ns:CheckTracking`).
+Seguimiento: `QuestPrereqDB.tracking["Nombre-Reino"] = { list = { {questId, keep, ready}, ... } }` (varias misiones,
+máx. 5; por personaje dentro del único global). Lógica en `Logic/Tracking.lua`; `Core.lua` (`ns:CheckTracking`) solo
+avisa en el chat de "ya puedes aceptarla", completada e imposible; el resto se ve en el panel `UI/Tracker.lua`
+(`QuestPrereqDB.tracker`: posición, plegado, oculto).
 
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack`; `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

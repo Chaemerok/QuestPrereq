@@ -2,7 +2,6 @@
 
 ## Siguiente
 - [ ] Probar en el juego lo que falta (ver cada sección):
-  - **Seguimiento** del Planner: avisos al entregar/aceptar, agrupar por zona y bloqueos ("Mejoras 2").
   - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
 - [ ] Resto de **Mejoras 4**: iconos de "C" y "[ ]" y del minimapa, leyenda de colores del árbol, opciones de aspecto.
@@ -139,6 +138,20 @@
 - [x] Probado en el juego: árbol agrupado de Valthalak y reputación de la Tribu Zandalar.
 - [ ] "Una propuesta seria": ninguna variante es para un chamán enano. Probable causa: datos de Classic (chamán
   solo Horda). Si en Forever se la ofrecen, corregirlo en `Data/Overrides.lua`.
+
+## Seguimiento 2 (2026-12-02)
+El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. Ahora:
+- [x] Varias misiones a la vez (máx. 5, `Tracking.MAX`): `db.tracking["Nombre-Reino"] = { list = {...} }`; el
+      formato antiguo (una sola misión) se migra solo (`Tracking.Normalize`). Lógica pura en `Logic/Tracking.lua`.
+- [x] Panel en pantalla (`UI/Tracker.lua`, `db.tracker`): por misión, progreso X/Y, bloqueos (nivel, profesión…),
+      paso siguiente con quién lo da y dónde (clic → waypoint) y, si ese paso está en el registro, sus objetivos
+      con progreso y "Entregar a" cuando están hechos. Clic en el título → ventana en ¿Qué falta?; clic derecho →
+      dejar de seguir. Se arrastra, se pliega ("−") y se oculta ("x" o `/qp tracker`). Se repinta con
+      UNIT_QUEST_LOG_CHANGED / PLAYER_LEVEL_UP (verificados en la wiki), nunca en combate.
+- [x] Menos chat: ya no se anuncia cada paso ni el estado al entrar; solo "ya puedes aceptarla", objetivo
+      completada e imposible. `/qp untrack [nombre|ID]` (sin nada: todas). `/qp way` va al paso siguiente o, si
+      está hecho, a quien lo recoge.
+- [x] Probado en el juego (2026-12-02).
 
 ## Mejoras 3: ficha de misión
 - [x] Pestaña "Ficha" y panel lateral en el Árbol (clic derecho en una caja; el clic izquierdo navegaba, desde
