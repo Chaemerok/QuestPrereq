@@ -27,6 +27,7 @@ Logic\Plan.lua
 Logic\Starters.lua
 Logic\Waypoint.lua
 Logic\Chains.lua
+Logic\Followers.lua
 
 UI\Theme.lua
 UI\Output.lua

@@ -179,6 +179,19 @@
   - [x] Probado en el juego (2026-12-02): lista con líneas acodadas, Ficha y árbol.
   - [ ] Icono del waypoint: chincheta del juego (`Waypoint-MapPin-ChatIcon`) en vez del mapa (se confundía
         con una X); falta verlo en el juego.
+- [x] Árbol con la cadena ENTERA: también las misiones que van después de la elegida (`Logic/Followers.lua`: índice
+      inverso de previas construido por tramos con `GetAllQuestIds`/`GetQuestPrereqs`, en pausa en combate;
+      `ns:TreeChain` une los finales con una raíz virtual que no se dibuja; si la cadena hacia delante pasa de
+      60 misiones u 8 finales, solo las previas, como antes).
+- [x] Clic en una caja del árbol: la selecciona (borde dorado) y la cabecera y las pestañas pasan a esa misión,
+      sin rehacer ni mover el árbol (`MainFrame:SelectInTree`); "<" vuelve. Clic derecho: ficha, como antes.
+- [x] Fondo del árbol: pergamino del libro de misiones con un velo oscuro.
+- [x] Requisitos y ¿Qué falta?: fondo de cuero (el de la banda de recompensas), letra +3, sangría de 24 px,
+      títulos de sección con la fuente de misiones y raya, veredicto en una píldora de color, +/− del juego y
+      botones de Wowhead y waypoint (misión → quien la da; quien la da → donde está).
+- [x] Pestañas sin sombra y en orden Requisitos, ¿Qué falta?, Árbol, Ficha.
+- [x] Probado en el juego (2026-12-02): cadena entera, selección, fondos, Requisitos/¿Qué falta? y pestañas.
+- [ ] Botones de las recompensas detrás del marco del nombre (antes se montaban encima); falta verlo en el juego.
 - [ ] Iconos propios: botón del minimapa y botones de centrar/ajustar con iconos en vez de texto ("C", "[ ]").
 - [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
 - [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).

@@ -22,5 +22,18 @@ function StaticProvider:ForEachQuest(fn)
     end
 end
 
+function StaticProvider:GetAllQuestIds()
+    local ids = {}
+    for id in pairs(ns.StaticQuests) do ids[#ids + 1] = id end
+    table.sort(ids)
+    return ids
+end
+
+function StaticProvider:GetQuestPrereqs(id)
+    local q = ns.StaticQuests[id]
+    if not (q and (q.preAll or q.preAny)) then return nil end
+    return { preAll = q.preAll, preAny = q.preAny }
+end
+
 ns.StaticProvider = StaticProvider
 ns.Provider.Register(StaticProvider)

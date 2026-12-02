@@ -46,6 +46,8 @@ local FIELDS = {
 
 -- Campos para el índice de búsqueda (ForEachQuest), en este orden.
 local INDEX_FIELDS = { "name", "questLevel", "zoneOrSort", "requiredClasses", "requiredRaces" }
+-- Solo las previas, para el índice inverso de misiones siguientes (Logic/Followers.lua).
+local PREREQ_FIELDS = { "preQuestGroup", "preQuestSingle" }
 
 -- Campos de NPC / objeto del mundo (src/types/Npc.t.lua, Object.t.lua).
 local NPC_FIELDS = { "name", "subName", "zoneID", "spawns" }
@@ -323,6 +325,24 @@ end
 function QuestieDBProvider:GetQuestRewardItems(questId)
     if not rewardDone then return { ready = false } end
     return { ready = true, items = rewardIndex[questId] }
+end
+
+--- Todos los IDs de misión (tabla compartida de QuestieDB: solo lectura). Para índices por tramos.
+function QuestieDBProvider:GetAllQuestIds()
+    if not lib then return nil end
+    local ok, ids = pcall(lib.Quest.GetAllIds)
+    if ok and type(ids) == "table" then return ids end
+    return nil
+end
+
+--- Solo las previas de una misión ({preAll, preAny}), sin construir ni cachear la misión entera.
+function QuestieDBProvider:GetQuestPrereqs(id)
+    if not lib then return nil end
+    local ok, r = pcall(lib.Quest.GetAll, id, PREREQ_FIELDS)
+    if not ok or type(r) ~= "table" then return nil end
+    local all, any = list(r[1]), list(r[2])
+    if not (all or any) then return nil end
+    return { preAll = all, preAny = any }
 end
 
 --- Solo para tests.

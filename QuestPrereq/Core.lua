@@ -193,6 +193,63 @@ function ns:EnsureRewardIndex()
     step()
 end
 
+--- Índice de misiones siguientes (Logic/Followers.lua): se construye por tramos la primera vez que hace falta,
+--- en pausa durante el combate. Al terminar, la ventana repinta el árbol (MainFrame:OnFollowersReady).
+--- @return true si ya está listo
+local FOLLOWER_BUDGET = 3000
+local followerIndex, followerBuilding = nil, false
+function ns:EnsureFollowerIndex()
+    if followerIndex and followerIndex.done then return true end
+    if followerBuilding then return false end
+    local provider = ns.Provider.GetActive()
+    if not (provider and provider.GetAllQuestIds and provider.GetQuestPrereqs) then return false end
+    followerIndex = ns.Followers.NewIndex(provider:GetAllQuestIds() or {},
+        function(id) return provider:GetQuestPrereqs(id) end)
+    followerBuilding = true
+    local function step()
+        if InCombatLockdown() then return C_Timer.After(1, step) end
+        if ns.Followers.Step(followerIndex, FOLLOWER_BUDGET) then
+            followerBuilding = false
+            if ns.MainFrame and ns.MainFrame.OnFollowersReady then ns.MainFrame:OnFollowersReady() end
+        else
+            C_Timer.After(0, step)
+        end
+    end
+    step()
+    return followerIndex.done
+end
+
+--- Misiones que tienen a `questId` como previa (nil si no hay o si el índice no está listo).
+function ns:FollowersOf(questId)
+    return followerIndex and followerIndex.done and ns.Followers.Get(followerIndex, questId) or nil
+end
+
+--- Cadena que dibuja el árbol para una misión: la ENTERA (previas y las que van después) si se conoce, con una
+--- raíz virtual que une los finales (UI/TreeLayout.lua); si no (índice sin terminar, sin siguientes o cadena
+--- demasiado grande), solo sus previas, como antes. Los finales que tu raza/clase no puede hacer se omiten
+--- (salvo "ver otras variantes").
+--- @return chain, isFull
+local MAX_FOLLOWERS, MAX_ENDS = 60, 8
+function ns:TreeChain(questId)
+    local provider = ns.Provider.GetActive()
+    if not provider then return nil, false end
+    local P = ns.PlayerState
+    if self:EnsureFollowerIndex() then
+        local r = ns.Followers.Collect(questId, function(id) return self:FollowersOf(id) end, MAX_FOLLOWERS)
+        if #r.ends > 0 and not r.truncated then
+            local children = {}
+            for _, e in ipairs(r.ends) do
+                local c = ns.Requirements.BuildChain(e, provider, P)
+                if c and (c.allowed ~= false or self.db.treeAllVariants) then children[#children + 1] = c end
+            end
+            if #children > 0 and #children <= MAX_ENDS then
+                return { virtual = true, groups = { { mode = "all", children = children } } }, true
+            end
+        end
+    end
+    return ns.Requirements.BuildChain(questId, provider, P), false
+end
+
 --- Filas de la ficha (objetivos y recompensas) de una misión. Pide al servidor los datos que falten:
 --- cuando llegan (QUEST_DATA_LOAD_RESULT / ITEM_DATA_LOAD_RESULT) la ventana vuelve a pintar la ficha.
 --- Cada misión y cada objeto se piden UNA vez por sesión: si no, repintar → pedir → evento → repintar
@@ -347,6 +404,17 @@ function ns:WaypointForLink(link)
         elseif link.kind == "item" and provider.GetItemSources then
             local src = provider:GetItemSources(link.id)
             found = src and first(src) or false
+        elseif link.kind == "quest" then
+            -- quien da la misión; si la inicia un objeto, donde se suelta
+            local quest = provider:GetQuest(link.id)
+            for _, s in ipairs(quest and ns.Starters.Describe(quest, provider, nil) or {}) do
+                if s.kind == "item" then
+                    found = self:WaypointForLink({ kind = "item", id = s.id }) or false
+                elseif self:WaypointTarget(s) then
+                    found = s
+                end
+                if found then break end
+            end
         end
     end
     wayCache[key] = found

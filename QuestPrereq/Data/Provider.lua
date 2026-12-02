@@ -21,6 +21,9 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:RewardIndexStep(n)  -> boolean  (construye por tramos el índice misión → objetos; true = listo)
     provider:GetQuestRewardItems(id) -> { ready = bool, items = {itemIds} | nil }
     provider:GetItemSources(id)  -> { npcs = {ids}, objects = {ids} } | nil   (quién suelta un objeto)
+    provider:GetAllQuestIds()    -> { ids } | nil   (para índices por tramos; el compuesto une los de todos)
+    provider:GetQuestPrereqs(id) -> { preAll, preAny } | nil   (solo las previas, sin cachear la misión;
+                                    para el índice de misiones siguientes, Logic/Followers.lua)
 
 La lógica (Logic/) solo usa el proveedor COMPUESTO que devuelve Provider.GetActive(),
 que consulta los proveedores disponibles por orden de prioridad.
@@ -83,7 +86,7 @@ local function buildComposite(list)
 
     -- Métodos opcionales: el primer proveedor que los tenga y devuelva algo.
     for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName", "GetZoneAliases", "GetQuestDetails",
-                            "GetQuestRewardItems", "RewardIndexStep", "GetItemSources" }) do
+                            "GetQuestRewardItems", "RewardIndexStep", "GetItemSources", "GetQuestPrereqs" }) do
         composite[method] = function(self, id)
             for _, p in ipairs(self.providers) do
                 if p[method] then
@@ -92,6 +95,20 @@ local function buildComposite(list)
                 end
             end
         end
+    end
+
+    --- IDs de todos los proveedores, sin repetir (para índices por tramos).
+    function composite:GetAllQuestIds()
+        local ids, seen = {}, {}
+        for _, p in ipairs(self.providers) do
+            for _, id in ipairs(p.GetAllQuestIds and p:GetAllQuestIds() or {}) do
+                if not seen[id] then
+                    seen[id] = true
+                    ids[#ids + 1] = id
+                end
+            end
+        end
+        return ids
     end
 
     function composite:GetQuestName(id)

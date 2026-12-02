@@ -11,7 +11,13 @@ TreeLayout.Build(chain, opts) -> layout
     route = false,           -- solo la ruta sugerida: en cada "UNA de", la alternativa del plan
     mergeVariants = (por defecto = hideNotAllowed), -- en los "UNA de", las alternativas con el mismo
                              -- nombre (variantes por clase/raza) se dibujan como UNA caja "×N"
+    targetId = id,           -- la misión elegida (kind "target"); por defecto, la raíz
   }
+
+Cadena entera: chain puede ser una raíz VIRTUAL { virtual = true, groups = {{ mode = "all", children = {finales} }} }
+que une los finales de la cadena (Logic/Followers.lua). Se añade como nodo kind "virtual" en la última fila, que
+no cuenta en `rows` y no se dibuja (tampoco sus líneas). En ese modo se despliegan también las completadas: si
+no, la misión elegida podría quedar escondida detrás de una ya hecha.
 
 layout = {
   nodes = { node, ... },
@@ -40,7 +46,7 @@ ns.TreeLayout = TreeLayout
 
 local SWEEPS = 6           -- pasadas de reducción de cruces
 local ALIGN_PASSES = 4     -- pasadas de centrado
-local WIDTH = { quest = 1, target = 1, any = 0.5, dummy = 0.35 } -- anchura relativa (columnas)
+local WIDTH = { quest = 1, target = 1, any = 0.5, dummy = 0.35, virtual = 0 } -- anchura relativa (columnas)
 
 local function isUnknown(node)
     return node.cycle or node.truncated or node.missing
@@ -160,11 +166,19 @@ function TreeLayout.Build(chain, opts)
         end
     end
 
+    local virtualMode = chain and chain.virtual == true
     build = function(node, isTarget)
+        if node.virtual then
+            local v = addNode({ kind = "virtual" })
+            expandGroups({ node }, v)
+            return v, true
+        end
         -- un nodo "ciclo" es una repetición dentro de su propia rama: hoja aparte
         if not node.cycle and byQuest[node.id] then return byQuest[node.id], false end
+        local selected
+        if opts.targetId then selected = node.id == opts.targetId else selected = isTarget end
         local idx = addNode({
-            kind = isTarget and "target" or "quest",
+            kind = selected and "target" or "quest",
             id = node.id, name = node.name, status = node.status,
             completed = node.completed == true, inLog = node.inLog == true or nil,
             unknown = isUnknown(node) and true or nil,
@@ -172,6 +186,7 @@ function TreeLayout.Build(chain, opts)
         if not node.cycle then byQuest[node.id] = idx end
 
         local expand = isTarget or (node.completed ~= true and not isUnknown(node))
+            or (virtualMode and not isUnknown(node))
         if expand then expandGroups({ node }, idx) end
         return idx, true
     end
@@ -361,7 +376,7 @@ function TreeLayout.Build(chain, opts)
 
     return {
         nodes = nodes, edges = edges,
-        rows = maxDepth + 1, cols = math.floor(maxX - minX + 1e-9) + 1,
+        rows = virtualMode and maxDepth or (maxDepth + 1), cols = math.floor(maxX - minX + 1e-9) + 1,
         hiddenAlternatives = hidden,
     }
 end

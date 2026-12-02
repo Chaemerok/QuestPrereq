@@ -249,6 +249,43 @@ describe("TreeLayout", function()
         assert.is_nil(byId(l, 10))
         assert(byId(l, 11), "debe quedarse la que está en el registro (empate)")
     end)
+
+    describe("cadena entera (raíz virtual con los finales)", function()
+        -- 1 → 2 → 3 (Target) y 2 → 50 (otra rama): elegida la 2
+        local function full(selected, ends, opts)
+            local player = H.fakePlayer(opts)
+            local root = { virtual = true, groups = { { mode = "all", children = {} } } }
+            for _, e in ipairs(ends) do
+                table.insert(root.groups[1].children, ns.Requirements.BuildChain(e, provider, player))
+            end
+            return ns.TreeLayout.Build(root, { targetId = selected })
+        end
+        quests[50] = { id = 50, name = "Rama", preAll = { 2 } }
+
+        it("dibuja los finales y lo que llevan detrás; la raíz virtual no ocupa fila", function()
+            local l = full(2, { 3, 50 })
+            local a, b, t, r = byId(l, 1), byId(l, 2), byId(l, 3), byId(l, 50)
+            assert(a and b and t and r, "faltan nodos")
+            assert.are.equal("target", b.kind)        -- la elegida
+            assert.are.equal("quest", t.kind)
+            assert.are.equal(0, a.row)
+            assert.are.equal(1, b.row)
+            assert.are.equal(2, t.row)
+            assert.are.equal(2, r.row)
+            assert.are.equal(3, l.rows)               -- sin la fila de la raíz virtual
+            local virtual = 0
+            for _, n in ipairs(l.nodes) do if n.kind == "virtual" then virtual = virtual + 1 end end
+            assert.are.equal(1, virtual)
+            assert.is_true(hasEdge(l, b, t))
+            assert.is_true(hasEdge(l, b, r))
+        end)
+
+        it("las completadas también se despliegan (si no, la elegida podría no salir)", function()
+            local l = full(1, { 3 }, { completed = { 1, 2, 3 } })
+            assert(byId(l, 1), "falta la elegida")
+            assert.are.equal("target", byId(l, 1).kind)
+        end)
+    end)
 end)
 
 describe("TreeLayout con una cadena grande", function()

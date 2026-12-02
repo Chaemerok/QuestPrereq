@@ -43,6 +43,7 @@ Theme.colors = {
     tabActiveText   = { 0.15, 0.09, 0.03 },
     selected    = { 1.00, 0.82, 0.00 },        -- borde de la misión que se está viendo
     highlight   = { 1.00, 0.90, 0.60, 0.08 },  -- resaltado al pasar el ratón
+    treeShade   = { 0.06, 0.04, 0.02, 0.62 },  -- velo sobre el pergamino del árbol
 }
 
 -- Colores por estado (tarjetas y cajas del árbol): fondo, borde y línea que sale de la caja.

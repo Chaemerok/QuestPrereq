@@ -134,6 +134,29 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal("reqs", ns.MainFrame:GetTab())
         end)
 
+        it("árbol con la cadena entera (también las siguientes) y clic que solo selecciona", function()
+            -- ejemplo: 900001 → 900002 → 900003 / 900004; se abre la del medio
+            ns.MainFrame:OpenQuest(900002)
+            ns.MainFrame:SetTab("tree")
+            local layout = ns.MainFrame:GetTreeLayout()
+            local byId = {}
+            for _, n in ipairs(layout.nodes) do if n.id then byId[n.id] = n end end
+            for _, id in ipairs({ 900001, 900002, 900003, 900004 }) do
+                assert(byId[id], "falta " .. id .. " en el árbol")
+            end
+            assert.are.equal("target", byId[900002].kind)
+            -- clic en otra caja: cambia la misión de la cabecera, pero el árbol es el mismo
+            ns.MainFrame:SelectInTree(900003)
+            assert.are.equal("tree", ns.MainFrame:GetTab())
+            assert.are.equal(layout, ns.MainFrame:GetTreeLayout())
+            ns.MainFrame:SetTab("reqs")
+            assert(ns.MainFrame:GetRows()[1].text:find("Camino del guerrero", 1, true), ns.MainFrame:GetRows()[1].text)
+            -- "<" vuelve a la anterior
+            ns.MainFrame:Back()
+            ns.MainFrame:SetTab("reqs")
+            assert(ns.MainFrame:GetRows()[1].text:find("Segunda parte", 1, true), ns.MainFrame:GetRows()[1].text)
+        end)
+
         it("pocas letras o cambios no tecleados no buscan", function()
             ns.MainFrame:Create()
             local eb = ns.MainFrame.editBox
@@ -528,6 +551,9 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal(601, item.id)
             assert.is_nil(ns:WaypointForLink({ kind = "item", id = 802 }))
             assert.is_nil(ns:WaypointForLink({ kind = "faction", id = 529 }))
+            -- una misión: donde está quien la da
+            assert.are.equal(601, ns:WaypointForLink({ kind = "quest", id = 500 }).id)
+            assert.is_nil(ns:WaypointForLink({ kind = "quest", id = 501 }))   -- la da alguien en una instancia
             assert.is_nil(ns:WaypointForLink({ kind = "npc", id = 602 }))   -- en instancia: sin coordenadas
             assert.is_nil(ns:WaypointForLink(nil))
             -- el punto sirve para ns:GoTo
