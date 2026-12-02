@@ -5,8 +5,8 @@
 ## Author: Chaemerok
 ## Version: @project-version@
 ## X-License: GPL-3.0
-# Al crear los proyectos (docs/PUBLICAR.md), añadir aquí:
-#   ## X-Curse-Project-ID: <número>
+## X-Curse-Project-ID: 1847638
+# Al crear el proyecto de Wago (docs/PUBLICAR.md), añadir aquí:
 #   ## X-Wago-ID: <id>
 ## Category: Quests
 ## IconTexture: Interface\AddOns\QuestPrereq\Media\icon

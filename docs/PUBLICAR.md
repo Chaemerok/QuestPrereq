@@ -13,7 +13,7 @@ secreto se omite (no falla).
    release; sin esto falla con "Resource not accessible by integration").
 
 ### CurseForge
-1. Crear el proyecto en https://authors.curseforge.com (juego World of Warcraft, categoría Quests,
+1. Crear el proyecto en https://authors.curseforge.com (hecho: Project ID 1847638; juego World of Warcraft, categoría Quests,
    licencia GPL-3.0). Al crearlo da un **Project ID** (número).
 2. Añadir al `.toc` (donde está el comentario): `## X-Curse-Project-ID: <número>`.
 3. Crear un token en https://legacy.curseforge.com/account/api-tokens y guardarlo en GitHub como secreto
