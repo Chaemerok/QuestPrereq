@@ -281,6 +281,8 @@ end
 
 --- UiMapID de una zona de QuestieDB (AreaId), o nil.
 function ns:ResolveMap(areaId)
+    local fixed = ns.Overrides.MapForArea(areaId)
+    if fixed then return fixed end
     return ns.Waypoint.Resolve(getMapIndex(), ns.PlayerState.GetZoneName(areaId))
 end
 
@@ -353,26 +355,30 @@ function ns:WayToTracked(quiet)
     return self:GoTo(starters, quiet)
 end
 
---- Diagnóstico: cuántas zonas de las misiones tienen mapa (para waypoints).
+--- Diagnóstico: de quienes dan misiones, cuántos tienen mapa para un waypoint (y qué zonas no).
+--- Recorre todas las misiones: es lento (unos segundos) y solo se usa a mano.
 function ns:MapCheck()
     local provider = ns.Provider.GetActive()
     if not provider then return ns:Print(L["NO_PROVIDER"]) end
-    local maps = ns.PlayerState.GetAllMaps()
-    local seen, ids = {}, {}
-    provider:ForEachQuest(function(_, _, _, info)
-        local z = info and info.zoneId
-        if z and z > 0 and not seen[z] then seen[z] = true; ids[#ids + 1] = z end
+    local P = ns.PlayerState
+    local maps = P.GetAllMaps()
+    local starters = {}
+    provider:ForEachQuest(function(id)
+        local quest = provider:GetQuest(id)
+        if quest then
+            for _, s in ipairs(ns.Starters.Describe(quest, provider, nil)) do starters[#starters + 1] = s end
+        end
     end)
-    table.sort(ids)
-    local cov = ns.Waypoint.Coverage(ids, ns.PlayerState.GetZoneName, getMapIndex())
-    ns:Print(L["MAPCHECK"], #maps, cov.resolved, cov.total)
+    local cov = ns.Waypoint.StarterCoverage(starters, function(areaId) return ns:ResolveMap(areaId) end)
+    local pct = cov.total > 0 and math.floor(cov.ok * 100 / cov.total + 0.5) or 0
+    ns:Print(L["MAPCHECK"], #maps, cov.total, cov.ok, pct, cov.noCoords)
     local MAX_SHOWN = 20
     for i, m in ipairs(cov.missing) do
         if i > MAX_SHOWN then
             ns:Print(L["STARTER_MORE"], #cov.missing - MAX_SHOWN)
             break
         end
-        ns:Print("  %d %s", m.id, m.name or "?")
+        ns:Print("  %d %s (%d)", m.id, P.GetZoneName(m.id) or "?", m.count)
     end
 end
 

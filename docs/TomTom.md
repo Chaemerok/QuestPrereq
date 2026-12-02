@@ -122,6 +122,19 @@ también los mapas huérfanos o de otras raíces.
   - Mount Hyjal, Riverglades, Shen'dralas no salen como raíces: o están dentro de Kalimdor/Reinos del Este
     (entre los 56) o no tienen mapa propio. Lo dirá el diagnóstico `/qp mapcheck`.
 
+- `/qp mapcheck` (1.ª versión, por `zoneOrSort` de las misiones): 60 mapas; **54 de 118 zonas** con mapa. Las que
+  fallan son **subzonas** (Valle de Villanorte, Kharanos, Camposanto, Cañada Umbría, Campamento Narache…: en
+  Classic no tienen mapa propio) y **mazmorras** (Las Mazmorras, Cuevas de los Lamentos, Gnomeregan…: sin mapa
+  exterior y con coordenadas -1). Pero esa cifra mide la zona de la misión, no dónde está quien la da: el
+  waypoint usa los `spawns` del NPC, que suelen ir por zona entera. Segunda versión: mide quienes dan misiones.
+- `/qp mapcheck` (2.ª versión, 2026-12-02): de **5534** que dan misiones con coordenadas, **5511 con mapa
+  (99,6 %)**; 178 en instancias o sin coordenadas. Sin mapa solo **10074** (22) y **10089** (1), sin nombre en
+  `C_Map.GetAreaInfo`. Son IDs propios de QuestieDB (`Enum.zoneIDs`): **10074 = `EASTERN_KINGDOMS`**,
+  **10089 = `AZEROTH`** (comprobado en el juego 2026-12-02). Resueltos con una tabla propia en
+  `Data/Overrides.lua` (`Overrides.MapForArea`): 10074 → 1415 (Reinos del Este), 10089 → 947 (Azeroth).
+  Pendiente comprobar en el juego que sus coordenadas son relativas al mapa del continente/mundo y que
+  `C_Map.CanSetUserWaypointOnMap` acepta esos mapas (si no, el aviso es "nomap" y no se pone nada).
+
 ## Decisión (estudio cerrado)
 - **Índice**: `C_Map.GetMapInfo(id)` para `id = 1..5000`, una vez por sesión, en tramos de 1000 por frame
   (60 mapas hoy; el ID más alto visto es 2665, margen de sobra).

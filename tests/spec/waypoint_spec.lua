@@ -63,6 +63,24 @@ describe("Waypoint", function()
         assert.is_nil(ns.Waypoint.Target(nil, resolve))
     end)
 
+    it("cobertura de quien da misiones: con mapa, sin mapa (por zona) y sin coordenadas", function()
+        local resolve = function(areaId) return areaId == 12 and 1429 or nil end
+        local starters = {
+            { kind = "npc", zoneId = 12, x = 1, y = 2 },
+            { kind = "npc", zoneId = 12, x = 3, y = 4 },
+            { kind = "npc", zoneId = 9, x = 5, y = 6 },        -- subzona sin mapa
+            { kind = "npc", zoneId = 9, x = 5, y = 6 },
+            { kind = "npc", zoneId = 33, x = 5, y = 6 },
+            { kind = "npc", zoneId = 1584 },                   -- instancia: sin coordenadas
+            { kind = "item", id = 7 },                         -- ítem: no cuenta
+        }
+        local cov = ns.Waypoint.StarterCoverage(starters, resolve)
+        assert.are.equal(5, cov.total)          -- con zona y coordenadas
+        assert.are.equal(2, cov.ok)
+        assert.are.equal(1, cov.noCoords)
+        assert.are.same({ { id = 9, count = 2 }, { id = 33, count = 1 } }, cov.missing) -- más afectados primero
+    end)
+
     it("cobertura: cuántas zonas se resuelven y cuáles no", function()
         local index = ns.Waypoint.BuildIndex(maps)
         local names = { [12] = "Bosque de Elwynn", [1519] = "Ciudad de Ventormenta", [5] = "Desconocida" }

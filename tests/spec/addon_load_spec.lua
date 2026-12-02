@@ -492,6 +492,12 @@ describe("Carga completa del addon (mock)", function()
             assert(chat():find("Marshal (42.5, 65.0)", 1, true), chat())
         end)
 
+        it("zonas propias de QuestieDB sin nombre (10074 Reinos del Este) van al mapa fijado a mano", function()
+            load()
+            assert.are.equal(1415, ns:ResolveMap(10074))
+            assert.are.equal(1429, ns:ResolveMap(12))
+        end)
+
         it("con TomTom usa su API (0–1, sin guardar, en silencio, con flecha)", function()
             local added, removed = {}, 0
             load(function()
@@ -540,8 +546,8 @@ describe("Carga completa del addon (mock)", function()
         it("/qp mapcheck cuenta las zonas con mapa", function()
             load()
             _G.SlashCmdList.QUESTPREREQ("mapcheck")
-            assert(chat():find(ns.L["MAPCHECK"]:format(2, 1, 2), 1, true), chat())
-            assert(chat():find("1584", 1, true), "lista la zona sin mapa: " .. chat())
+            -- 2 mapas; Marshal (Elwynn) con coordenadas y mapa; Jefe en instancia, sin coordenadas
+            assert(chat():find(ns.L["MAPCHECK"]:format(2, 1, 1, 100, 1), 1, true), chat())
         end)
 
         it("ventana: clic en una fila 'Se consigue de' pone el waypoint", function()

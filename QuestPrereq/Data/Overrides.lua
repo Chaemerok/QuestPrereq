@@ -27,6 +27,19 @@ Overrides.fixes = {
     [8411] = { names = { esES = "Dominar los elementos" } },
 }
 
+--- Zonas de QuestieDB (AreaId) que C_Map.GetAreaInfo no nombra y por eso no se resuelven por nombre
+--- (Logic/Waypoint.lua). Son IDs propios de QuestieDB (Enum.zoneIDs), no áreas del juego.
+--- Verificado 2026-12-02 en el juego (/qp mapcheck y Enum.zoneIDs); UiMapID de docs/TomTom.md.
+Overrides.areaMaps = {
+    [10074] = 1415, -- EASTERN_KINGDOMS → Reinos del Este (continente)
+    [10089] = 947,  -- AZEROTH → Azeroth (mapa del mundo)
+}
+
+--- UiMapID fijado a mano para una zona de QuestieDB, o nil.
+function Overrides.MapForArea(areaId)
+    return areaId and Overrides.areaMaps[areaId] or nil
+end
+
 --- Nombre corregido de una misión, o el original si no hay corrección.
 function Overrides.Name(id, name, locale)
     local fix = Overrides.fixes[id]

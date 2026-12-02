@@ -72,6 +72,33 @@ function Waypoint.Target(starter, resolve)
     return { mapId = mapId, x = starter.x / 100, y = starter.y / 100, title = title }
 end
 
+--- Cobertura real de los waypoints: de quienes dan misiones (Starters.Describe), cuántos tienen
+--- coordenadas y mapa. Los ítems no cuentan (no tienen sitio). missing = zonas sin mapa, más afectadas primero.
+--- @return { total (con zona y coordenadas), ok, noCoords, missing = {{id, count}, ...} }
+function Waypoint.StarterCoverage(starters, resolve)
+    local cov = { total = 0, ok = 0, noCoords = 0, missing = {} }
+    local counts = {}
+    for _, s in ipairs(starters or {}) do
+        if s.kind ~= "item" then
+            local t, why = Waypoint.Target(s, resolve)
+            if t then
+                cov.total, cov.ok = cov.total + 1, cov.ok + 1
+            elseif why == "nomap" then
+                cov.total = cov.total + 1
+                counts[s.zoneId] = (counts[s.zoneId] or 0) + 1
+            else
+                cov.noCoords = cov.noCoords + 1
+            end
+        end
+    end
+    for id, n in pairs(counts) do cov.missing[#cov.missing + 1] = { id = id, count = n } end
+    table.sort(cov.missing, function(a, b)
+        if a.count ~= b.count then return a.count > b.count end
+        return a.id < b.id
+    end)
+    return cov
+end
+
 function Waypoint.Coverage(areaIds, zoneName, index)
     local cov = { resolved = 0, total = 0, missing = {} }
     for _, id in ipairs(areaIds or {}) do

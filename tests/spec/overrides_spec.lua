@@ -44,6 +44,14 @@ describe("Overrides", function()
         assert.is_true(vudu.races[3])
         assert.are.equal("Dominar los elementos", real.Name(8411, "ominar los elementos", "esES"))
     end)
+
+    it("zonas de QuestieDB sin nombre de área: continente y mundo con su UiMapID", function()
+        local real = H.load({ "Data/Overrides.lua" }).Overrides
+        assert.are.equal(1415, real.MapForArea(10074))   -- EASTERN_KINGDOMS → Reinos del Este
+        assert.are.equal(947, real.MapForArea(10089))    -- AZEROTH → Azeroth
+        assert.is_nil(real.MapForArea(12))
+        assert.is_nil(real.MapForArea(nil))
+    end)
 end)
 
 describe("Provider compuesto con Overrides", function()
