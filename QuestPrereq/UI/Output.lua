@@ -394,14 +394,14 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
                 break
             end
             add({ kind = "line", text = describeStarter(s), depth = 2, link = { kind = s.kind, id = s.id },
-                  itemId = s.kind == "item" and s.id or nil })
+                  itemId = s.kind == "item" and s.id or nil, starter = s })
             for j, d in ipairs(s.drops or {}) do
                 if j > MAX_WHERE then
                     add({ kind = "note", text = L["STARTER_MORE"]:format(#s.drops - MAX_WHERE), depth = 3 })
                     break
                 end
                 add({ kind = "line", text = L["DETAIL_DROPPED_BY"]:format(describeStarter(d)), depth = 3,
-                      link = { kind = d.kind, id = d.id } })
+                      link = { kind = d.kind, id = d.id }, starter = d })
             end
         end
     end

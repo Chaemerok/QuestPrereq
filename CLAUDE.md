@@ -73,6 +73,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido, bloqueos, agrupar por zona y pasos
                                conservados del seguimiento (opts.keep) (PURO)
   Logic/Starters.lua         ← quién da cada misión, zona y coordenadas (PURO)
+  Logic/Waypoint.lua         ← AreaId → UiMapID por nombre de zona y destino del waypoint (PURO; docs/TomTom.md)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
                                Requisitos / Árbol (diagrama) / ¿Qué falta? / Ficha (objetivos y recompensas);
@@ -135,9 +136,15 @@ busted                              # tests (config en .busted)
 ./scripts/link-addon.sh "<ruta a World of Warcraft>"     # macOS/Linux
 pwsh scripts/link-addon.ps1 -WowPath "C:\...\World of Warcraft"   # Windows
 ```
+Waypoints: no hay API AreaId → UiMapID; en Forever el nombre de la zona (`C_Map.GetAreaInfo`) es igual al de su
+mapa, así que `PlayerState.GetAllMaps` prueba `C_Map.GetMapInfo(1..5000)` una vez por sesión (hay mapas fuera de
+Azeroth 947, p.ej. Isla de Zephras 2665) y `Logic/Waypoint.lua` los indexa por nombre. Con TomTom
+(`## OptionalDeps`, "All Rights Reserved": solo se usa si está instalado) `TomTom:AddWaypoint(uiMapID, x 0–1, y 0–1, opts)`;
+si no, la chincheta del juego (`C_Map.SetUserWaypoint`). Nunca en combate.
+
 Seguimiento: `QuestPrereqDB.tracking["Nombre-Reino"]` (por personaje dentro del único global; la lógica de avisos está en `Core.lua`, `ns:CheckTracking`).
 
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track <nombre>`; `/qp untrack`; `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack`; `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

@@ -26,7 +26,7 @@ read_globals = {
     "UISpecialFrames",
     "TooltipDataProcessor", "Enum", "ItemRefTooltip", "NUM_CHAT_WINDOWS", "IsModifiedClick",
     "Minimap", "GameTooltip", "GetCursorPosition", "C_Texture", "IsControlKeyDown", "GetQuestDifficultyColor", "C_ClassColor",
-    "C_Item", "C_CurrencyInfo", "GetQuestLogRewardXP", "GetQuestLogRewardMoney", "GetNumQuestLogRewards",
+    "C_Item", "C_CurrencyInfo", "UiMapPoint", "C_SuperTrack", "TomTom", "GetQuestLogRewardXP", "GetQuestLogRewardMoney", "GetNumQuestLogRewards",
     "GetQuestLogRewardInfo", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo",
 }
 

@@ -247,3 +247,77 @@ function PlayerState.FormatMoney(copper)
     end
     return nil
 end
+
+---------------------------------------------------------------------------
+-- Mapas y waypoints (docs/TomTom.md)
+---------------------------------------------------------------------------
+-- En Forever hay mapas fuera de Azeroth (947), como la Isla de Zephras (2665), así que no basta con
+-- C_Map.GetMapChildrenInfo: se prueban todos los IDs (lo mismo hace HereBeDragons, con 1..3000).
+local MAP_SCAN_MAX = 5000
+local mapList = nil
+
+--- Todos los mapas del juego: { {mapID, name, mapType, parentMapID}, ... }. Se calcula una vez por sesión.
+--- C_Map.GetMapInfo(uiMapID) verificada en warcraft.wiki.gg (8.0.1+, puede no devolver nada).
+function PlayerState.GetAllMaps()
+    if mapList then return mapList end
+    mapList = {}
+    if not (C_Map and C_Map.GetMapInfo) then return mapList end
+    for id = 1, MAP_SCAN_MAX do
+        local ok, info = pcall(C_Map.GetMapInfo, id)
+        if ok and type(info) == "table" and info.name then
+            mapList[#mapList + 1] = { mapID = id, name = info.name, mapType = info.mapType,
+                                      parentMapID = info.parentMapID }
+        end
+    end
+    return mapList
+end
+
+--- ¿Está cargado el TomTom real? (su README: los falsos solo tienen AddWaypoint).
+function PlayerState.HasTomTom()
+    return type(TomTom) == "table" and type(TomTom.AddWaypoint) == "function"
+        and TomTom.IsCrazyArrowEmpty ~= nil
+end
+
+local tomtomUids = {}
+
+--- Quita los waypoints de TomTom que puso este addon.
+function PlayerState.ClearWaypoints()
+    if PlayerState.HasTomTom() and TomTom.RemoveWaypoint then
+        for _, uid in ipairs(tomtomUids) do pcall(TomTom.RemoveWaypoint, TomTom, uid) end
+    end
+    tomtomUids = {}
+end
+
+--- Pone waypoints. points = { {mapId, x, y (0–1), title}, ... }; la flecha va al primero.
+--- Con TomTom (API de su README, v4.5.0): todos los puntos. Sin TomTom: chincheta del juego en el primero
+--- (C_Map.SetUserWaypoint / UiMapPoint.CreateFromCoordinates / C_SuperTrack.SetSuperTrackedUserWaypoint,
+--- verificadas; "AllowedWhenUntainted": nunca en combate).
+--- @return "tomtom"|"native"|nil, nº de puntos puestos o motivo ("combat"|"nomap"|"noapi")
+function PlayerState.SetWaypoints(points)
+    if InCombatLockdown() then return nil, "combat" end
+    if not (points and points[1]) then return nil, "nomap" end
+    if PlayerState.HasTomTom() then
+        PlayerState.ClearWaypoints()
+        for i, p in ipairs(points) do
+            -- una tabla de opciones nueva por waypoint: TomTom escribe en ella
+            local ok, uid = pcall(TomTom.AddWaypoint, TomTom, p.mapId, p.x, p.y, {
+                title = p.title, from = "QuestPrereq", persistent = false, silent = true, crazy = i == 1,
+            })
+            if ok and uid then tomtomUids[#tomtomUids + 1] = uid end
+        end
+        return "tomtom", #tomtomUids
+    end
+    if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then
+        return nil, "noapi"
+    end
+    local p = points[1]
+    -- TODO(verificar-api): la wiki no dice el rango de x, y en UiMapPoint; se usa 0–1 (como GetMapInfoAtPosition
+    -- y el enlace |Hworldmap|, que guarda x·10000). Comprobar en el juego que la chincheta cae en su sitio.
+    if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(p.mapId) then return nil, "nomap" end
+    local ok, set = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(p.mapId, p.x, p.y))
+    if not (ok and set ~= false) then return nil, "nomap" end
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then
+        pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
+    end
+    return "native", 1
+end

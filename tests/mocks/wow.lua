@@ -117,7 +117,22 @@ function M.install(opts)
     }
     _G.C_CurrencyInfo = { GetCoinTextureString = function(copper) return tostring(copper) .. "c" end }
     _G.C_Reputation = { GetFactionDataByID = function() return nil end }
-    _G.C_Map = { GetAreaInfo = function(id) return (opts.zones or {})[id] end }
+    -- Mapas (opts.maps = { [uiMapID] = {name, mapType, parentMapID} }) y chincheta del juego
+    M.userWaypoint, M.superTracked = nil, false
+    _G.C_Map = {
+        GetAreaInfo = function(id) return (opts.zones or {})[id] end,
+        GetMapInfo = function(id)
+            local m = (opts.maps or {})[id]
+            if m then return { mapID = id, name = m.name, mapType = m.mapType, parentMapID = m.parentMapID or 0 } end
+        end,
+        CanSetUserWaypointOnMap = function(id) return (opts.maps or {})[id] ~= nil end,
+        SetUserWaypoint = function(point) M.userWaypoint = point; return true end,
+    }
+    _G.UiMapPoint = {
+        CreateFromCoordinates = function(mapID, x, y) return { uiMapID = mapID, x = x, y = y } end,
+    }
+    _G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) M.superTracked = v end }
+    _G.TomTom = nil
     -- Temporizador síncrono: el callback se ejecuta al momento (salvo que opts.deferTimers).
     M.timers = {}
     _G.C_Timer = {

@@ -53,7 +53,7 @@
 - [x] Quién da cada misión (NPC, objeto del mundo o ítem) con zona y coordenadas: sección "Se consigue de:" en los
   requisitos y una subfila por paso en "¿Qué me falta?" (`Logic/Starters.lua`, puro y testeado).
   - [x] Probado en el juego (2026-12-01): coordenadas 0–100 y nombres de zona (`C_Map.GetAreaInfo` con AreaId) correctos.
-- [ ] Waypoint TomTom. Investigado 2026-12-01:
+- [x] Waypoints (TomTom o chincheta del juego), 2026-12-02. Investigado 2026-12-01:
   - QuestieDB público: `QuestDB.startedBy(id)` = `{[1]=npcIds, [2]=objectIds, [3]=itemIds}` (siempre tabla),
     `NpcDB.name/subName/zoneID/spawns`; `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}` (coordenadas 0–100, sin confirmar).
   - Problema: las zonas son **AreaId**, y TomTom necesita **UiMapID**. QuestieDB no expone conversor público
@@ -65,7 +65,13 @@
   - [x] En el juego (2026-12-02): Forever usa los UiMapID de Classic; nombres de mapa = nombres de AreaId;
         raíces 947 Azeroth, 1463, 1464 y 2665 Isla de Zephras (zona nueva fuera de Azeroth) → índice
         probando IDs 1..5000 una vez por sesión. Decisión completa en `docs/TomTom.md`.
-  - [ ] Implementar: `/qp mapcheck` (cobertura), resolución AreaId → UiMapID y botón "Ir" (chincheta nativa).
+  - [x] Implementado: `Logic/Waypoint.lua` (índice por nombre, desempate, cobertura), `PlayerState.GetAllMaps` /
+        `SetWaypoints` (TomTom: toda la ruta del seguimiento con la flecha en el siguiente; si no, chincheta del
+        juego en el siguiente). `/qp way [nombre|ID]` (sin nada: siguiente paso del seguimiento), `/qp mapcheck`,
+        clic en las filas "Se consigue de" (Requisitos, ¿Qué falta?, Ficha) y waypoint automático al avanzar en el
+        seguimiento (`db.trackWaypoint`).
+  - [ ] Probar en el juego (**reiniciar el cliente**: fichero nuevo en el `.toc`): `/qp mapcheck`, `/qp way`
+        con y sin TomTom, clic en la ventana.
   - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura

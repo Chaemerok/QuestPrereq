@@ -106,6 +106,20 @@ end
 ---------------------------------------------------------------------------
 -- Filas de texto (panel izquierdo y pestañas Requisitos / ¿Qué falta?)
 ---------------------------------------------------------------------------
+--- Tooltip de las filas "Se consigue de": clic → waypoint.
+--- ¿Lleva la fila a un waypoint? (los ítems no tienen zona)
+local function hasWaypoint(row)
+    return row ~= nil and row.starter ~= nil and row.starter.kind ~= "item"
+end
+
+local function onStarterEnter(self)
+    local row = self.data
+    if not hasWaypoint(row) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(L["WAY_CLICK"])
+    GameTooltip:Show()
+end
+
 local function createTextRow(parent, pool, i, height, onClick, withToggle)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(height)
@@ -113,6 +127,8 @@ local function createTextRow(parent, pool, i, height, onClick, withToggle)
     b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -(i - 1) * height)
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnClick", onClick)
+    b:SetScript("OnEnter", onStarterEnter)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
@@ -165,12 +181,13 @@ local function fillTextRow(b, row, text)
     b.label:SetPoint("LEFT", b, "LEFT", labelX, 0)
     b.label:SetPoint("RIGHT", b, "RIGHT", -4, 0)
     b.label:SetText(text or "")
-    if row.questId and row.kind ~= "header" then b.highlight:Show() else b.highlight:Hide() end
+    if (row.questId and row.kind ~= "header") or hasWaypoint(row) then b.highlight:Show() else b.highlight:Hide() end
     b:Show()
 end
 
 local function onRowClick(self)
     local row = self.data
+    if hasWaypoint(row) then return ns:GoTo({ row.starter }) end
     if row and row.questId and row.kind ~= "header" then MainFrame:OpenQuest(row.questId, true) end
 end
 
@@ -344,6 +361,7 @@ end
 
 local function onDetailEnter(self)
     local row = self.data
+    if hasWaypoint(row) then return onStarterEnter(self) end
     if not (row and row.itemId) then return end
     -- GameTooltip:SetHyperlink("item:ID") verificada: vale para cualquier objeto (pide los datos si no están).
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -357,6 +375,10 @@ local function getDetailRow(dv, i)
     b = CreateFrame("Button", nil, dv.content)
     b:SetScript("OnEnter", onDetailEnter)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        local row = self.data
+        if hasWaypoint(row) then ns:GoTo({ row.starter }) end
+    end)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(ICON_SIZE, ICON_SIZE)
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

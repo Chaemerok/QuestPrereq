@@ -1,6 +1,6 @@
 # Waypoints (TomTom y flecha nativa): estudio
 
-Estado: **estudio cerrado** (2026-12-02). No hay código todavía.
+Estado: **implementado** (2026-12-02), pendiente de probar en el juego. Ver "Plan de implementación".
 
 ## Qué hace falta
 Para poner un waypoint en la zona de quien da una misión hacen falta tres cosas:

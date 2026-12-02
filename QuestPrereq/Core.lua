@@ -12,6 +12,7 @@ local DEFAULTS = {
     treeAllVariants = false,   -- árbol: mostrar también las alternativas de otra raza o clase
     listStyle = "cards",       -- lista de resultados: "cards" (tarjetas) | "compact" (una línea)
     planByZone = false,        -- "¿Qué falta?": agrupar los pasos por zona
+    trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar
     tracking = {},             -- misión seguida por personaje: { ["Nombre-Reino"] = { questId, keep, ready } }
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
@@ -269,6 +270,112 @@ local function stepLabel(step)
     return text
 end
 
+---------------------------------------------------------------------------
+-- Waypoints (Logic/Waypoint.lua; TomTom si está, si no la chincheta del juego)
+---------------------------------------------------------------------------
+local mapIndex = nil
+local function getMapIndex()
+    mapIndex = mapIndex or ns.Waypoint.BuildIndex(ns.PlayerState.GetAllMaps())
+    return mapIndex
+end
+
+--- UiMapID de una zona de QuestieDB (AreaId), o nil.
+function ns:ResolveMap(areaId)
+    return ns.Waypoint.Resolve(getMapIndex(), ns.PlayerState.GetZoneName(areaId))
+end
+
+--- Destino de waypoint de un starter (Logic/Starters.lua), o nil, motivo.
+function ns:WaypointTarget(starter)
+    return ns.Waypoint.Target(starter, function(areaId) return ns:ResolveMap(areaId) end)
+end
+
+--- Pone waypoints a una lista de starters (el primero lleva la flecha) y lo dice en el chat.
+--- quiet: no avisar si no se puede (seguimiento automático).
+function ns:GoTo(starters, quiet)
+    if InCombatLockdown() then
+        if not quiet then ns:Print(L["IN_COMBAT"]) end
+        return nil
+    end
+    local points, why = {}, nil
+    for _, s in ipairs(starters or {}) do
+        local t, reason = self:WaypointTarget(s)
+        if t then points[#points + 1] = t else why = why or reason end
+    end
+    if not points[1] then
+        if not quiet then ns:Print(L["WAY_NONE"], L["WAY_WHY_" .. (why or "nozone")]) end
+        return nil
+    end
+    local mode, n = ns.PlayerState.SetWaypoints(points)
+    if not mode then
+        if not quiet then ns:Print(L["WAY_NONE"], L["WAY_WHY_" .. tostring(n)] or tostring(n)) end
+        return nil
+    end
+    local first = points[1]
+    local where = ("%s (%.1f, %.1f)"):format(first.title or "?", first.x * 100, first.y * 100)
+    if mode == "tomtom" and n > 1 then
+        ns:Print(L["WAY_ROUTE"], n, where)
+    else
+        ns:Print(mode == "tomtom" and L["WAY_SET_TOMTOM"] or L["WAY_SET"], where)
+    end
+    return mode
+end
+
+--- Waypoint a quien da una misión.
+function ns:WayToQuest(questId)
+    local provider = ns.Provider.GetActive()
+    local quest = provider and provider:GetQuest(questId)
+    if not quest then return ns:Print(L["NOT_FOUND"], tostring(questId)) end
+    local starters = ns.Starters.Describe(quest, provider, ns.PlayerState)
+    -- primero uno con destino; si ninguno vale, GoTo dice por qué
+    for _, s in ipairs(starters) do
+        if self:WaypointTarget(s) then return self:GoTo({ s }) end
+    end
+    return self:GoTo(starters)
+end
+
+--- Seguimiento: waypoint al siguiente paso (con TomTom, toda la ruta pendiente con la flecha en el siguiente).
+function ns:WayToTracked(quiet)
+    local t = self:GetTracking()
+    if not t then
+        if not quiet then ns:Print(L["TRACK_NONE"]) end
+        return nil
+    end
+    local result = self:Evaluate(t.questId)
+    if not result then return nil end
+    local plan = self:BuildPlan(result)
+    local starters = {}
+    if plan.next and plan.next.starter then starters[1] = plan.next.starter end
+    if ns.PlayerState.HasTomTom() then
+        for _, step in ipairs(plan.steps) do
+            if not step.done and step ~= plan.next and step.starter then starters[#starters + 1] = step.starter end
+        end
+    end
+    return self:GoTo(starters, quiet)
+end
+
+--- Diagnóstico: cuántas zonas de las misiones tienen mapa (para waypoints).
+function ns:MapCheck()
+    local provider = ns.Provider.GetActive()
+    if not provider then return ns:Print(L["NO_PROVIDER"]) end
+    local maps = ns.PlayerState.GetAllMaps()
+    local seen, ids = {}, {}
+    provider:ForEachQuest(function(_, _, _, info)
+        local z = info and info.zoneId
+        if z and z > 0 and not seen[z] then seen[z] = true; ids[#ids + 1] = z end
+    end)
+    table.sort(ids)
+    local cov = ns.Waypoint.Coverage(ids, ns.PlayerState.GetZoneName, getMapIndex())
+    ns:Print(L["MAPCHECK"], #maps, cov.resolved, cov.total)
+    local MAX_SHOWN = 20
+    for i, m in ipairs(cov.missing) do
+        if i > MAX_SHOWN then
+            ns:Print(L["STARTER_MORE"], #cov.missing - MAX_SHOWN)
+            break
+        end
+        ns:Print("  %d %s", m.id, m.name or "?")
+    end
+end
+
 local function refreshWindow()
     if ns.MainFrame and ns.MainFrame.RefreshQuest then ns.MainFrame:RefreshQuest() end
 end
@@ -336,6 +443,7 @@ function ns:CheckTracking(turnedIn)
     elseif advanced and plan.next then
         ns:Print(L["TRACK_NEXT"], stepLabel(plan.next))
     end
+    if advanced and ns.db.trackWaypoint then ns:WayToTracked(true) end
     t.ready = ready
     -- pasos nuevos (p.ej. otra alternativa de un "UNA de") pasan a formar parte del seguimiento
     for id in pairs(ns.Plan.StepIds(plan)) do t.keep[id] = true end
@@ -417,6 +525,12 @@ SlashCmdList["QUESTPREREQ"] = function(input)
         return ns:SearchAndShow(rest, ns.Track)
     elseif cmd == "untrack" then
         return ns:Untrack()
+    elseif cmd == "way" then
+        if rest == "" then return ns:WayToTracked() end
+        if tonumber(rest) then return ns:WayToQuest(tonumber(rest)) end
+        return ns:SearchAndShow(rest, ns.WayToQuest)
+    elseif cmd == "mapcheck" then
+        return ns:MapCheck()
     elseif cmd == "plan" and rest ~= "" then
         if tonumber(rest) then return ns:ShowPlanById(tonumber(rest)) end
         return ns:SearchAndShow(rest, ns.ShowPlanById)

@@ -457,6 +457,113 @@ describe("Carga completa del addon (mock)", function()
         end)
     end)
 
+    describe("waypoints", function()
+        local H = require("tests.helpers")
+        local NL2 = string.char(10)
+        local function chat() return table.concat(WoW.chat, NL2) end
+
+        -- misión 500 la da Marshal (Bosque de Elwynn 42.5, 65); 501 la da alguien en una instancia
+        local function load(extra)
+            WoW.install({ level = 10, zones = { [12] = "Bosque de Elwynn" },
+                          maps = { [1429] = { name = "Bosque de Elwynn", mapType = 3, parentMapID = 1415 },
+                                   [1415] = { name = "Reinos del Este", mapType = 2, parentMapID = 947 } } })
+            _G.LibQuestieDB = H.fakeQuestieDB({
+                [500] = { name = "Con guía", startedBy = { { 601 } }, zoneOrSort = 12 },
+                [501] = { name = "En mazmorra", startedBy = { { 602 } }, zoneOrSort = 1584 },
+            }, { npcs = {
+                [601] = { name = "Marshal", zoneID = 12, spawns = { [12] = { { 42.5, 65 } } } },
+                [602] = { name = "Jefe", zoneID = 1584, spawns = { [1584] = { { -1, -1 } } } },
+            } })
+            if extra then extra() end
+            ns = WoW.loadAddon()
+            _G.LibQuestieDB = nil
+            WoW.chat = {}
+        end
+
+        it("/qp way <ID>: chincheta del juego en el mapa de la zona, con flecha", function()
+            load()
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            local p = WoW.userWaypoint
+            assert(p, "sin chincheta: " .. chat())
+            assert.are.equal(1429, p.uiMapID)
+            assert.are.equal(0.425, p.x)
+            assert.are.equal(0.65, p.y)
+            assert.is_true(WoW.superTracked)
+            assert(chat():find("Marshal (42.5, 65.0)", 1, true), chat())
+        end)
+
+        it("con TomTom usa su API (0–1, sin guardar, en silencio, con flecha)", function()
+            local added, removed = {}, 0
+            load(function()
+                _G.TomTom = {
+                    AddWaypoint = function(_, m, x, y, opts)
+                        local uid = { m, x, y, title = opts.title }
+                        added[#added + 1] = { m = m, x = x, y = y, opts = opts }
+                        return uid
+                    end,
+                    RemoveWaypoint = function() removed = removed + 1 end,
+                    IsCrazyArrowEmpty = function() return true end,
+                }
+            end)
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            _G.TomTom = nil
+            assert.are.equal(2, #added)
+            local a = added[1]
+            assert.are.equal(1429, a.m)
+            assert.are.equal(0.425, a.x)
+            assert.are.equal("QuestPrereq", a.opts.from)
+            assert.is_false(a.opts.persistent)
+            assert.is_true(a.opts.silent)
+            assert.is_true(a.opts.crazy)
+            assert.are_not.equal(added[1].opts, added[2].opts, "una tabla de opciones por waypoint")
+            assert.are.equal(1, removed, "quita el anterior antes de poner otro")
+            assert.is_nil(WoW.userWaypoint, "con TomTom no usa la chincheta del juego")
+        end)
+
+        it("sin coordenadas (instancia) lo dice y no pone nada", function()
+            load()
+            _G.SlashCmdList.QUESTPREREQ("way 501")
+            assert.is_nil(WoW.userWaypoint)
+            assert(chat():find(ns.L["WAY_WHY_nocoords"], 1, true), chat())
+        end)
+
+        it("en combate no hace nada", function()
+            load()
+            local old = _G.InCombatLockdown
+            _G.InCombatLockdown = function() return true end
+            ns:WayToQuest(500)
+            _G.InCombatLockdown = old
+            assert.is_nil(WoW.userWaypoint)
+        end)
+
+        it("/qp mapcheck cuenta las zonas con mapa", function()
+            load()
+            _G.SlashCmdList.QUESTPREREQ("mapcheck")
+            assert(chat():find(ns.L["MAPCHECK"]:format(2, 1, 2), 1, true), chat())
+            assert(chat():find("1584", 1, true), "lista la zona sin mapa: " .. chat())
+        end)
+
+        it("ventana: clic en una fila 'Se consigue de' pone el waypoint", function()
+            load()
+            ns.MainFrame:OpenQuest(500)
+            ns.MainFrame:SetTab("reqs")
+            local starterRow
+            for _, r in ipairs(ns.MainFrame:GetRows()) do if r.starter then starterRow = r end end
+            assert(starterRow, "sin fila de quién la da")
+            ns:GoTo({ starterRow.starter })
+            assert.are.equal(1429, WoW.userWaypoint.uiMapID)
+        end)
+
+        it("seguimiento: al avanzar pone el waypoint al siguiente paso", function()
+            load()
+            ns:Track(500)
+            WoW.userWaypoint = nil
+            ns:WayToTracked()
+            assert.are.equal(1429, WoW.userWaypoint.uiMapID)
+        end)
+    end)
+
     describe("wowhead", function()
         it("/qp wowhead <ID> abre la ventana con la URL lista para copiar", function()
             _G.SlashCmdList.QUESTPREREQ("wowhead 900004")

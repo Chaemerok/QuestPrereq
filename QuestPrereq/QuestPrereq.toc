@@ -6,7 +6,7 @@
 ## Version: 0.1.0-dev
 ## Category: Quests
 ## SavedVariables: QuestPrereqDB
-## OptionalDeps: QuestieDB
+## OptionalDeps: QuestieDB, TomTom
 
 Locales\enUS.lua
 Locales\esES.lua
@@ -25,6 +25,7 @@ Logic\Search.lua
 Logic\Requirements.lua
 Logic\Plan.lua
 Logic\Starters.lua
+Logic\Waypoint.lua
 
 UI\Output.lua
 UI\TreeLayout.lua
