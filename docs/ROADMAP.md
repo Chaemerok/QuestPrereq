@@ -4,7 +4,6 @@
 - [ ] Probar en el juego lo que falta (ver cada sección):
   - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
-- [ ] Resto de **Mejoras 4**: tamaño de letra.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
 - [ ] Fase 4: publicación.
 
@@ -243,7 +242,10 @@ Pendiente de aspecto:
         del setting registrado) y un botón "Abrir en las opciones del juego" (ese sí cierra la ventana).
         Icono: atlas del registro de misiones si existe; si no, el de Ingeniería.
     - [x] Probado en el juego (2026-12-02).
-  - [ ] Tamaño de letra: pendiente (hay muchas fuentes distintas; la escala ya agranda el texto).
+  - [x] Tamaño de letra (−2 a +4 puntos, `QuestPrereqDB.fontSize`) en el menú del engranaje y la página del juego:
+        textos de la ventana (los fijos se apuntan en `newText` y se rehacen con `MainFrame:ApplyFontSize`; las
+        filas lo suman al pintarse con `Theme.FontDelta`) y del panel de seguimiento.
+    - [x] Probado en el juego (2026-12-02).
 
 ## Fase 4 — Publicación
 - [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).

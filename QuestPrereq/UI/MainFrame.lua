@@ -88,14 +88,21 @@ local ICON_WOWHEAD = "Interface\\Icons\\INV_Misc_Spyglass_03"   -- icono del jue
 local ICON_WAYPOINT = "Interface\\Icons\\INV_Misc_Map_01"          -- respaldo si no está la chincheta
 local ATLAS_WAYPOINT = "Waypoint-MapPin-ChatIcon"  -- chincheta de mapa del juego (la del waypoint)
 local history = {}                       -- { {questId, tab}, ... } para el botón "<"
+local appliedFontDelta = 0               -- tamaño de letra ya aplicado a los textos fijos (ApplyFontSize)
+local scaledTitle                        -- fuente base del título del panel lateral
 local setView                            -- se define más abajo (la usa también el clic del árbol)
 
 --- FontString con la plantilla del juego y FONT_BUMP puntos más (GetFont/SetFont verificadas; sin
 --- CreateFont, que obligaría a crear un global).
+--- Se apuntan con su tamaño base para rehacerlos al cambiar el tamaño de letra (MainFrame:ApplyFontSize).
+local scaledTexts = setmetatable({}, { __mode = "k" })
 local function newText(parent, template, layer)
     local fs = parent:CreateFontString(nil, layer or "OVERLAY", template)
     local path, size, flags = fs:GetFont()
-    if path and size then fs:SetFont(path, size + FONT_BUMP, flags or "") end
+    if path and size then
+        scaledTexts[fs] = { path, size + FONT_BUMP, flags or "" }
+        fs:SetFont(path, size + FONT_BUMP + ns.Theme.FontDelta(), flags or "")
+    end
     return fs
 end
 
@@ -512,7 +519,9 @@ local function styleRightLabel(b, row)
         T.SetFont(b.label, "title", RIGHT_HEAD_BUMP - 2, b.fontPath, size + RIGHT_HEAD_BUMP, b.fontFlags)
         T.SetColor(b.label, "bandTitle")
     else
-        if b.fontPath then b.label:SetFont(b.fontPath, size + RIGHT_TEXT_BUMP, b.fontFlags or "") end
+        if b.fontPath then
+            b.label:SetFont(b.fontPath, size + RIGHT_TEXT_BUMP + T.FontDelta(), b.fontFlags or "")
+        end
         T.SetColor(b.label, "bandText")
     end
 end
@@ -1272,6 +1281,7 @@ function MainFrame:OpenQuest(questId, pushHistory, tab)
     end
     self:Render()
     self:ApplyScale()
+    self:ApplyFontSize()
     frame:Show()
 end
 
@@ -1896,7 +1906,9 @@ function MainFrame:Create()
     sideClose:SetScript("OnClick", function() MainFrame:ShowDetail(nil) end)
     sidePanel.title = newText(sidePanel, "GameFontNormalLarge")
     local tPath, tSize, tFlags = sidePanel.title:GetFont()
+    tSize = tSize and (tSize - T.FontDelta())   -- newText ya sumó el tamaño elegido; SetFont lo vuelve a sumar
     T.SetFont(sidePanel.title, "title", 0, tPath, tSize, tFlags)
+    scaledTitle = { tPath, tSize, tFlags }
     T.SetColor(sidePanel.title, "title")
     sidePanel.title:SetPoint("TOPLEFT", 10, -10)
     sidePanel.title:SetPoint("RIGHT", sideClose, "LEFT", -4, 0)
@@ -1963,6 +1975,20 @@ function MainFrame:GetFrame()
     return frame
 end
 
+--- Opciones → tamaño de letra (QuestPrereqDB.fontSize): rehace los textos fijos y vuelve a pintar las filas.
+--- En combate no: se aplica al volver a abrir la ventana.
+function MainFrame:ApplyFontSize()
+    if not frame or InCombatLockdown() then return end
+    local delta = ns.Theme.FontDelta()
+    if appliedFontDelta == delta then return end
+    appliedFontDelta = delta
+    for fs, base in pairs(scaledTexts) do fs:SetFont(base[1], base[2] + delta, base[3]) end
+    if sidePanel and scaledTitle then
+        ns.Theme.SetFont(sidePanel.title, "title", 0, scaledTitle[1], scaledTitle[2], scaledTitle[3])
+    end
+    if frame:IsShown() then self:Render() end
+end
+
 --- Opciones → escala de la ventana (QuestPrereqDB.scale). Nunca en combate: se aplica al volver a crearla/abrirla.
 function MainFrame:ApplyScale()
     if frame and not InCombatLockdown() then frame:SetScale(ns.Options.Clamp(ns.db.scale, "scale")) end
@@ -1972,5 +1998,5 @@ function MainFrame:Toggle()
     if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
     if not frame then self:Create() end
     frame:SetShown(not frame:IsShown())
-    if frame:IsShown() then self:ApplyScale(); editBox:SetFocus() end
+    if frame:IsShown() then self:ApplyScale(); self:ApplyFontSize(); editBox:SetFocus() end
 end

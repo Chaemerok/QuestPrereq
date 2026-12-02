@@ -195,6 +195,8 @@ L["OPTIONS_USE_TOMTOM_TIP"] = "Activado: flecha de TomTom (y toda la ruta de una
     .. " Si TomTom no está instalado, siempre se usa la chincheta del juego."
 L["OPTIONS_SCALE"] = "Escala de la ventana"
 L["OPTIONS_SCALE_TIP"] = "Tamaño de la ventana principal de QuestPrereq (1 = normal)."
+L["OPTIONS_FONT_SIZE"] = "Tamaño de letra"
+L["OPTIONS_FONT_SIZE_TIP"] = "Puntos de más (o de menos) en el texto de la ventana y del panel de seguimiento (0 = normal)."
 L["OPTIONS_TRACKER_SCALE"] = "Escala del panel de seguimiento"
 L["OPTIONS_TRACKER_SCALE_TIP"] = "Tamaño del panel de seguimiento en pantalla (1 = normal)."
 L["OPTIONS_TRACKER_ALPHA"] = "Opacidad del fondo del seguimiento"

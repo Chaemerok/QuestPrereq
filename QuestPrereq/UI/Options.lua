@@ -30,6 +30,7 @@ local category = nil
 local LIMITS = {
     scale = { min = 0.6, max = 1.5, step = 0.05, default = 1 },
     alpha = { min = 0, max = 1, step = 0.05, default = 0.9 },
+    font = { min = -2, max = 4, step = 1, default = 0 },   -- puntos de letra sobre los de la ventana
 }
 
 --- Número válido para la opción `kind` ("scale"|"alpha"): fuera de rango se recorta; si no es número, el de fábrica.
@@ -51,6 +52,12 @@ local DEFS = {
       apply = function(v) ns:SetUseTomTom(v) end },
     { id = "scale", tbl = db, key = "scale", kind = "scale",
       label = "OPTIONS_SCALE", tip = "OPTIONS_SCALE_TIP", variable = "QuestPrereq_Scale", apply = applyWindow },
+    { id = "fontSize", tbl = db, key = "fontSize", kind = "font",
+      label = "OPTIONS_FONT_SIZE", tip = "OPTIONS_FONT_SIZE_TIP", variable = "QuestPrereq_FontSize",
+      apply = function()
+          if ns.MainFrame then ns.MainFrame:ApplyFontSize() end
+          if ns.Tracker then ns.Tracker:Refresh() end
+      end },
     { id = "trackerScale", tbl = trackerDb, key = "scale", kind = "scale",
       label = "OPTIONS_TRACKER_SCALE", tip = "OPTIONS_TRACKER_SCALE_TIP", variable = "QuestPrereq_TrackerScale",
       apply = applyTracker },
@@ -101,6 +108,7 @@ function Options.Format(id)
     local d = DEF_BY_ID[id]
     local v = Options.Get(id)
     if d.kind == "alpha" then return ("%d%%"):format(math.floor(v * 100 + 0.5)) end
+    if d.kind == "font" then return v == 0 and "0" or ("%+d"):format(v) end
     return ("%.2f"):format(v)
 end
 

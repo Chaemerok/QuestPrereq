@@ -107,11 +107,18 @@ function Theme.FontOf(name)
     return nil
 end
 
---- Aplica la fuente `key` (Theme.FONTS) con `bump` puntos más; si no existe, deja la que tenga con el bump.
+--- Puntos de letra que el usuario suma o resta (opción "Tamaño de letra", QuestPrereqDB.fontSize).
+function Theme.FontDelta()
+    if ns.Options and ns.db then return ns.Options.Get("fontSize") end
+    return 0
+end
+
+--- Aplica la fuente `key` (Theme.FONTS) con `bump` puntos más (y el tamaño de letra elegido); si no existe,
+--- deja la que tenga con el bump.
 function Theme.SetFont(fs, key, bump, fallbackPath, fallbackSize, fallbackFlags)
     local path, size, flags = Theme.FontOf(Theme.FONTS[key] or key)
     if not path then path, size, flags = fallbackPath, fallbackSize, fallbackFlags end
-    if path and size then fs:SetFont(path, size + (bump or 0), flags or "") end
+    if path and size then fs:SetFont(path, size + (bump or 0) + Theme.FontDelta(), flags or "") end
 end
 
 function Theme.SetColor(fs, key)

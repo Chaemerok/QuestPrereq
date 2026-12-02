@@ -48,6 +48,7 @@ local function frameStub()
     f.GetFrameLevel = function() return 1 end
     f.GetFont = function(self) return "Fonts/FRIZQT__.TTF", rawget(self, "fontSize") or 12, "" end
     f.SetFont = function(self, _, size) self.fontSize = size end
+    f.SetFontObject = function(self) self.fontSize = nil end
     f.TitleText = setmetatable({}, mt)
     f.TitleText.SetText = function() end
     return f

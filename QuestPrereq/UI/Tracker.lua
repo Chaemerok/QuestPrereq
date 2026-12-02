@@ -143,6 +143,11 @@ local function render(lines)
         local w = WIDTH - 2 * PAD - indent
         local font = _G[line.kind == "title" and "GameFontNormal" or "GameFontHighlightSmall"]
         if font then b.text:SetFontObject(font) end
+        local delta = ns.Theme.FontDelta()   -- Opciones → tamaño de letra
+        if delta ~= 0 then
+            local path, size, flags = b.text:GetFont()
+            if path and size then b.text:SetFont(path, size + delta, flags or "") end
+        end
         b.text:SetWidth(w)
         b.text:SetText(line.text)
         local h = math.max(MIN_LINE_H, (b.text:GetStringHeight() or MIN_LINE_H) + 2)

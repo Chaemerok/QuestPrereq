@@ -100,7 +100,8 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin
                                desplegables): TomTom/chincheta, escala de la ventana, escala y opacidad del panel
-                               de seguimiento (Options.Clamp recorta los valores guardados); las mismas opciones
+                               de seguimiento, tamaño de letra (Theme.FontDelta; Options.Clamp recorta los
+                               valores guardados); las mismas opciones
                                en un menú propio del engranaje de la ventana (Options.CreateMenu). Toda opción
                                nueva va en DEFS y se cambia con Options.Set (así se sincronizan los dos)
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
@@ -153,6 +154,8 @@ Principios:
 - **Trampa del mock**: en `tests/mocks/wow.lua` un campo que no existe en un marco devuelve una función vacía
   (metatabla). Guardar datos propios en un marco con `false` en vez de `nil` (`b.wayPoint = ... or false`): si no,
   `if b.campo` es cierto en los tests aunque no lo sea en el juego.
+- **Tamaño de letra**: todo texto nuevo de la ventana con `newText` (MainFrame) o `Theme.SetFont`; si se pone a mano
+  con `SetFont`, sumarle `Theme.FontDelta()` o no seguirá la opción.
 - **Tema**: colores, fuentes y texturas de la ventana salen de `UI/Theme.lua` (`Theme.colors`, `Theme.status`,
   `Theme.AtlasOr`, `Theme.SetFont`). Atlas y fuentes del juego siempre con respaldo (`HasAtlas` / `_G[fuente]`).
   Sobre pergamino, texto sin sombra (`SetShadowColor(0,0,0,0)`); se emborrona.

@@ -757,7 +757,7 @@ describe("Carga completa del addon (mock)", function()
             load()
             local byVar = {}
             for _, sl in ipairs(WoW.settings.sliders) do byVar[sl.variable] = sl end
-            assert.are.equal(3, #WoW.settings.sliders)
+            assert.are.equal(4, #WoW.settings.sliders)
             assert.are.equal("number", byVar.QuestPrereq_Scale.vtype)
             assert.are.equal(ns.db.tracker, byVar.QuestPrereq_TrackerAlpha.tbl)
             assert.are.equal(1, byVar.QuestPrereq_Scale.options.label)
@@ -819,6 +819,31 @@ describe("Carga completa del addon (mock)", function()
             menu.gameButton:GetScript("OnClick")(menu.gameButton)
             assert.are.equal(42, WoW.settings.opened)
             assert.is_false(ns.MainFrame:GetFrame():IsShown())
+        end)
+
+        it("tamaño de letra: menú y página del juego; rehace los textos de la ventana", function()
+            load()
+            ns.MainFrame:OpenQuest(900004)
+            local legendText = ns.MainFrame:GetTreeTools().legend.rows[1].text
+            local before = legendText.fontSize
+            ns.Options.ToggleMenu()
+            local row = ns.Options.GetMenu().rows.fontSize
+            assert.are.equal("0", row.value:GetText())
+            row.plus:GetScript("OnClick")(row.plus)
+            row.plus:GetScript("OnClick")(row.plus)
+            assert.are.equal(2, ns.db.fontSize)
+            assert.are.equal("+2", row.value:GetText())
+            assert.are.equal(before + 2, legendText.fontSize)
+            for _ = 1, 10 do row.minus:GetScript("OnClick")(row.minus) end
+            assert.are.equal(-2, ns.db.fontSize, "tope por abajo")
+            assert.are.equal(before - 2, legendText.fontSize)
+            local slider
+            for _, sl in ipairs(WoW.settings.sliders) do
+                if sl.variable == "QuestPrereq_FontSize" then slider = sl end
+            end
+            assert(slider, "también en la página del juego")
+            slider:SetValue(0)
+            assert.are.equal(before, legendText.fontSize)
         end)
 
         it("menú propio sin la API de Settings: funciona igual", function()

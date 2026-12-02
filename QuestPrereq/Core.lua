@@ -19,6 +19,7 @@ local DEFAULTS = {
     -- panel de seguimiento (posición, plegado, oculto, escala y opacidad del fondo)
     tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false, scale = 1, alpha = 0.9 },
     scale = 1,                 -- escala de la ventana principal
+    fontSize = 0,              -- puntos de letra de más (o de menos) en la ventana y el panel de seguimiento
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
     minimap = { angle = 225, hide = false },

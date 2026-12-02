@@ -199,6 +199,8 @@ L["OPTIONS_USE_TOMTOM_TIP"] = "On: TomTom arrow (and the whole route of a tracke
     .. " If TomTom isn't installed, the game's pin is always used."
 L["OPTIONS_SCALE"] = "Window scale"
 L["OPTIONS_SCALE_TIP"] = "Size of the main QuestPrereq window (1 = normal)."
+L["OPTIONS_FONT_SIZE"] = "Text size"
+L["OPTIONS_FONT_SIZE_TIP"] = "Points added to (or taken from) the text of the window and the tracker panel (0 = normal)."
 L["OPTIONS_TRACKER_SCALE"] = "Tracker panel scale"
 L["OPTIONS_TRACKER_SCALE_TIP"] = "Size of the on-screen tracker panel (1 = normal)."
 L["OPTIONS_TRACKER_ALPHA"] = "Tracker background opacity"
