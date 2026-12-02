@@ -58,7 +58,15 @@
     `NpcDB.name/subName/zoneID/spawns`; `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}` (coordenadas 0–100, sin confirmar).
   - Problema: las zonas son **AreaId**, y TomTom necesita **UiMapID**. QuestieDB no expone conversor público
     (solo `Support.Get("ZoneDB").private.areaIdToUiMapId`, privado). API de TomTom sin verificar (repo 404).
-  - Pendiente: conversión AreaId → UiMapID y verificar la API de TomTom.
+  - Estudio 2026-12-02 en `docs/TomTom.md`: la chincheta nativa (`C_Map.SetUserWaypoint` + `C_SuperTrack`)
+    está verificada y no necesita dependencias; TomTom ("All Rights Reserved", sin repo público) solo como opcional.
+    No hay API ni contrato de QuestieDB para AreaId → UiMapID: propuesta de índice por nombre en tiempo de
+    ejecución (`C_Map.GetMapChildrenInfo` + `C_Map.GetAreaInfo`).
+  - [x] En el juego (2026-12-02): Forever usa los UiMapID de Classic; nombres de mapa = nombres de AreaId;
+        raíces 947 Azeroth, 1463, 1464 y 2665 Isla de Zephras (zona nueva fuera de Azeroth) → índice
+        probando IDs 1..5000 una vez por sesión. Decisión completa en `docs/TomTom.md`.
+  - [ ] Implementar: `/qp mapcheck` (cobertura), resolución AreaId → UiMapID y botón "Ir" (chincheta nativa).
+  - [ ] Leer `TomTom.lua` de una copia instalada para confirmar `AddWaypoint`/`RemoveWaypoint`.
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
   (WoW no deja escribir en el portapapeles) para copiarla con Ctrl+C.
