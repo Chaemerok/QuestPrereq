@@ -18,7 +18,7 @@ globals = {
 read_globals = {
     "bit", "strtrim", "wipe", "tinsert",
     "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME",
-    "UnitLevel", "UnitRace", "UnitClass", "UnitFactionGroup",
+    "UnitLevel", "UnitRace", "UnitClass", "UnitFactionGroup", "UnitName", "GetRealmName",
     "GetLocale", "InCombatLockdown",
     "GetProfessions", "GetProfessionInfo", "GetClassInfo",
     "C_QuestLog", "C_Reputation", "C_AddOns", "C_Timer", "C_Map",

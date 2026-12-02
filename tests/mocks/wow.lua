@@ -80,6 +80,8 @@ function M.install(opts)
     _G.UnitRace = function() return "Humano", "Human", 1 end
     _G.UnitClass = function() return "Guerrero", "WARRIOR", opts.classId or 1 end
     _G.UnitFactionGroup = function() return "Alliance", "Alianza" end
+    _G.UnitName = function() return opts.charName or "Tester" end
+    _G.GetRealmName = function() return "Reino" end
     local classInfo = { [1] = { "Guerrero", "WARRIOR" }, [7] = { "Chamán", "SHAMAN" } }
     _G.GetClassInfo = function(id)
         local c = classInfo[id]
@@ -92,6 +94,8 @@ function M.install(opts)
     }
     local completed = {}
     for _, id in ipairs(opts.completed or {}) do completed[id] = true end
+    -- M.complete(id): marca una misión como completada (simula entregarla)
+    function M.complete(id) completed[id] = true end
     _G.C_QuestLog = {
         IsQuestFlaggedCompleted = function(id) return completed[id] == true end,
         GetLogIndexForQuestID = function() return nil end,
@@ -164,6 +168,14 @@ function M.install(opts)
             table.insert(M.tooltipPostCalls[kind], fn)
         end,
     }
+end
+
+--- Dispara un evento en todos los frames que lo tengan registrado.
+function M.fire(event, ...)
+    for _, f in ipairs(M.frames) do
+        local onEvent = f.scripts.OnEvent
+        if onEvent and f.events[event] then onEvent(f, event, ...) end
+    end
 end
 
 --- Carga el addon siguiendo el orden del .toc y dispara los eventos de arranque.

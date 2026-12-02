@@ -98,6 +98,112 @@ describe("Plan", function()
     end)
 end)
 
+describe("Plan: bloqueos, seguimiento y zonas", function()
+    local ns
+    local quests = {
+        [1] = { id = 1, name = "A", minLevel = 1 },
+        [2] = { id = 2, name = "B", minLevel = 20, preAll = { 1 }, skill = { id = 164, value = 75 } },
+        [3] = { id = 3, name = "Target", minLevel = 22, preAll = { 2 }, repMin = { factionId = 72, value = 3000 } },
+        -- "UNA de" con seguimiento
+        [10] = { id = 10, name = "AltA" },
+        [11] = { id = 11, name = "AltB" },
+        [12] = { id = 12, name = "Elige", preAny = { 10, 11 } },
+        -- zonas: 21 (zona 1) → 22 (zona 2) y 23 (zona 1) independientes; 24 necesita las tres
+        [21] = { id = 21, name = "Z1a", starters = { npcs = { 501 } } },
+        [22] = { id = 22, name = "Z2", starters = { npcs = { 502 } } },
+        [23] = { id = 23, name = "Z1b", starters = { npcs = { 501 } } },
+        [25] = { id = 25, name = "Z2b", preAll = { 22 }, starters = { npcs = { 502 } } },
+        [24] = { id = 24, name = "Fin", preAll = { 21, 22, 23, 25 }, starters = { npcs = { 501 } } },
+        [30] = { id = 30, name = "Clase", classes = 2 },  -- solo paladín
+    }
+    local provider = H.fakeProvider(quests)
+    local npcs = { [501] = { name = "Uno", zoneId = 1 }, [502] = { name = "Dos", zoneId = 2 } }
+    function provider:GetNpc(id) return npcs[id] end
+
+    setup(function()
+        ns = H.load({ "Logic/Requirements.lua", "Logic/Plan.lua", "Logic/Starters.lua" })
+    end)
+
+    local function plan(id, opts, buildOpts)
+        local player = H.fakePlayer(opts)
+        local result = ns.Requirements.Evaluate(quests[id], player, provider)
+        return ns.Plan.Build(result, provider, player, buildOpts)
+    end
+
+    local function ids(steps)
+        local out = {}
+        for i, s in ipairs(steps) do out[i] = s.id end
+        return table.concat(out, ",")
+    end
+
+    it("bloqueos de la objetivo con cuánto falta (nivel y reputación)", function()
+        local p = plan(3, { level = 18, reps = { [72] = 1000 }, skills = { [164] = 80 } })
+        local byKind = {}
+        for _, b in ipairs(p.blockers) do byKind[b.kind] = b end
+        assert.are.equal(4, byKind.level.missing)
+        assert.are.equal(2000, byKind.repMin.missing)
+        assert.is_nil(p.impossible)
+    end)
+
+    it("bloqueos de cada paso intermedio (nivel y profesión del paso 2)", function()
+        local p = plan(3, { level = 18, skills = { [164] = 50 } })
+        local step2 = p.steps[2]
+        assert.are.equal(2, step2.id)
+        local kinds = {}
+        for _, b in ipairs(step2.blockers) do kinds[b.kind] = b.missing end
+        assert.are.equal(2, kinds.level)
+        assert.are.equal(25, kinds.skill)
+        assert.is_nil(p.steps[1].blockers)
+    end)
+
+    it("raza/clase/facción que no permiten la misión: imposible", function()
+        local p = plan(30, { class = 1 })
+        assert.is_true(p.impossible)
+        assert.is_true(p.blockers[1].permanent)
+    end)
+
+    it("siguiente paso: el primero con sus requisitos hechos", function()
+        local p = plan(3, { level = 30, skills = { [164] = 80 } })
+        assert.are.equal(1, p.next.id)
+        p = plan(3, { level = 30, skills = { [164] = 80 }, completed = { 1 } })
+        assert.are.equal(2, p.next.id)
+    end)
+
+    it("seguimiento: los pasos guardados se conservan marcados como hechos", function()
+        local first = plan(3, { level = 30 })
+        local keep = ns.Plan.StepIds(first)
+        local p = plan(3, { level = 30, completed = { 1 } }, { keep = keep })
+        assert.are.equal("1,2,3", ids(p.steps))
+        assert.is_true(p.steps[1].done)
+        assert.is_nil(p.steps[2].done)
+        assert.are.equal(2, p.next.id)
+        local done, total = ns.Plan.Progress(p)
+        assert.are.equal(1, done)
+        assert.are.equal(3, total)
+        -- sin keep el paso hecho desaparece (comportamiento normal)
+        assert.are.equal("2,3", ids(plan(3, { level = 30, completed = { 1 } }).steps))
+    end)
+
+    it("seguimiento en 'UNA de': se mantiene la alternativa elegida aunque esté hecha", function()
+        local keep = ns.Plan.StepIds(plan(12, {}))   -- elige 10 (empate → menor ID)
+        assert.is_true(keep[10])
+        local p = plan(12, { completed = { 10 } }, { keep = keep })
+        assert.are.equal("10,12", ids(p.steps))
+        assert.is_true(p.steps[1].done)
+        -- si la cumple con la OTRA alternativa, la guardada no se queda como pendiente
+        assert.are.equal("12", ids(plan(12, { completed = { 11 } }, { keep = keep }).steps))
+    end)
+
+    it("agrupar por zona sin romper el orden de requisitos", function()
+        local p = plan(24, {})
+        assert.are.equal("21,22,23,25,24", ids(p.steps))
+        local byZone = ns.Plan.OrderByZone(p.steps)
+        -- 21 (z1) → 23 (z1) → 22 (z2) → 25 (z2, necesita 22) → 24 (z1, necesita todo)
+        assert.are.equal("21,23,22,25,24", ids(byZone))
+        assert.are.equal("21,22,23,25,24", ids(p.steps)) -- no modifica el original
+    end)
+end)
+
 describe("Output.PlanRows", function()
     local ns
     local quests = {
@@ -114,8 +220,9 @@ describe("Output.PlanRows", function()
     end)
 
     local function rows(id, opts)
-        local result = ns.Requirements.Evaluate(quests[id], H.fakePlayer(opts), provider)
-        return ns.Output.PlanRows(result, ns.Plan.Build(result, provider))
+        local player = H.fakePlayer(opts)
+        local result = ns.Requirements.Evaluate(quests[id], player, provider)
+        return ns.Output.PlanRows(result, ns.Plan.Build(result, provider, player))
     end
 
     local function text(rs)
@@ -131,7 +238,7 @@ describe("Output.PlanRows", function()
         assert(all:find("2. B [2]", 1, true), all)
         assert(all:find(ns.L["PLAN_CHOICE"]:format(2), 1, true), all)
         assert(all:find("3. Target [3]", 1, true), all)
-        assert(all:find(ns.L["PLAN_ALSO"], 1, true), all)
+        assert(all:find(ns.L["PLAN_BLOCKERS"], 1, true), all)
         assert(all:find("Skill", 1, true), all)
         assert(all:find("Level 6", 1, true), all)
     end)
@@ -143,6 +250,34 @@ describe("Output.PlanRows", function()
             if r.questId == 2 then found = true end
         end
         assert.is_true(found)
+    end)
+
+    it("marca el siguiente paso y los bloqueos de cada paso con cuánto falta", function()
+        local all = text(rows(3, { level = 1 }))
+        assert(all:find("A [1] (" .. ns.L["PLAN_LEVEL"]:format(2) .. ") |cff00ff00" .. ns.L["PLAN_NEXT"], 1, true), all)
+        assert(all:find(ns.L["PLAN_MISSING"]:format(1), 1, true), all)   -- paso A: nivel 2, tienes 1
+        assert(all:find(ns.L["PLAN_MISSING"]:format(5), 1, true), all)   -- objetivo: nivel 6
+    end)
+
+    it("pasos hechos (seguimiento) en gris y agrupación por zona", function()
+        local player = H.fakePlayer({ level = 1, completed = { 1 } })
+        local result = ns.Requirements.Evaluate(quests[3], player, provider)
+        local p = ns.Plan.Build(result, provider, player, { keep = { [1] = true, [2] = true, [3] = true } })
+        local rs = ns.Output.PlanRows(result, p, { tracking = true, byZone = true })
+        local all = text(rs)
+        assert(all:find(ns.L["PLAN_TRACKING"]:format(1, 3), 1, true), all)
+        assert(all:find("|cff8080801. A [1]|r", 1, true), all)
+        assert(all:find(ns.L["PLAN_ZONE_UNKNOWN"], 1, true), all)
+    end)
+
+    it("raza o clase que no lo permite: lo dice y no lista pasos", function()
+        local q = { [60] = { id = 60, name = "Pala", classes = 2, preAll = { 1 } }, [1] = quests[1] }
+        local pr = H.fakeProvider(q)
+        local player = H.fakePlayer({ class = 1 })
+        local r = ns.Requirements.Evaluate(q[60], player, pr)
+        local all = text(ns.Output.PlanRows(r, ns.Plan.Build(r, pr, player)))
+        assert(all:find(ns.L["PLAN_IMPOSSIBLE"], 1, true), all)
+        assert.is_nil(all:find(ns.L["PLAN_STEPS"], 1, true))
     end)
 
     it("ya completada / bloqueada / nada pendiente", function()

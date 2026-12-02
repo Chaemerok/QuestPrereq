@@ -236,6 +236,11 @@ local function computeChecks(quest, player, provider)
     return checks, all(states)
 end
 
+--- Comprobaciones de una misión sin construir su árbol (las usa Plan para los bloqueos de cada paso).
+function Requirements.Checks(quest, player, provider)
+    return (computeChecks(quest, player, provider))
+end
+
 --- ¿Lo permiten raza y clase? false solo si alguna de las dos falla con seguridad.
 local function allowedFor(checks)
     for _, c in ipairs(checks) do

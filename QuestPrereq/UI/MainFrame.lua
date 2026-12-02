@@ -72,7 +72,7 @@ local leftPanel, rightPanel, splitter
 local leftW, rightW = 280, 530 -- se recalculan en applyLayout()
 local titleText, subtitleText, backButton, linkButton, copyBox
 local tabButtons = {}
-local rowScroll, rowContent, treeScroll, treeContent, treeCanvas, treeHint, treeTools
+local rowScroll, rowContent, treeScroll, treeContent, treeCanvas, treeHint, treeTools, planTools
 local listPool, rowPool, nodePool, linePool, cardPool = {}, {}, {}, {}, {}
 local styleButton
 local searchTimer
@@ -314,7 +314,8 @@ function MainFrame:GetRows()
     if not view then return {} end
     if currentTab == "plan" then
         view.plan = view.plan or ns:BuildPlan(view.result)
-        return ns.Output.PlanRows(view.result, view.plan)
+        return ns.Output.PlanRows(view.result, view.plan,
+            { byZone = ns.db.planByZone == true, tracking = ns:IsTracking(view.questId) })
     end
     return ns.Output.ToRows(view.result, view.expanded)
 end
@@ -789,6 +790,13 @@ function MainFrame:Render()
     treeScroll:SetShown(showTree)
     treeHint:SetShown(showTree)
     treeTools:SetShown(showTree)
+    local showPlan = view ~= nil and currentTab == "plan"
+    planTools:SetShown(showPlan)
+    if showPlan then
+        planTools.track:SetText(ns:IsTracking(view.questId) and L["PLAN_UNTRACK"] or L["PLAN_TRACK"])
+        planTools.zone:SetText(ns.db.planByZone and L["PLAN_BY_ORDER"] or L["PLAN_BY_ZONE"])
+        if view.result.alreadyDone then planTools.track:Disable() else planTools.track:Enable() end
+    end
     if view then
         if showTree then
             renderTree()
@@ -860,6 +868,30 @@ end
 
 function MainFrame:GetTab()
     return currentTab
+end
+
+--- Vuelve a evaluar la misión abierta (tras entregar/aceptar misiones), sin cambiar de pestaña.
+function MainFrame:RefreshQuest()
+    if not (frame and frame:IsShown() and view) or InCombatLockdown() then return end
+    local result = ns:Evaluate(view.questId)
+    if not result then return end
+    view.result, view.plan, view.layout = result, nil, nil
+    matchState.cards = nil
+    self:Render()
+end
+
+--- "¿Qué falta?": seguir / dejar de seguir la misión abierta.
+function MainFrame:ToggleTrack()
+    if not view then return end
+    if ns:IsTracking(view.questId) then ns:Untrack() else ns:Track(view.questId) end
+    view.plan = nil
+    self:Render()
+end
+
+--- "¿Qué falta?": agrupar los pasos por zona u orden sugerido.
+function MainFrame:TogglePlanByZone()
+    ns.db.planByZone = not ns.db.planByZone
+    self:Render()
 end
 
 --- Compatibilidad: "¿Qué falta?" de la misión actual.
@@ -1227,6 +1259,18 @@ function MainFrame:Create()
     treeTools.variants:SetScript("OnClick", function() toggleTreeOption("treeAllVariants") end)
     treeTools.route:SetParent(treeTools)
     treeTools.variants:SetParent(treeTools)
+
+    -- Herramientas de "¿Qué falta?" (abajo a la derecha): seguir la misión y agrupar por zona.
+    planTools = CreateFrame("Frame", nil, right)
+    planTools:SetAllPoints(rowScroll)
+    planTools:EnableMouse(false)
+    planTools.track = createButton(planTools, "", 130)
+    planTools.track:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -8, 8)
+    planTools.track:SetScript("OnClick", function() MainFrame:ToggleTrack() end)
+    planTools.zone = createButton(planTools, "", 140)
+    planTools.zone:SetPoint("RIGHT", planTools.track, "LEFT", -4, 0)
+    planTools.zone:SetScript("OnClick", function() MainFrame:TogglePlanByZone() end)
+    planTools:Hide()
 
     -- Panel lateral del árbol: ficha de la caja pulsada con el botón derecho (a la izquierda del zoom).
     sidePanel = CreateFrame("Frame", nil, right, "BackdropTemplate")

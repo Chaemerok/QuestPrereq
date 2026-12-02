@@ -240,8 +240,19 @@ function Output.ToRows(result, expanded)
     return rows
 end
 
---- "¿Qué me falta?": filas del plan (Logic/Plan.lua) + requisitos que no son misiones y fallan.
-function Output.PlanRows(result, plan)
+--- Bloqueo (Plan.Blockers) en texto: el requisito y, si se sabe, cuánto falta.
+local function describeBlocker(b)
+    local text = describeCheck(b)
+    if b.missing and b.missing > 0 then text = text .. " |cffff8040(" .. L["PLAN_MISSING"]:format(b.missing) .. ")|r" end
+    return text
+end
+
+local GREY = "|cff808080%s|r"
+
+--- "¿Qué me falta?": filas del plan (Logic/Plan.lua).
+--- opts = { byZone = bool (agrupar por zona), tracking = bool (la misión se está siguiendo) }
+function Output.PlanRows(result, plan, opts)
+    opts = opts or {}
     local q = result.quest
     local rows = {
         { kind = "header", depth = 0, state = NO_ICON,
@@ -249,40 +260,80 @@ function Output.PlanRows(result, plan)
     }
     local function add(row) rows[#rows + 1] = row end
 
+    if opts.tracking and not plan.done then
+        local done, total = ns.Plan.Progress(plan)
+        add({ kind = "status", depth = 0, state = NO_ICON,
+              text = "|cff33ff99" .. L["PLAN_TRACKING"]:format(done, total) .. "|r" })
+    end
+
     if plan.done then
         add({ kind = "status", depth = 0, state = true, text = L["ALREADY_DONE"] })
         return rows
     elseif plan.blocked then
         add({ kind = "status", depth = 0, state = false, text = L["PLAN_BLOCKED"] })
         return rows
-    elseif result.status == true then
+    end
+
+    if #plan.blockers > 0 then
+        add({ kind = "group", depth = 0, state = NO_ICON, text = L["PLAN_BLOCKERS"] })
+        for _, b in ipairs(plan.blockers) do
+            add({ kind = "check", depth = 1, state = b.ok, text = describeBlocker(b), check = b })
+        end
+    end
+    if plan.impossible then
+        add({ kind = "status", depth = 0, state = false, text = L["PLAN_IMPOSSIBLE"] })
+        return rows
+    end
+
+    local anyDone = false
+    for _, step in ipairs(plan.steps) do if step.done then anyDone = true end end
+    if result.status == true and not anyDone then
         add({ kind = "verdict", depth = 0, state = true, color = "ff00ff00", text = L["CAN_ACCEPT"] })
         return rows
     end
 
-    add({ kind = "group", depth = 0, state = NO_ICON, text = L["PLAN_STEPS"] })
-    for i, step in ipairs(plan.steps) do
+    local steps = plan.steps
+    if opts.byZone then steps = ns.Plan.OrderByZone(plan.steps) end
+    add({ kind = "group", depth = 0, state = NO_ICON, text = opts.byZone and L["PLAN_STEPS_ZONE"] or L["PLAN_STEPS"] })
+    local zone
+    for i, step in ipairs(steps) do
+        if opts.byZone then
+            local s = step.starter
+            local key = s and s.zoneId or false
+            if i == 1 or key ~= zone then
+                zone = key
+                local name = s and s.zoneId and (s.zoneName or ("#" .. tostring(s.zoneId))) or L["PLAN_ZONE_UNKNOWN"]
+                add({ kind = "zone", depth = 0, state = NO_ICON, text = "|cffffd100" .. name .. "|r" })
+            end
+        end
         local text = ("%d. %s"):format(i, questLabel(step.name, step.id))
-        if step.minLevel and step.minLevel > 1 then text = text .. " (" .. L["PLAN_LEVEL"]:format(step.minLevel) .. ")" end
-        if step.alternatives then text = text .. " (" .. L["PLAN_CHOICE"]:format(step.alternatives) .. ")" end
-        if step.inLog then text = text .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
-        if step.unknown then text = text .. " " .. L["CHAIN_NO_DATA"] end
-        add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text })
-        if step.starter then
-            add({ kind = "starter", depth = 2, state = NO_ICON, text = describeStarter(step.starter),
-                  starter = step.starter })
+        if step.done then
+            text = Output.StatusIcon("done") .. " " .. GREY:format(text)
+        else
+            if step.status then text = Output.StatusIcon(step.status) .. " " .. text end
+            if step.minLevel and step.minLevel > 1 then text = text .. " (" .. L["PLAN_LEVEL"]:format(step.minLevel) .. ")" end
+            if step.alternatives then text = text .. " (" .. L["PLAN_CHOICE"]:format(step.alternatives) .. ")" end
+            if step.inLog then text = text .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
+            if step.unknown then text = text .. " " .. L["CHAIN_NO_DATA"] end
+            if plan.next == step then text = text .. " |cff00ff00" .. L["PLAN_NEXT"] .. "|r" end
+        end
+        add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text, done = step.done })
+        if not step.done then
+            if step.starter then
+                add({ kind = "starter", depth = 2, state = NO_ICON, text = describeStarter(step.starter),
+                      starter = step.starter })
+            end
+            -- los bloqueos de la objetivo ya salen arriba
+            if not step.target then
+                for _, b in ipairs(step.blockers or {}) do
+                    add({ kind = "check", depth = 2, state = b.ok, text = describeBlocker(b), check = b })
+                end
+            end
         end
     end
 
-    local also = {}
-    for _, c in ipairs(result.checks) do
-        if c.ok ~= true and c.kind ~= "preAll" and c.kind ~= "preAny" and c.kind ~= "exclusive" then
-            also[#also + 1] = { kind = "check", depth = 1, state = c.ok, text = describeCheck(c), check = c }
-        end
-    end
-    if #also > 0 then
-        add({ kind = "group", depth = 0, state = NO_ICON, text = L["PLAN_ALSO"] })
-        for _, row in ipairs(also) do add(row) end
+    if result.status == true then
+        add({ kind = "verdict", depth = 0, state = true, color = "ff00ff00", text = L["CAN_ACCEPT"] })
     end
     if plan.unknown then
         add({ kind = "verdict", depth = 0, state = nil, color = "ffffff00", text = L["PLAN_UNKNOWN"] })

@@ -29,6 +29,16 @@ function PlayerState.GetFaction()
     return (UnitFactionGroup("player")) -- "Alliance" | "Horde" | "Neutral"
 end
 
+--- Clave del personaje ("Nombre-Reino") para guardar datos por personaje dentro de QuestPrereqDB
+--- (así no hace falta otro global de SavedVariablesPerCharacter). UnitName y GetRealmName verificadas
+--- en warcraft.wiki.gg (mainline). nil si el nombre aún no está disponible.
+function PlayerState.GetCharacterKey()
+    local name = UnitName and UnitName("player")
+    if not name or name == "" then return nil end
+    local realm = GetRealmName and GetRealmName()
+    return name .. "-" .. (realm or "?")
+end
+
 function PlayerState.IsQuestCompleted(questId)
     if C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted then
         return C_QuestLog.IsQuestFlaggedCompleted(questId) and true or false

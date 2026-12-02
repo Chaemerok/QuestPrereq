@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Siguiente
-- [ ] **Planner** (propuestas pendientes de elegir; ver "Mejoras 2").
+- [ ] Probar en el juego el **Planner** (ver "Mejoras 2"): seguimiento al entregar/aceptar, agrupar por zona, bloqueos.
 - [ ] **Aspecto** (ver "Mejoras 4").
 - [ ] Icono propio del botón del minimapa.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
@@ -93,8 +93,17 @@
   - líneas largas con puntos intermedios por fila (no atraviesan cajas);
   - reducción de cruces por baricentro y centrado sin solapes;
   - modo "Solo ruta sugerida" (la alternativa que elige `Plan`).
-- [ ] Planner. Propuestas (pendiente de elegir): 1) pasos accionables con lista que se marca sola,
-  2) agrupar por zona, 3) avisar de bloqueos que no son misiones (nivel, profesión, reputación), 4) seguimiento.
+- [x] Planner (las cuatro propuestas, 2026-12-02; `Logic/Plan.lua`, puro y testeado):
+  - [x] Bloqueos que no son misiones con cuánto falta ("te faltan 4"), arriba del plan y en cada paso
+        intermedio (`Plan.Blockers`, `Requirements.Checks`); raza/clase/facción → "este personaje no puede".
+  - [x] Paso siguiente marcado ("<< siguiente"): el primero con sus previas hechas, mejor si ya se puede aceptar.
+  - [x] Agrupar por zona sin romper el orden de requisitos (`Plan.OrderByZone`, botón y `db.planByZone`).
+  - [x] Seguimiento por personaje (`db.tracking["Nombre-Reino"]`): botón "Seguir", `/qp track [nombre|ID]`,
+        `/qp untrack`. Los pasos hechos se quedan tachados en la lista (`opts.keep`). Al entregar una misión
+        avisa en el chat del paso, del siguiente, de cuándo ya se puede aceptar la objetivo y del final.
+        Eventos QUEST_TURNED_IN / QUEST_ACCEPTED / QUEST_REMOVED (comprobación 1 s después; en combate espera
+        a PLAYER_REGEN_ENABLED). La ventana abierta se repinta sin cambiar de pestaña.
+  - [ ] Probado en el juego.
 - [x] Lista de resultados con tarjetas (botón "Lista/Tarjetas", se guarda en `listStyle`):
   icono de estado + nombre · nivel con color de dificultad (`GetQuestDifficultyColor`) y "desde N" en rojo si no
   llegas · zona, clase (con su color) si es de clase, nº de previas pendientes (`Requirements.PendingPrereqs`) y

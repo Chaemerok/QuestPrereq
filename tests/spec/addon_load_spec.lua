@@ -372,6 +372,91 @@ describe("Carga completa del addon (mock)", function()
         end)
     end)
 
+    describe("seguimiento", function()
+        local NL = string.char(10)
+        local function chat() return table.concat(WoW.chat, NL) end
+
+        before_each(function()
+            WoW.install({ level = 10 })
+            ns = WoW.loadAddon()
+            WoW.chat = {}
+        end)
+
+        it("/qp track: avisa de cada paso, de cuándo se puede aceptar y del final", function()
+            _G.SlashCmdList.QUESTPREREQ("track 900004")
+            assert(chat():find("(3 ", 1, true) or chat():find("3 pasos", 1, true), chat())
+            assert.are.equal(900004, ns:GetTracking().questId)
+            assert(ns.db.tracking["Tester-Reino"], "se guarda por personaje")
+
+            WoW.chat = {}
+            WoW.complete(900001)
+            WoW.fire("QUEST_TURNED_IN", 900001, 0, 0)
+            assert(chat():find(ns.L["TRACK_STEP_DONE"]:format("|cffffd100Ejemplo: El comienzo|r [900001]", 1, 3), 1, true), chat())
+            assert(chat():find("900002", 1, true), "anuncia el siguiente paso: " .. chat())
+
+            WoW.chat = {}
+            WoW.complete(900002)
+            WoW.fire("QUEST_TURNED_IN", 900002, 0, 0)
+            assert(chat():find(ns.L["TRACK_READY"]:sub(1, 10), 1, true), chat())
+
+            WoW.chat = {}
+            WoW.complete(900004)
+            WoW.fire("QUEST_TURNED_IN", 900004, 0, 0)
+            assert(chat():find(ns.L["TRACK_TARGET_DONE"]:sub(1, 10), 1, true), chat())
+            assert.is_nil(ns:GetTracking())
+        end)
+
+        it("en combate espera a PLAYER_REGEN_ENABLED", function()
+            ns:Track(900004)
+            WoW.chat = {}
+            local old = _G.InCombatLockdown
+            _G.InCombatLockdown = function() return true end
+            WoW.complete(900001)
+            WoW.fire("QUEST_TURNED_IN", 900001, 0, 0)
+            assert.are.equal(0, #WoW.chat)
+            _G.InCombatLockdown = old
+            WoW.fire("PLAYER_REGEN_ENABLED")
+            assert(chat():find("900001", 1, true), chat())
+        end)
+
+        it("/qp untrack y /qp track sin argumentos", function()
+            _G.SlashCmdList.QUESTPREREQ("track")
+            assert(chat():find(ns.L["TRACK_NONE"], 1, true), chat())
+            ns:Track(900004)
+            WoW.chat = {}
+            _G.SlashCmdList.QUESTPREREQ("track")
+            assert(chat():find("0/3", 1, true), chat())
+            _G.SlashCmdList.QUESTPREREQ("untrack")
+            assert.is_nil(ns:GetTracking())
+        end)
+
+        it("ventana: 'Seguir' muestra el progreso y los pasos hechos se tachan solos", function()
+            ns.MainFrame:OpenQuest(900004)
+            ns.MainFrame:SetTab("plan")
+            ns.MainFrame:ToggleTrack()
+            assert.is_true(ns:IsTracking(900004))
+            WoW.complete(900001)
+            WoW.fire("QUEST_TURNED_IN", 900001, 0, 0)
+            local rows = ns.MainFrame:GetRows()
+            local text = {}
+            for _, r in ipairs(rows) do text[#text + 1] = r.text end
+            text = table.concat(text, NL)
+            assert(text:find(ns.L["PLAN_TRACKING"]:format(1, 3), 1, true), text)
+            local doneRow
+            for _, r in ipairs(rows) do if r.questId == 900001 then doneRow = r end end
+            assert(doneRow and doneRow.done, "el paso entregado sigue en la lista, marcado")
+            assert.are.equal("plan", ns.MainFrame:GetTab(), "no cambia de pestaña al refrescar")
+
+            ns.MainFrame:TogglePlanByZone()
+            rows = ns.MainFrame:GetRows()
+            local found = false
+            for _, r in ipairs(rows) do if r.text == ns.L["PLAN_STEPS_ZONE"] then found = true end end
+            assert.is_true(found)
+            ns.MainFrame:ToggleTrack()
+            assert.is_false(ns:IsTracking(900004))
+        end)
+    end)
+
     describe("wowhead", function()
         it("/qp wowhead <ID> abre la ventana con la URL lista para copiar", function()
             _G.SlashCmdList.QUESTPREREQ("wowhead 900004")
