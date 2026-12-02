@@ -61,6 +61,9 @@ Theme.status = {
 Theme.ICONS = {
     zoomIn = "UI-HUD-Minimap-Zoom-In",
     zoomOut = "UI-HUD-Minimap-Zoom-Out",
+    -- engranaje de las opciones: el primer atlas que exista; si no, el icono de Ingeniería (siempre existe)
+    gear = { "questlog-icon-setting", "OptionsIcon-Brown" },
+    gearFallback = "Interface\\Icons\\Trade_Engineering",
 }
 
 Theme.ATLAS = {

@@ -10,6 +10,7 @@ paso está en el registro, sus objetivos y a quién se entrega.
     el título → dejar de seguir.
   - Clic en una línea de "quién da / a quién se entrega" → waypoint (ns:GoTo).
   - Se arrastra por la cabecera (posición en QuestPrereqDB.tracker), "−" lo pliega y "x" lo oculta (/qp tracker).
+  - Escala y opacidad del fondo: Opciones → AddOns → QuestPrereq (QuestPrereqDB.tracker.scale/alpha, ApplyLook).
 
 Los datos salen de Logic/Tracking.lua (Tracking.View) y las líneas de Output.TrackerLines (puros, testeados);
 aquí solo se pinta. Se rehace al cambiar el registro de misiones (UNIT_QUEST_LOG_CHANGED "player", agrupado
@@ -171,6 +172,7 @@ function Tracker:Refresh()
         return
     end
     self:Create()
+    self:ApplyLook()
     render(lastLines)
     frame:Show()
 end
@@ -183,6 +185,23 @@ local function scheduleRefresh()
         pending = false
         Tracker:Refresh()
     end)
+end
+
+--- Opciones → escala y opacidad del fondo (QuestPrereqDB.tracker.scale/alpha). En combate se deja pendiente.
+function Tracker:ApplyLook()
+    if not frame then return end
+    if InCombatLockdown() then dirty = true; return end
+    local s = settings()
+    local bg, border = ns.Theme.colors.panelBg, ns.Theme.colors.panelBorder
+    local a = ns.Options.Clamp(s.alpha, "alpha")
+    frame:SetScale(ns.Options.Clamp(s.scale, "scale"))
+    frame:SetBackdropColor(bg[1], bg[2], bg[3], a)
+    -- el borde se apaga con el fondo, pero sin desaparecer del todo (se ve dónde arrastrar)
+    frame:SetBackdropBorderColor(border[1], border[2], border[3], math.max(0.25, math.min(border[4] or 1, a)))
+end
+
+function Tracker:GetFrame()
+    return frame
 end
 
 function Tracker:IsShown()

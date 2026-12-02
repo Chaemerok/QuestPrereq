@@ -15,7 +15,9 @@ local DEFAULTS = {
     trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar
     useTomTom = true,          -- waypoints con TomTom si está instalado (false: siempre la chincheta del juego)
     tracking = {},             -- misiones seguidas por personaje: { ["Nombre-Reino"] = { list = { {questId, keep, ready} } } }
-    tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false }, -- panel de seguimiento
+    -- panel de seguimiento (posición, plegado, oculto, escala y opacidad del fondo)
+    tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false, scale = 1, alpha = 0.9 },
+    scale = 1,                 -- escala de la ventana principal
     maxResults = 8,
     window = { point = "CENTER", x = 0, y = 0, width = 840, height = 540, split = 280 },
     minimap = { angle = 225, hide = false },
@@ -462,6 +464,13 @@ function ns:UseTomTom()
 end
 
 --- Cambia entre TomTom y la chincheta del juego (opción del panel y /qp waymode).
+--- /qp opciones y el engranaje de la ventana: abre la página en Opciones → AddOns.
+function ns:OpenOptions()
+    if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
+    if not (ns.Options and ns.Options.Open()) then return ns:Print(L["OPTIONS_UNAVAILABLE"]) end
+    return true
+end
+
 function ns:SetUseTomTom(value)
     ns.db.useTomTom = value and true or false
     if not ns.db.useTomTom then ns.PlayerState.ClearWaypoints() end
@@ -718,8 +727,7 @@ SlashCmdList["QUESTPREREQ"] = function(input)
         end
         return ns:PrintWaypointMode()
     elseif cmd == "options" or cmd == "opciones" or cmd == "config" then
-        if not (ns.Options and ns.Options.Open()) then ns:Print(L["OPTIONS_UNAVAILABLE"]) end
-        return
+        return ns:OpenOptions()
     elseif cmd == "mapcheck" then
         return ns:MapCheck()
     elseif cmd == "plan" and rest ~= "" then

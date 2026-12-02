@@ -4,7 +4,7 @@
 - [ ] Probar en el juego lo que falta (ver cada sección):
   - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
-- [ ] Resto de **Mejoras 4**: iconos de "C" y "[ ]" y del minimapa, leyenda de colores del árbol, opciones de aspecto.
+- [ ] Resto de **Mejoras 4**: iconos de "C" y "[ ]" y del minimapa, leyenda de colores del árbol.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
 - [ ] Fase 4: publicación.
 
@@ -219,7 +219,17 @@ El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. 
 Pendiente de aspecto:
 - [ ] Iconos propios: botón del minimapa y botones de centrar/ajustar con iconos en vez de texto ("C", "[ ]").
 - [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
-- [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).
+- [x] Opciones de aspecto en Opciones → AddOns → QuestPrereq (deslizadores, `UI/Options.lua`): escala de la
+      ventana (`QuestPrereqDB.scale`), escala y opacidad del fondo del panel de seguimiento
+      (`QuestPrereqDB.tracker.scale/alpha`). Valores recortados a 0,6–1,5 y 0–1, en pasos de 0,05. Nunca en combate.
+  - [x] Probado en el juego (2026-12-02).
+  - [x] Engranaje en la barra de título de la ventana (junto a la X) con un menú PROPIO dentro de la ventana
+        (no la cierra): casilla de TomTom y pasos −/+ para las escalas y la opacidad (`Options.CreateMenu`,
+        solo widgets básicos). Mismas opciones que la página del juego (`Options.Get/Set`, sincronizadas a través
+        del setting registrado) y un botón "Abrir en las opciones del juego" (ese sí cierra la ventana).
+        Icono: atlas del registro de misiones si existe; si no, el de Ingeniería.
+    - [x] Probado en el juego (2026-12-02).
+  - [ ] Tamaño de letra: pendiente (hay muchas fuentes distintas; la escala ya agranda el texto).
 
 ## Fase 4 — Publicación
 - [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).

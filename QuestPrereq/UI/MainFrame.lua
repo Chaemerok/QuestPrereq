@@ -1257,6 +1257,7 @@ function MainFrame:OpenQuest(questId, pushHistory, tab)
         if tab then currentTab = tab end
     end
     self:Render()
+    self:ApplyScale()
     frame:Show()
 end
 
@@ -1470,6 +1471,42 @@ local function useAtlasIcon(btn, atlas)
     icon:SetAtlas(atlas)
 end
 
+--- Botón del engranaje en la barra de título: abre el menú de opciones propio, dentro de la ventana
+--- (UI/Options.lua: Options.CreateMenu); se cierra con otro clic o al cerrar la ventana.
+local function createOptionsButton()
+    local b = CreateFrame("Button", nil, frame)
+    b:SetSize(18, 18)
+    local close = rawget(frame, "CloseButton")   -- rawget: en los tests un campo ausente es una función
+    if close then
+        b:SetPoint("RIGHT", close, "LEFT", 0, 0)
+    else
+        b:SetPoint("TOPRIGHT", -28, -3)
+    end
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    local atlas
+    for _, name in ipairs(ns.Theme.ICONS.gear) do
+        if ns.Theme.HasAtlas(name) then atlas = name; break end
+    end
+    if atlas then icon:SetAtlas(atlas) else icon:SetTexture(ns.Theme.ICONS.gearFallback) end
+    b.icon = icon
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    ns.Options.CreateMenu(frame, b)
+    b:SetScript("OnClick", function() ns.Options.ToggleMenu() end)
+    frame:HookScript("OnHide", function()
+        local m = ns.Options.GetMenu()
+        if m then m:Hide() end
+    end)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(L["OPTIONS_BUTTON"])
+        GameTooltip:AddLine(L["OPTIONS_BUTTON_TIP"], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return b
+end
+
 local function createTab(parent, name, text, anchor)
     local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
     tab:SetSize(100, 24)
@@ -1515,9 +1552,11 @@ function MainFrame:Create()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(f) f:StopMovingOrSizing(); savePosition() end)
     frame:SetFrameStrata("DIALOG")
+    frame:SetScale(ns.Options.Clamp(ns.db.scale, "scale"))
     frame:Hide()
     tinsert(UISpecialFrames, "QuestPrereqFrame") -- cerrar con Escape
     frame.TitleText:SetText("QuestPrereq")
+    self.optionsButton = createOptionsButton()
 
     -- Iconos: atlas del juego si existen (C_Texture.GetAtlasInfo devuelve nil si no).
     if C_Texture and C_Texture.GetAtlasInfo then
@@ -1794,9 +1833,18 @@ function MainFrame:IsShown()
     return frame ~= nil and frame:IsShown()
 end
 
+function MainFrame:GetFrame()
+    return frame
+end
+
+--- Opciones → escala de la ventana (QuestPrereqDB.scale). Nunca en combate: se aplica al volver a crearla/abrirla.
+function MainFrame:ApplyScale()
+    if frame and not InCombatLockdown() then frame:SetScale(ns.Options.Clamp(ns.db.scale, "scale")) end
+end
+
 function MainFrame:Toggle()
     if InCombatLockdown() then return ns:Print(L["IN_COMBAT"]) end
     if not frame then self:Create() end
     frame:SetShown(not frame:IsShown())
-    if frame:IsShown() then editBox:SetFocus() end
+    if frame:IsShown() then self:ApplyScale(); editBox:SetFocus() end
 end

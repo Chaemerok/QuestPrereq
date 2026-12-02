@@ -95,7 +95,11 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                los finales de la cadena entera y no se dibuja; opts.targetId = la elegida)
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
-  UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas, sin desplegables)
+  UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin
+                               desplegables): TomTom/chincheta, escala de la ventana, escala y opacidad del panel
+                               de seguimiento (Options.Clamp recorta los valores guardados); las mismas opciones
+                               en un menú propio del engranaje de la ventana (Options.CreateMenu). Toda opción
+                               nueva va en DEFS y se cambia con Options.Set (así se sincronizan los dos)
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
@@ -172,7 +176,7 @@ máx. 5; por personaje dentro del único global). Lógica en `Logic/Tracking.lua
 avisa en el chat de "ya puedes aceptarla", completada e imposible; el resto se ve en el panel `UI/Tracker.lua`
 (`QuestPrereqDB.tracker`: posición, plegado, oculto).
 
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp waymode [tomtom|juego]`; `/qp opciones`; `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp waymode [tomtom|juego]`; `/qp opciones` (página del juego; el engranaje de la ventana abre un menú propio); `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

@@ -713,6 +713,86 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal(42, WoW.settings.opened)
         end)
 
+        it("opciones de aspecto: escala de la ventana y escala/opacidad del panel de seguimiento", function()
+            load()
+            local byVar = {}
+            for _, sl in ipairs(WoW.settings.sliders) do byVar[sl.variable] = sl end
+            assert.are.equal(3, #WoW.settings.sliders)
+            assert.are.equal("number", byVar.QuestPrereq_Scale.vtype)
+            assert.are.equal(ns.db.tracker, byVar.QuestPrereq_TrackerAlpha.tbl)
+            assert.are.equal(1, byVar.QuestPrereq_Scale.options.label)
+
+            _G.SlashCmdList.QUESTPREREQ("track 900004")
+            byVar.QuestPrereq_TrackerScale:SetValue(1.2)
+            byVar.QuestPrereq_TrackerAlpha:SetValue(0.3)
+            local tf = ns.Tracker:GetFrame()
+            assert.are.equal(1.2, tf.scale)
+            assert.are.equal(0.3, tf.backdropColor[4])
+
+            ns.MainFrame:Toggle()
+            assert.are.equal(1, ns.MainFrame:GetFrame().scale)
+            byVar.QuestPrereq_Scale:SetValue(0.8)
+            assert.are.equal(0.8, ns.MainFrame:GetFrame().scale)
+            -- valores raros del archivo guardado: recortados o el de fábrica
+            byVar.QuestPrereq_Scale:SetValue(9)
+            assert.are.equal(1.5, ns.MainFrame:GetFrame().scale)
+            ns.db.tracker.alpha = "x"
+            ns.Tracker:ApplyLook()
+            assert.are.equal(0.9, tf.backdropColor[4])
+        end)
+
+        it("engranaje: menú propio dentro de la ventana, sin cerrarla", function()
+            load()
+            ns.MainFrame:Toggle()
+            local gear = ns.MainFrame.optionsButton
+            local menu = ns.Options.GetMenu()
+            assert.is_false(menu:IsShown())
+            gear:GetScript("OnClick")(gear)
+            assert.is_true(menu:IsShown())
+            assert.is_true(ns.MainFrame:GetFrame():IsShown(), "la ventana sigue abierta")
+
+            -- escala de la ventana: +, se aplica y se ve el valor; la página del juego queda igual
+            local row = menu.rows.scale
+            assert.are.equal("1.00", row.value:GetText())
+            row.plus:GetScript("OnClick")(row.plus)
+            assert.are.equal(1.05, ns.db.scale)
+            assert.are.equal(1.05, ns.MainFrame:GetFrame().scale)
+            assert.are.equal("1.05", row.value:GetText())
+            -- opacidad del panel: −, en porcentaje
+            row = menu.rows.trackerAlpha
+            row.minus:GetScript("OnClick")(row.minus)
+            assert.are.equal(0.85, ns.db.tracker.alpha)
+            assert.are.equal("85%", row.value:GetText())
+            -- tope
+            for _ = 1, 40 do menu.rows.trackerScale.plus:GetScript("OnClick")(menu.rows.trackerScale.plus) end
+            assert.are.equal(1.5, ns.db.tracker.scale)
+            -- casilla de TomTom
+            local cb = menu.rows.useTomTom.check
+            assert.is_true(cb:GetChecked())
+            cb:GetScript("OnClick")(cb)
+            assert.is_false(ns.db.useTomTom)
+            assert.is_false(cb:GetChecked())
+            -- otro clic en el engranaje lo cierra
+            gear:GetScript("OnClick")(gear)
+            assert.is_false(menu:IsShown())
+            -- botón a la página del juego: esa sí cierra la ventana
+            menu.gameButton:GetScript("OnClick")(menu.gameButton)
+            assert.are.equal(42, WoW.settings.opened)
+            assert.is_false(ns.MainFrame:GetFrame():IsShown())
+        end)
+
+        it("menú propio sin la API de Settings: funciona igual", function()
+            load(function() _G.Settings = nil end)
+            ns.MainFrame:Toggle()
+            local menu = ns.Options.GetMenu()
+            ns.Options.ToggleMenu()
+            menu.rows.scale.minus:GetScript("OnClick")(menu.rows.scale.minus)
+            assert.are.equal(0.95, ns.db.scale)
+            menu.gameButton:GetScript("OnClick")(menu.gameButton)
+            assert(chat():find(ns.L["OPTIONS_UNAVAILABLE"], 1, true), chat())
+            assert.is_true(ns.MainFrame:GetFrame():IsShown())
+        end)
+
         it("sin la API de Settings el addon carga igual y /qp opciones lo dice", function()
             load(function() _G.Settings = nil end)
             _G.SlashCmdList.QUESTPREREQ("opciones")

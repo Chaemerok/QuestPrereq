@@ -20,6 +20,10 @@ local function frameStub()
     f.Hide = function(self) self.shown = false end
     f.IsShown = function(self) return self.shown end
     f.SetShown = function(self, v) self.shown = v and true or false end
+    f.SetScale = function(self, v) self.scale = v end
+    f.SetChecked = function(self, v) self.checked = v and true or false end
+    f.GetChecked = function(self) return self.checked == true end
+    f.SetBackdropColor = function(self, r, g, b, a) self.backdropColor = { r, g, b, a } end
     f.GetStringHeight = function() return 10 end
     f.GetStringWidth = function() return 50 end
     f.GetText = function(self) return self.text or "" end
@@ -134,7 +138,8 @@ function M.install(opts)
     _G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) M.superTracked = v end }
     _G.TomTom = nil
     -- Settings (página de opciones): guarda lo registrado en M.settings
-    M.settings = { categories = {}, checkboxes = {}, opened = nil }
+    M.settings = { categories = {}, checkboxes = {}, sliders = {}, opened = nil }
+    _G.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
     _G.Settings = {
         RegisterVerticalLayoutCategory = function(name)
             return { name = name, GetID = function() return 42 end }
@@ -147,6 +152,12 @@ function M.install(opts)
             return setting
         end,
         CreateCheckbox = function(_, setting) table.insert(M.settings.checkboxes, setting) end,
+        CreateSliderOptions = function(min, max, step)
+            local o = { min = min, max = max, step = step }
+            function o:SetLabelFormatter(where) self.label = where end
+            return o
+        end,
+        CreateSlider = function(_, setting, options) setting.options = options; table.insert(M.settings.sliders, setting) end,
         RegisterAddOnCategory = function(cat) table.insert(M.settings.categories, cat) end,
         OpenToCategory = function(id) M.settings.opened = id end,
     }
