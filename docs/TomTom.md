@@ -1,6 +1,6 @@
 # Waypoints (TomTom y flecha nativa): estudio
 
-Estado: **investigación** (2026-12-02). No hay código todavía.
+Estado: **estudio cerrado** (2026-12-02). No hay código todavía.
 
 ## Qué hace falta
 Para poner un waypoint en la zona de quien da una misión hacen falta tres cosas:
@@ -29,16 +29,27 @@ chat para compartir la posición.
 
 Limitación: solo **una** chincheta a la vez (vale para "siguiente paso", no para toda la ruta).
 
-### Opción B — TomTom (opcional) ⚠️ API sin verificar
-- CurseForge (leído 2026-12-02): v4.5.0, sabores Retail, **Forever**, MoP Classic, Classic. Licencia
-  **"All Rights Reserved"** → no se puede incluir ni copiar su código; solo usarlo si está instalado
-  (`## OptionalDeps: TomTom`).
-- El repositorio de GitHub (`jnwhiteh/TomTom`) da 404; el código está en `repos.curseforge.com` (no navegable).
-- Documentado solo a nivel de comandos: `/tway Nagrand 45 50 descripción`, `/tway reset all`, `/cway`.
-- **Pendiente**: leer `TomTom.lua` de una copia instalada para confirmar `TomTom:AddWaypoint(uiMapID, x, y, opts)`
-  (se cree que x, y van en 0–1 y que `opts` admite `title`, `persistent`, `minimap`, `world`, `crazy`, `from`),
-  qué devuelve (uid) y `TomTom:RemoveWaypoint(uid)`.
-- Ventaja sobre la nativa: varios waypoints a la vez (toda la ruta del plan) y flecha propia.
+### Opción B — TomTom (opcional) ✅ API verificada en una copia instalada
+Leído (solo lectura) en `_forever_\Interface\AddOns\TomTom` el 2026-12-02: **v4.5.0-release**,
+`## Interface: 120107, 11509, 16001, ...` (incluye Forever 16001), `## License: All Rights Reserved` → no se
+incluye ni se copia nada; solo se usa si está instalado (`## OptionalDeps: TomTom`). Fuente: la sección
+"Supported Addon API" de su `README.md` y `core/waypoints.lua`.
+
+- Global `TomTom`. Para saber si es el TomTom real: `TomTom and TomTom.IsCrazyArrowEmpty` (otros addons
+  crean un `TomTom` falso con solo `AddWaypoint`).
+- **`uid = TomTom:AddWaypoint(uiMapID, x, y, opts)`** — `x, y` en **0–1** (no 0–100). Opciones útiles:
+  `title`, `from` (nombre del addon; sale en el tooltip), `persistent` (guardar entre sesiones; por defecto
+  lo que diga el usuario → pasar `false`), `minimap`/`world` (pines, por defecto `true`), `crazy` (fijar la
+  flecha), `cleardistance` (yardas; 0 = no borrar al llegar), `arrivaldistance`, `silent` (no anunciar en el chat),
+  `callbacks`. TomTom escribe en `opts`: **una tabla nueva por waypoint**.
+- El `uid` es una tabla `{ uiMapID, x, y, title=, from=, ...opts }`. Mismo mapa+x+y+título → devuelve el uid
+  existente sin aplicar opciones nuevas.
+- `TomTom:RemoveWaypoint(uid)` (uid tabla; `nil` no hace nada), `TomTom:SetCustomWaypoint(...)` (= AddWaypoint
+  con `persistent = false`), `TomTom:SetCrazyArrow(uid, arrivalDistance, title)`, `TomTom:SetClosestWaypoint()`.
+- Varios waypoints a la vez → se puede marcar **toda la ruta** del plan y fijar la flecha en el siguiente paso.
+- Su librería de mapas (HereBeDragons-2.0, que trae dentro) hace en Forever lo mismo que proponemos abajo:
+  recorre desde **947** y "rellena huecos" probando `C_Map.GetMapInfo(i)` para `i = 1..3000`. Usa la constante
+  `WOW_PROJECT_ID == WOW_PROJECT_CAMELOT` para detectar Forever.
 
 Propuesta: **nativa por defecto; TomTom si está cargado** (`C_AddOns.IsAddOnLoaded("TomTom")` y global
 `TomTom`). Las dos necesitan lo mismo: UiMapID y coordenadas 0–1.
@@ -118,8 +129,11 @@ también los mapas huérfanos o de otras raíces.
   Desempate: tipo Zona (3) > Micro (5) > Ciudad/otros > Continente (2) > Mundo (1); si sigue el empate, el
   que tenga padre (`parentMapID ~= 0`) y después el ID menor.
 - **Sin mapa** (instancias, subzonas, coordenadas -1): no se ofrece waypoint; se sigue mostrando el texto.
-- **Waypoint**: chincheta nativa (`C_Map.SetUserWaypoint` + `C_SuperTrack`), coordenadas / 100; TomTom
-  opcional cuando se confirme su API.
+- **Waypoint**: coordenadas / 100. Si está TomTom (`TomTom and TomTom.IsCrazyArrowEmpty`):
+  `TomTom:AddWaypoint(uiMapID, x, y, { title, from = "QuestPrereq", persistent = false, silent = true, crazy = true })`
+  y guardar los uid para quitarlos (`RemoveWaypoint`) al poner otros. Si no: chincheta nativa
+  (`C_Map.SetUserWaypoint` + `C_SuperTrack`). Nada en combate.
+- En el seguimiento, con TomTom: toda la ruta (un waypoint por paso pendiente) y la flecha en el siguiente.
 - Primer paso: `/qp mapcheck` (cuántos AreaId de `LibQuestieDB.Enum.zoneIDs` y de las misiones se resuelven).
 
 ## 4. Plan de implementación (cuando se confirme lo anterior)

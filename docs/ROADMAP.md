@@ -66,7 +66,7 @@
         raíces 947 Azeroth, 1463, 1464 y 2665 Isla de Zephras (zona nueva fuera de Azeroth) → índice
         probando IDs 1..5000 una vez por sesión. Decisión completa en `docs/TomTom.md`.
   - [ ] Implementar: `/qp mapcheck` (cobertura), resolución AreaId → UiMapID y botón "Ir" (chincheta nativa).
-  - [ ] Leer `TomTom.lua` de una copia instalada para confirmar `AddWaypoint`/`RemoveWaypoint`.
+  - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
   (WoW no deja escribir en el portapapeles) para copiarla con Ctrl+C.
