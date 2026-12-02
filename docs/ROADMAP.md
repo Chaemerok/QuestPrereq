@@ -2,10 +2,12 @@
 
 ## Siguiente
 - [ ] Probar en el juego lo que falta (ver cada sección):
-  - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
+  - Waypoint a un NPC de la zona 10074 (Reinos del Este, zona propia de QuestieDB) ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
-- [ ] Fase 4: publicación.
+      Bloqueado (2026-12-02): el personaje aún no tiene el nivel, así que no se la ofrecen.
+- [ ] Fase 4: crear el repositorio de GitHub y los proyectos de CurseForge y Wago (`docs/PUBLICAR.md`) y
+      publicar la primera versión.
 
 ## Fase 0 — Verificación (hacer primero)
 - [x] Fuente de datos sin problemas de licencia: se usa la librería **QuestieDB** (addon aparte, API pública documentada) en vez de los módulos internos de Questie. No se copia ningún dato.
@@ -80,7 +82,8 @@
   - [x] Opción para elegir TomTom o la chincheta del juego aunque TomTom esté instalado (2026-12-02):
         casilla en Opciones → AddOns → QuestPrereq (`UI/Options.lua`, Settings API) y `/qp waymode [tomtom|juego]`;
         `/qp opciones` abre la página. Probado en el juego (2026-12-02).
-  - [ ] Probar en el juego: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074.
+  - [x] `/qp way` y los botones con y sin TomTom (flecha y ruta). Probado en el juego (2026-12-02).
+  - [ ] Probar en el juego un NPC de la zona 10074.
   - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
@@ -142,7 +145,7 @@
 - [x] Reputación en las tarjetas aunque el personaje no conozca la facción (nombres de respaldo en Locales).
 - [x] Probado en el juego: árbol agrupado de Valthalak y reputación de la Tribu Zandalar.
 - [ ] "Una propuesta seria": ninguna variante es para un chamán enano. Probable causa: datos de Classic (chamán
-  solo Horda). Si en Forever se la ofrecen, corregirlo en `Data/Overrides.lua`.
+  solo Horda). Si en Forever se la ofrecen, corregirlo en `Data/Overrides.lua`. Pendiente de tener el nivel.
 
 ## Seguimiento 2 (2026-12-02)
 El seguimiento anterior solo avisaba en el chat y no se veía nada en pantalla. Ahora:
@@ -248,6 +251,14 @@ Pendiente de aspecto:
     - [x] Probado en el juego (2026-12-02).
 
 ## Fase 4 — Publicación
-- [ ] Sustituir las misiones de ejemplo de `Data/StaticQuests.lua` (y adaptar `tests/spec/addon_load_spec.lua`).
-- [ ] Decidir licencia.
-- [ ] `.pkgmeta` + GitHub Action de BigWigs packager → CurseForge / Wago (declarar `questiedb` como dependencia).
+- [x] Misiones de ejemplo fuera del addon: `Data/StaticQuests.lua` vacío; las ficticias, en
+      `tests/fixtures/static_quests.lua` (el mock las carga).
+- [x] Licencia: GPL-3.0 (`LICENSE`). Autor: Chaemerok. QuestieDB, dependencia obligatoria (`## Dependencies`).
+- [x] El addon pasa a la raíz del repositorio (lo que espera el empaquetador); `scripts/link-addon.*` cambian el
+      enlace del juego si apuntaba a la antigua subcarpeta.
+  - [x] Vuelto a enlazar y probado en el juego (2026-12-02).
+- [x] `.pkgmeta` + `.github/workflows/release.yml` (tests y BigWigs packager al subir una etiqueta `v*`):
+      GitHub Releases, CurseForge y Wago. Versión del `.toc` = `@project-version@` ("dev" sin empaquetar).
+- [ ] Crear el repositorio de GitHub y los proyectos de CurseForge y Wago (IDs al `.toc`, tokens como secretos):
+      `docs/PUBLICAR.md`.
+- [ ] Primera versión (`v0.1.0-beta1` o similar) y probar el zip descargado en el juego.

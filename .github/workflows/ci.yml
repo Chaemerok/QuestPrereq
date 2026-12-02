@@ -18,6 +18,6 @@ jobs:
           luarocks install luacheck
           luarocks install busted
       - name: Lint
-        run: luacheck QuestPrereq tests
+        run: luacheck .
       - name: Tests
         run: busted

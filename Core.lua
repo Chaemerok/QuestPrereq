@@ -3,6 +3,8 @@ local L = ns.L
 
 ns.name = ADDON_NAME
 ns.version = C_AddOns and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "dev"
+-- sin empaquetar, el .toc trae la palabra clave del empaquetador (@project-version@) tal cual
+if type(ns.version) ~= "string" or ns.version:find("@", 1, true) then ns.version = "dev" end
 
 local DEFAULTS = {
     debug = false,

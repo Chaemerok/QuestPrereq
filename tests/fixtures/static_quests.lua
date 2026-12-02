@@ -1,17 +1,6 @@
-local _, ns = ...
-
---[[
-Base de datos propia (fallback). Formato normalizado — ver CLAUDE.md.
-
-Sirve para:
-  * probar el addon sin Questie
-  * añadir/corregir misiones de Forever que falten en Questie
-
-Los datos de ejemplo son FICTICIOS (IDs 900001+), para no confundirlos con misiones reales.
-Sustituir por datos reales verificados.
-]]
-
-ns.StaticQuests = {
+-- Misiones FICTICIAS (IDs 900001+) para los tests de carga del addon (tests/mocks/wow.lua las mete en
+-- ns.StaticQuests al cargar Data/StaticQuests.lua). No van en el addon publicado.
+return {
     [900001] = {
         id = 900001, name = "Ejemplo: El comienzo", level = 1, minLevel = 1,
     },

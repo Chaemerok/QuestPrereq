@@ -37,7 +37,7 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 
 ## Requisitos
 - WoW: Forever (Interface 16001)
-- Recomendado: el addon **QuestieDB** (aporta la base de datos de misiones; se instala aparte, este addon no incluye sus datos)
+- **QuestieDB** (obligatorio): aporta la base de datos de misiones; se instala aparte y este addon no incluye sus datos
 - Opcional: **TomTom** para los waypoints con flecha (sin él se usa la chincheta del mapa del juego)
 
 ## Desarrollo
@@ -48,10 +48,17 @@ Ver [CLAUDE.md](CLAUDE.md) y [docs/ROADMAP.md](docs/ROADMAP.md).
 luarocks install luacheck
 luarocks install busted
 
-luacheck QuestPrereq tests
+luacheck .
 busted
 ```
 
 Enlazar al juego para probar en vivo:
-- Windows: `pwsh scripts/link-addon.ps1 -WowPath "C:\Program Files (x86)\World of Warcraft"`
+- Windows: `powershell -ExecutionPolicy Bypass -File scripts\link-addon.ps1 -WowPath "C:\Program Files (x86)\World of Warcraft"`
 - macOS: `./scripts/link-addon.sh "/Applications/World of Warcraft"`
+
+El addon es la raíz del repositorio (el `.toc` está en la raíz); el enlace apunta a ella.
+
+Publicar en CurseForge, Wago y GitHub: [docs/PUBLICAR.md](docs/PUBLICAR.md).
+
+## Licencia
+[GPL-3.0](LICENSE). Los datos de misiones son de QuestieDB y se leen en el juego; no se incluyen aquí.

@@ -1,7 +1,7 @@
 """Convierte art/icon-source.png en los iconos del addon (TGA 32 bits con alfa, lo que lee el juego):
 
-  QuestPrereq/Media/icon.tga        64x64 cuadrado (lista de addons, ## IconTexture)
-  QuestPrereq/Media/icon-round.tga  64x64 recortado en círculo (botón del minimapa, que es redondo)
+  Media/icon.tga                    64x64 cuadrado (lista de addons, ## IconTexture)
+  Media/icon-round.tga         64x64 recortado en círculo (botón del minimapa, que es redondo)
 
 Uso: python scripts/convert-icon.py [ruta de la imagen]   (requiere Pillow)
 """
@@ -21,7 +21,7 @@ im = im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2
 m = int(side * CROP)
 im = im.crop((m, m, side - m, side - m))
 
-media = os.path.join(ROOT, "QuestPrereq", "Media")
+media = os.path.join(ROOT, "Media")
 square = im.resize((SIZE, SIZE), Image.LANCZOS)
 square.save(os.path.join(media, "icon.tga"))
 

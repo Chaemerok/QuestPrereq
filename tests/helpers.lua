@@ -1,7 +1,7 @@
 -- Utilidades para cargar los módulos del addon fuera del juego.
 local M = {}
 
-local ROOT = "QuestPrereq/"
+local ROOT = ""   -- el addon está en la raíz del repositorio
 
 --- Carga ficheros del addon con el mismo vararg que les pasa WoW (ADDON_NAME, ns).
 function M.load(files, ns)

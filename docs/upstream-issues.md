@@ -1,6 +1,6 @@
 # Errores reportados a las fuentes de datos
 
-Cada corrección de `QuestPrereq/Data/Overrides.lua` debería tener aquí su issue. Cuando la fuente lo arregle, se borra la corrección.
+Cada corrección de `Data/Overrides.lua` debería tener aquí su issue. Cuando la fuente lo arregle, se borra la corrección.
 
 | Misión | Problema | Corrección local | Issue | Estado |
 |---|---|---|---|---|

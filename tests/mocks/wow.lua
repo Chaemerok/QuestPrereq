@@ -225,11 +225,15 @@ end
 --- Carga el addon siguiendo el orden del .toc y dispara los eventos de arranque.
 function M.loadAddon()
     local ns = {}
-    local toc = assert(io.open("QuestPrereq/QuestPrereq.toc")):read("*a")
+    local toc = assert(io.open("QuestPrereq.toc")):read("*a")
     for line in toc:gmatch("[^\r\n]+") do
         if not line:match("^%s*#") and line:match("%.lua%s*$") then
-            local path = "QuestPrereq/" .. line:gsub("\\", "/"):gsub("%s+$", "")
+            local path = line:gsub("\\", "/"):gsub("%s+$", "")
             assert(loadfile(path))("QuestPrereq", ns)
+            if path:match("Data/StaticQuests%.lua$") then
+                -- el addon publicado no trae misiones propias: los tests usan las de ejemplo
+                for id, q in pairs(dofile("tests/fixtures/static_quests.lua")) do ns.StaticQuests[id] = q end
+            end
         end
     end
     for _, f in ipairs(M.frames) do

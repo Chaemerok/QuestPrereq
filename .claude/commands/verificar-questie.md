@@ -1,7 +1,7 @@
 ---
 description: Revisa la API pública de QuestieDB y alinea Data/QuestieDBProvider.lua con ella
 ---
-Objetivo: comprobar que `QuestPrereq/Data/QuestieDBProvider.lua` sigue coincidiendo con la API pública de QuestieDB.
+Objetivo: comprobar que `Data/QuestieDBProvider.lua` sigue coincidiendo con la API pública de QuestieDB.
 
 1. Lee la documentación y los tipos actuales de QuestieDB (no hace falta clonar):
    - `gh api repos/Questie/QuestieDB/contents/docs/api.md -H "Accept: application/vnd.github.raw"`

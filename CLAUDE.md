@@ -27,7 +27,7 @@ Antes de usar cualquier función de la API de WoW, **verificarla en https://warc
 ## Fuente de datos de misiones
 El cliente **no expone** los prerrequisitos de una misión vía API. Hace falta una base de datos.
 
-Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBProvider.lua`, `## OptionalDeps: QuestieDB`).
+Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBProvider.lua`, `## Dependencies: QuestieDB`: dependencia OBLIGATORIA).
 - QuestieDB es un addon independiente de Questie (la base de datos que Questie consume), con datos de Forever y una **API pública para otros addons**: https://github.com/Questie/QuestieDB/blob/master/docs/api.md . Tipos/campos: `src/types/Quest.t.lua` de ese repo.
 - Acceso: global `LibQuestieDB` (`LibQuestieDB.Quest.GetAll(id, {campos})`, `.GetAllIds()`, `.name(id)`, `.questLevel(id)`). Los datos se pueden consultar en cuanto QuestieDB carga (no hay espera asíncrona). El idioma lo detecta QuestieDB con `GetLocale()`: **no** llamar a `l10n.SetLocale` (es estado global compartido con Questie).
 - Requiere `LibQuestieDB.RequireContract(3)` (para `Enum.raceMaskById`). Si falla, el proveedor no se activa y se avisa una vez.
@@ -49,17 +49,20 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 - NPC/objetos/ítems: `LibQuestieDB.Npc.GetAll(id, {name, subName, zoneID, spawns})`, `.Object` (sin subName), `.Item.name(id)`. `spawns` = `{[AreaId] = {{x, y[, fase]}, ...}}`; las zonas son **AreaId** (no UiMapID): el nombre se saca con `C_Map.GetAreaInfo` (`PlayerState.GetZoneName`; comprobado en el juego). Coordenadas 0–100 (comprobado). No hay conversor público AreaId → UiMapID.
 - Semántica de nulos de QuestieDB: número ausente → `0` (nunca nil), tabla vacía → nil, par `{0,0}` → nil, ID desconocido → nil. El adaptador convierte los `0` en nil.
 - **Razas**: la máscara de QuestieDB pasa de 32 bits (Skyborne 95 = bit 32, 96 = bit 33). Nunca usar `bit.band` ni suponer bit = raceId − 1: el adaptador la convierte en un conjunto `{[raceId]=true}` con `Enum.raceMaskById`.
-- Licencia: **no se incluye ni se copia ningún dato de QuestieDB/Questie** en este repo ni en el zip del addon; solo se leen en tiempo de ejecución. Así la licencia de este proyecto es libre. Al publicar en CurseForge, declarar QuestieDB como dependencia en "Relations" (`.pkgmeta`: `required-dependencies` o `optional-dependencies` → `questiedb`).
+- Licencia del addon: **GPL-3.0** (`LICENSE`). Aun así, **no se incluye ni se copia ningún dato de QuestieDB/Questie** en este repo ni en el zip del addon; solo se leen en tiempo de ejecución. QuestieDB va como dependencia obligatoria en CurseForge (`.pkgmeta`: `required-dependencies` → `questiedb`).
 
-Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
-Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
+Fallback: `Data/StaticQuests.lua` — base de datos propia para corregir o añadir misiones que falten. Solo datos escritos por nosotros, verificados en el juego (no copiados de otras bases de datos). Está **vacía** (el proveedor "Static" no se activa).
+Las 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests están en `tests/fixtures/static_quests.lua`: el mock las mete en `ns.StaticQuests` al cargar el addon.
 
 Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcionales `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases`, `GetQuestDetails`, `GetItemSources`, `RewardIndexStep`/`GetQuestRewardItems`, y `GetAllQuestIds`/`GetQuestPrereqs` —solo las previas, sin cachear la misión— para el índice de misiones siguientes; `ForEachQuest` pasa `info = {zoneId, classes, races, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
-QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
-  QuestPrereq.toc
+(raíz del repo)              ← el addon ES la raíz (el empaquetador lo espera así); scripts/link-addon la enlaza
+  QuestPrereq.toc              al juego y .pkgmeta deja fuera del zip tests/, docs/, scripts/, art/ y CLAUDE.md
+  LICENSE                    ← GPL-3.0
+  .pkgmeta                   ← empaquetado (BigWigs packager); publicación: .github/workflows/release.yml,
+                               guía en docs/PUBLICAR.md
   Core.lua                   ← namespace, eventos, slash commands (/qp, /questprereq)
   Locales/                   ← enUS (base) + esES
   Data/Overrides.lua         ← correcciones propias (razas, nombres) aplicadas sobre cualquier proveedor
@@ -109,8 +112,10 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                art/icon-source.png con scripts/convert-icon.py (Pillow)
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
+  fixtures/static_quests.lua ← misiones de ejemplo ficticias para los tests de carga
   mocks/wow.lua              ← mock de la API de WoW para cargar el addon ENTERO según el .toc
   spec/*_spec.lua            ← tests (busted)
+art/icon-source.png          ← imagen original del icono (fuera del zip)
 scripts/                     ← enlazar el addon a la carpeta del juego; convert-icon.py (Pillow) crea los iconos de Media/
 ```
 
@@ -162,10 +167,10 @@ Principios:
 
 ## Comandos
 ```bash
-luacheck QuestPrereq tests          # lint (config en .luacheckrc)
+luacheck .                          # lint (config en .luacheckrc)
 busted                              # tests (config en .busted)
 ./scripts/link-addon.sh "<ruta a World of Warcraft>"     # macOS/Linux
-pwsh scripts/link-addon.ps1 -WowPath "C:\...\World of Warcraft"   # Windows
+powershell -ExecutionPolicy Bypass -File scripts\link-addon.ps1 -WowPath "C:\...\World of Warcraft"   # Windows
 ```
 Waypoints: no hay API AreaId → UiMapID; en Forever el nombre de la zona (`C_Map.GetAreaInfo`) es igual al de su
 mapa, así que `PlayerState.GetAllMaps` prueba `C_Map.GetMapInfo(1..5000)` una vez por sesión (hay mapas fuera de

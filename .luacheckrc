@@ -1,7 +1,7 @@
 std = "lua51"
 max_line_length = 140
 codes = true
-exclude_files = { ".luarocks", "lua_modules", "QuestPrereq/Libs" }
+exclude_files = { ".luarocks", "lua_modules", "Libs", ".release" }
 
 ignore = {
     "212/self",   -- argumento self sin usar

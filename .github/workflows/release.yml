@@ -1,0 +1,45 @@
+# Publicación: al subir una etiqueta (git tag v1.0.0 && git push origin v1.0.0) pasa los tests, empaqueta el addon
+# con BigWigs packager y lo sube a GitHub Releases y, si están configurados, a CurseForge y Wago.
+# Configuración (IDs en el .toc y secretos del repositorio): docs/PUBLICAR.md.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write   # crear la release de GitHub
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leafo/gh-actions-lua@v10
+        with:
+          luaVersion: "5.1"
+      - uses: leafo/gh-actions-luarocks@v4
+      - name: Instalar herramientas
+        run: |
+          luarocks install luacheck
+          luarocks install busted
+      - name: Lint
+        run: luacheck .
+      - name: Tests
+        run: busted
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      # Sin el secreto (o sin el ID en el .toc) se omite esa plataforma
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # historial completo: el changelog se genera de los commits
+      - name: Empaquetar y publicar
+        uses: BigWigsMods/packager@v2

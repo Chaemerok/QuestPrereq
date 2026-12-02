@@ -1,13 +1,18 @@
 ## Interface: 16001
 ## Title: QuestPrereq
-## Notes: Muestra los requisitos para aceptar una misión (nivel, cadena previa, raza, clase, profesión, reputación).
+## Notes: Shows what you need to accept a quest (level, prerequisite chain, race, class, profession, reputation).
 ## Notes-esES: Muestra los requisitos para aceptar una misión (nivel, cadena previa, raza, clase, profesión, reputación).
-## Author: TU_NOMBRE
-## Version: 0.1.0-dev
+## Author: Chaemerok
+## Version: @project-version@
+## X-License: GPL-3.0
+# Al crear los proyectos (docs/PUBLICAR.md), añadir aquí:
+#   ## X-Curse-Project-ID: <número>
+#   ## X-Wago-ID: <id>
 ## Category: Quests
 ## IconTexture: Interface\AddOns\QuestPrereq\Media\icon
 ## SavedVariables: QuestPrereqDB
-## OptionalDeps: QuestieDB, TomTom
+## Dependencies: QuestieDB
+## OptionalDeps: TomTom
 
 Locales\enUS.lua
 Locales\esES.lua

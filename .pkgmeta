@@ -1,0 +1,19 @@
+# Empaquetado con BigWigs packager (https://github.com/BigWigsMods/packager); lo usa .github/workflows/release.yml.
+# El addon es la raíz del repositorio; se excluye todo lo que no es del addon. Los ficheros que empiezan por "."
+# (.github, .luacheckrc, .busted...) el empaquetador ya los excluye siempre.
+package-as: QuestPrereq
+
+ignore:
+  - tests
+  - docs
+  - scripts
+  - art
+  - CLAUDE.md
+
+# Aparecen como dependencias en CurseForge (no añaden ficheros al zip). Slugs de CurseForge: comprobar antes de
+# la primera subida (ver docs/PUBLICAR.md).
+required-dependencies:
+  - questiedb
+
+optional-dependencies:
+  - tomtom
