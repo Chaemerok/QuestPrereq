@@ -66,6 +66,15 @@ describe("Output.DetailRows", function()
         assert(find(rows, "Poción x5"))
         assert(find(rows, "+250 Alba Argenta"))
         assert.is_nil(find(rows, ns.L["DETAIL_REWARDS_LOG_ONLY"]))
+        -- la cabecera de recompensas va marcada y es la última sección (la ventana pinta ahí la banda oscura)
+        local rewardsAt
+        for i, r in ipairs(rows) do
+            if r.kind == "header" then
+                if r.section == "rewards" then rewardsAt = i else assert.is_nil(rewardsAt, "sección tras recompensas") end
+            end
+        end
+        assert(rewardsAt, "falta la cabecera de recompensas")
+        assert.are.equal(ns.L["DETAIL_REWARDS"], rows[rewardsAt].text)
     end)
 
     it("fuera del registro avisa de que el dinero solo sale con la misión aceptada", function()

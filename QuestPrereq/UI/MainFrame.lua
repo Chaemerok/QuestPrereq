@@ -40,6 +40,8 @@ local INDENT = 14
 local TOGGLE_SIZE = 14
 local MIN_CHARS = 3
 local CARD_H, CARD_GAP = 58, 4
+local CHAIN_INDENT = 30        -- sangría de las misiones que cuelgan de la final de su cadena (lista)
+local CHAIN_LINE, CHAIN_LINE_X = 2, 12   -- grosor y posición de las líneas acodadas
 local TYPE_DELAY = 0.25
 local WINDOW_RESULTS = 200     -- coincidencias que se listan en la ventana (el chat usa db.maxResults)
 -- Diagrama
@@ -57,15 +59,8 @@ local BACKDROP = {
     insets = { left = 3, right = 3, top = 3, bottom = 3 },
 }
 
--- Colores por estado de un nodo: fondo, borde y línea que sale de él
-local COLORS = {
-    done    = { bg = { 0.10, 0.30, 0.10, 0.90 }, border = { 0.30, 0.90, 0.30 }, line = { 0.30, 0.90, 0.30, 0.9 } },
-    inLog   = { bg = { 0.30, 0.25, 0.05, 0.90 }, border = { 1.00, 0.82, 0.00 }, line = { 1.00, 0.82, 0.00, 0.9 } },
-    avail   = { bg = { 0.05, 0.18, 0.30, 0.90 }, border = { 0.35, 0.75, 1.00 }, line = { 0.35, 0.75, 1.00, 0.9 } },
-    pending = { bg = { 0.25, 0.08, 0.08, 0.90 }, border = { 0.90, 0.30, 0.30 }, line = { 0.75, 0.75, 0.75, 0.8 } },
-    unknown = { bg = { 0.15, 0.15, 0.15, 0.90 }, border = { 0.60, 0.60, 0.60 }, line = { 0.60, 0.60, 0.60, 0.8 } },
-    any     = { bg = { 0.05, 0.05, 0.05, 0.95 }, border = { 0.70, 0.70, 1.00 }, line = { 0.70, 0.70, 1.00, 0.8 } },
-}
+-- Colores por estado de un nodo (fondo, borde y línea que sale de él): paleta común en UI/Theme.lua
+local COLORS = ns.Theme.status
 
 local frame, editBox, listScroll, listContent, unavailableButton
 local leftPanel, rightPanel, splitter
@@ -84,8 +79,14 @@ local currentTab = "reqs"               -- "reqs" | "tree" | "plan" | "info"
 local infoView, sideView, sidePanel     -- ficha: pestaña y panel lateral del árbol
 local DETAIL_ROW_H, ICON_SIZE, SIDE_W = 24, 24, 380
 -- Ficha: puntos de letra sobre GameFontHighlight (texto) y para los títulos de sección
-local DETAIL_FONT_BUMP, DETAIL_HEADER_BUMP = 2, 5
-local WOWHEAD_W, WOWHEAD_H = 30, 20
+-- (con el tema, los de la ficha van sobre QuestFont/QuestTitleFont: +3 y +2; ver styleDetailLabel)
+local DETAIL_FONT_BUMP, DETAIL_HEADER_BUMP = 4, 7
+local DETAIL_SECTION_GAP = 24         -- separación entre secciones de la ficha
+local REWARD_ICON = 38                -- iconos de los objetos de recompensa (banda oscura)
+local ROW_BUTTON = 24                 -- botones con icono de cada fila (Wowhead y waypoint)
+local ICON_WOWHEAD = "Interface\\Icons\\INV_Misc_Spyglass_03"   -- icono del juego (no el logo de Wowhead)
+local ICON_WAYPOINT = "Interface\\Icons\\INV_Misc_Map_01"          -- respaldo si no está la chincheta
+local ATLAS_WAYPOINT = "Waypoint-MapPin-ChatIcon"  -- chincheta de mapa del juego (la del waypoint)
 local history = {}
 
 --- FontString con la plantilla del juego y FONT_BUMP puntos más (GetFont/SetFont verificadas; sin
@@ -162,9 +163,9 @@ local function createTextRow(parent, pool, i, height, onClick, withToggle)
     return b
 end
 
-local function fillTextRow(b, row, text)
+local function fillTextRow(b, row, text, indent)
     b.data = row
-    local x = 4 + (row.depth or 0) * INDENT
+    local x = 4 + (row.depth or 0) * (indent or INDENT)
     local labelX = x
     if b.toggle then
         b.toggle:ClearAllPoints()
@@ -201,8 +202,9 @@ function MainFrame:GetMatchRows()
         local rows = {
             { kind = "header", depth = 0, text = L["MULTIPLE_FOUND"]:format(m.total or #m, matchState.query, #m) },
         }
-        for _, match in ipairs(m) do
-            rows[#rows + 1] = { kind = "match", depth = 0, questId = match.id, text = ns:MatchText(match),
+        for _, e in ipairs(MainFrame:GetGroupedMatches()) do
+            local match = e.match
+            rows[#rows + 1] = { kind = "match", depth = e.depth, questId = match.id, text = ns:MatchText(match),
                                 completed = ns.PlayerState.IsQuestCompleted(match.id) }
         end
         return rows
@@ -212,14 +214,23 @@ function MainFrame:GetMatchRows()
     return { { kind = "header", depth = 0, text = L["WINDOW_HINT"] } }
 end
 
+--- Resultados agrupados por línea de misiones ({match, depth}); una vez por búsqueda.
+function MainFrame:GetGroupedMatches()
+    if matchState.kind ~= "matches" then return {} end
+    matchState.grouped = matchState.grouped or ns:GroupMatches(matchState.matches)
+    return matchState.grouped
+end
+
 --- Tarjetas de los resultados (también las usan los tests). Se calculan una vez por búsqueda.
 function MainFrame:GetCards()
     if matchState.kind ~= "matches" then return {} end
     if not matchState.cards then
         local cards, memo = {}, {}
-        for _, m in ipairs(matchState.matches) do
+        for _, e in ipairs(self:GetGroupedMatches()) do
+            local m = e.match
             local c = ns:CardFor(m.id, memo)
             if c then
+                c.depth = e.depth
                 -- motivo de la coincidencia (zona/clase), salvo que ya salga en la tarjeta
                 if m.via and not c.metaText:find(m.via, 1, true) then
                     c.metaText = (c.metaText ~= "" and (c.metaText .. " - ") or "") .. m.via
@@ -250,7 +261,7 @@ local function getCard(i)
     local hl = card:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", 3, -3)
     hl:SetPoint("BOTTOMRIGHT", -3, 3)
-    hl:SetColorTexture(1, 1, 1, 0.06)
+    hl:SetColorTexture(unpack(ns.Theme.colors.highlight))
     card.title = newText(card, "GameFontNormal")
     card.title:SetPoint("TOPLEFT", 8, -7)
     card.title:SetPoint("TOPRIGHT", -8, -7)
@@ -270,6 +281,44 @@ local function getCard(i)
     return card
 end
 
+--- Líneas acodadas de la lista: unen cada misión que cuelga (depth 1) con la final de su cadena.
+--- entries = { {top, height, depth}, ... } en coordenadas de listContent (top hacia abajo, en positivo).
+local elbowPool = {}
+local function elbowTexture(i)
+    local t = elbowPool[i]
+    if not t then
+        t = listContent:CreateTexture(nil, "BACKGROUND")
+        elbowPool[i] = t
+    end
+    local c = ns.Theme.colors.chainLine
+    t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+    return t
+end
+
+local function drawElbows(entries, lineX, childX)
+    local n = 0
+    for i, e in ipairs(entries) do
+        local prev = entries[i - 1]
+        if e.depth == 1 and prev then
+            local fromY = prev.top + (prev.depth == 1 and prev.height / 2 or prev.height)
+            local midY = e.top + e.height / 2
+            n = n + 1
+            local v = elbowTexture(n)
+            v:ClearAllPoints()
+            v:SetPoint("TOPLEFT", listContent, "TOPLEFT", lineX, -fromY)
+            v:SetSize(CHAIN_LINE, math.max(1, midY - fromY + CHAIN_LINE / 2))
+            v:Show()
+            n = n + 1
+            local hz = elbowTexture(n)
+            hz:ClearAllPoints()
+            hz:SetPoint("TOPLEFT", listContent, "TOPLEFT", lineX, -(midY - CHAIN_LINE / 2))
+            hz:SetSize(math.max(1, childX - lineX - 2), CHAIN_LINE)
+            hz:Show()
+        end
+    end
+    for i = n + 1, #elbowPool do elbowPool[i]:Hide() end
+end
+
 local function renderCards(rows)
     -- cabecera (nº de resultados o mensaje) como primera fila de texto
     local header = listPool[1] or createTextRow(listContent, listPool, 1, LIST_ROW_HEIGHT, onRowClick, false)
@@ -277,17 +326,19 @@ local function renderCards(rows)
     for i = 2, #listPool do listPool[i]:Hide() end
     local cards = MainFrame:GetCards()
     local y = LIST_ROW_HEIGHT + 2
+    local entries = {}
     for i, c in ipairs(cards) do
         local card = getCard(i)
         card.questId = c.id
         card:ClearAllPoints()
-        card:SetPoint("TOPLEFT", listContent, "TOPLEFT", 0, -y)
+        card:SetPoint("TOPLEFT", listContent, "TOPLEFT", (c.depth or 0) * CHAIN_INDENT, -y)
+        entries[i] = { top = y, height = CARD_H, depth = c.depth or 0 }
         card:SetPoint("TOPRIGHT", listContent, "TOPRIGHT", 0, -y)
         card:SetBackdrop(BACKDROP)
         local col = CARD_COLORS[c.status] or COLORS.unknown
         card:SetBackdropColor(col.bg[1], col.bg[2], col.bg[3], 0.55)
         if view and view.questId == c.id then
-            card:SetBackdropBorderColor(1, 0.82, 0)          -- la que se está viendo
+            card:SetBackdropBorderColor(unpack(ns.Theme.colors.selected))   -- la que se está viendo
         else
             card:SetBackdropBorderColor(col.border[1] * 0.6, col.border[2] * 0.6, col.border[3] * 0.6)
         end
@@ -298,6 +349,7 @@ local function renderCards(rows)
         y = y + CARD_H + CARD_GAP
     end
     for i = #cards + 1, #cardPool do cardPool[i]:Hide() end
+    drawElbows(entries, CHAIN_LINE_X, CHAIN_INDENT)
     listContent:SetHeight(math.max(1, y))
 end
 
@@ -306,10 +358,13 @@ local function renderList()
     if ns.db.listStyle == "cards" and matchState.kind == "matches" then
         renderCards(rows)
     else
+        local entries = {}
         for i, row in ipairs(rows) do
             local b = listPool[i] or createTextRow(listContent, listPool, i, LIST_ROW_HEIGHT, onRowClick, false)
-            fillTextRow(b, row, row.text)
+            fillTextRow(b, row, row.text, CHAIN_INDENT)
+            entries[i] = { top = (i - 1) * LIST_ROW_HEIGHT, height = LIST_ROW_HEIGHT, depth = row.depth or 0 }
         end
+        drawElbows(entries, CHAIN_LINE_X + 4, CHAIN_INDENT + 4)
         for i = #rows + 1, #listPool do listPool[i]:Hide() end
         for _, card in ipairs(cardPool) do card:Hide() end
         listContent:SetHeight(math.max(1, #rows * LIST_ROW_HEIGHT))
@@ -351,12 +406,28 @@ end
 -- Ficha (objetivos y recompensas): pestaña "Ficha" y panel lateral del árbol
 ---------------------------------------------------------------------------
 --- Ficha en un scroll: { scroll, content, pool }. Filas de altura variable (el texto se parte).
-local function createDetailView(parent)
+--- withParchment: pone el pergamino detrás del scroll (la pestaña; el panel lateral lleva el suyo).
+local function createDetailView(parent, withParchment)
+    local T = ns.Theme
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(1, 1)
     scroll:SetScrollChild(content)
-    return { scroll = scroll, content = content, pool = {} }
+    if withParchment then
+        local bg = scroll:CreateTexture(nil, "BACKGROUND")
+        bg:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 4)
+        bg:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 24, -4)
+        T.AtlasOr(bg, T.ATLAS.parchment, T.colors.parchment)
+    end
+    -- banda oscura de recompensas (se coloca al pintar)
+    local band = content:CreateTexture(nil, "BACKGROUND")
+    T.AtlasOr(band, T.ATLAS.band, T.colors.band)
+    local bandTop = content:CreateTexture(nil, "BORDER")
+    T.AtlasOr(bandTop, T.ATLAS.bandTop, T.colors.border)
+    bandTop:SetHeight(6)
+    band:Hide()
+    bandTop:Hide()
+    return { scroll = scroll, content = content, pool = {}, band = band, bandTop = bandTop }
 end
 
 local function onDetailEnter(self)
@@ -367,6 +438,46 @@ local function onDetailEnter(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetHyperlink("item:" .. row.itemId)
     GameTooltip:Show()
+end
+
+--- Botón cuadrado con un icono del juego, resaltado al pasar el ratón y tooltip.
+--- atlas (opcional): se usa en vez de `texture` si existe en este cliente (sobre fondo oscuro).
+local function iconButton(parent, texture, tooltip, onClick, atlas)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetSize(ROW_BUTTON, ROW_BUTTON)
+    local border = btn:CreateTexture(nil, "BACKGROUND")
+    border:SetPoint("TOPLEFT", -1, 1)
+    border:SetPoint("BOTTOMRIGHT", 1, -1)
+    border:SetColorTexture(unpack(ns.Theme.colors.border))
+    if atlas and ns.Theme.HasAtlas(atlas) then
+        local fill = btn:CreateTexture(nil, "BORDER")
+        fill:SetAllPoints()
+        fill:SetColorTexture(unpack(ns.Theme.colors.panelBg))
+        local icon = btn:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("TOPLEFT", 2, -2)
+        icon:SetPoint("BOTTOMRIGHT", -2, 2)
+        icon:SetAtlas(atlas)
+    else
+        btn:SetNormalTexture(texture)
+        local nt = btn:GetNormalTexture()
+        if nt then nt:SetTexCoord(0.08, 0.92, 0.08, 0.92) end   -- sin el borde del icono
+    end
+    btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    btn:SetScript("OnClick", onClick)
+    btn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(tooltip)
+        GameTooltip:Show()
+    end)
+    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return btn
+end
+
+--- Punto de waypoint de una fila de la ficha (quien da/recoge la misión, objetivo, objeto que se suelta), o nil.
+local function rowWaypoint(row)
+    if not row then return nil end
+    if row.starter and row.starter.kind ~= "item" and ns:WaypointTarget(row.starter) then return row.starter end
+    return ns:WaypointForLink(row.link)
 end
 
 local function getDetailRow(dv, i)
@@ -380,73 +491,144 @@ local function getDetailRow(dv, i)
         if hasWaypoint(row) then ns:GoTo({ row.starter }) end
     end)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    b.icon:SetSize(ICON_SIZE, ICON_SIZE)
+    -- marco del nombre de un objeto de recompensa (como en el libro de misiones)
+    b.nameFrame = b:CreateTexture(nil, "BACKGROUND")
+    b.nameFrame:SetTexture(ns.Theme.ITEM_NAME_FRAME)
+    b.nameFrame:Hide()
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.fontPath, b.fontSize, b.fontFlags = b.label:GetFont()
     b.label:SetJustifyH("LEFT")
     b.label:SetJustifyV("TOP")
     b.label:SetWordWrap(true)
-    local wh = CreateFrame("Button", nil, b, "UIPanelButtonTemplate")
-    wh:SetSize(WOWHEAD_W, WOWHEAD_H)
-    wh:SetText("W")
-    wh:SetScript("OnClick", function(self)
+    b.wowhead = iconButton(b, ICON_WOWHEAD, L["DETAIL_WOWHEAD"], function(self)
         local row = self:GetParent().data
         if row and row.link then MainFrame:ShowURL(ns.Output.WowheadURL(row.link.id, row.link.kind)) end
     end)
-    wh:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine(L["DETAIL_WOWHEAD"])
-        GameTooltip:Show()
-    end)
-    wh:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b.wowhead = wh
+    b.way = iconButton(b, ICON_WAYPOINT, L["WAY_BUTTON"], function(self)
+        local s = self:GetParent().wayPoint
+        if s then ns:GoTo({ s }) end
+    end, ATLAS_WAYPOINT)
     dv.pool[i] = b
     return b
 end
 
-local ROW_COLOR = { header = "|cffffd100", note = "|cff999999", text = "|cffcccccc" }
+--- Fuente y color de una fila de la ficha: pergamino o banda de recompensas (UI/Theme.lua).
+--- Sobre el pergamino, sin sombra (con sombra la letra se emborrona); en la banda oscura, con sombra.
+local function styleDetailLabel(b, row, inBand)
+    local T = ns.Theme
+    if row.kind == "header" then
+        T.SetFont(b.label, inBand and "band" or "title", 2, b.fontPath, (b.fontSize or 12) + DETAIL_HEADER_BUMP,
+            b.fontFlags)
+        T.SetColor(b.label, inBand and "bandTitle" or "title")
+    else
+        T.SetFont(b.label, "text", 3, b.fontPath, (b.fontSize or 12) + DETAIL_FONT_BUMP, b.fontFlags)
+        if row.kind == "note" then
+            T.SetColor(b.label, inBand and "bandNote" or "note")
+        else
+            T.SetColor(b.label, inBand and "bandText" or "text")
+        end
+    end
+    if inBand then
+        b.label:SetShadowColor(0, 0, 0, 1)
+        b.label:SetShadowOffset(1, -1)
+    else
+        b.label:SetShadowColor(0, 0, 0, 0)
+        b.label:SetShadowOffset(0, 0)
+    end
+end
 
 --- Pinta las filas de una ficha. width = anchura útil del contenido.
+--- Desde la cabecera con section = "rewards" hasta el final va sobre la banda oscura, pegada abajo si sobra
+--- sitio (como en el libro de misiones).
 local function renderDetail(dv, rows, width)
     dv.content:SetWidth(width)
     local y = 0
+    local inBand, bandIndex, bandY = false, nil, nil
+    local placed = {}
     for i, row in ipairs(rows) do
         local b = getDetailRow(dv, i)
         b.data = row
-        if row.kind == "header" and i > 1 then y = y + 12 end
-        if b.fontPath and b.fontSize then
-            local bump = (row.kind == "header") and DETAIL_HEADER_BUMP or DETAIL_FONT_BUMP
-            b.label:SetFont(b.fontPath, b.fontSize + bump, b.fontFlags or "")
+        if row.kind == "header" and i > 1 then y = y + DETAIL_SECTION_GAP end
+        if row.kind == "header" and row.section == "rewards" then
+            inBand, bandIndex, bandY = true, i, y
+            y = y + 10
         end
+        styleDetailLabel(b, row, inBand)
         local x = 4 + (row.depth or 0) * (INDENT + 4)
+        local iconSize = (inBand and row.itemId) and REWARD_ICON or ICON_SIZE
         if row.texture then
             b.icon:SetTexture(row.texture)
+            b.icon:SetSize(iconSize, iconSize)
             b.icon:ClearAllPoints()
-            b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", x, -1)
+            b.icon:SetPoint("TOPLEFT", b, "TOPLEFT", x, -2)
             b.icon:Show()
-            x = x + ICON_SIZE + 6
+            x = x + iconSize + 8
+        else
+            b.icon:Hide()
         end
-        if not row.texture then b.icon:Hide() end
-        local maxW = math.max(40, width - x - (row.link and (WOWHEAD_W + 8) or 4))
-        b.label:ClearAllPoints()
-        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", x, row.texture and -5 or -3)
+        b.wayPoint = row.link and rowWaypoint(row) or nil
+        local buttons = (row.link and 1 or 0) + (b.wayPoint and 1 or 0)
+        local maxW = math.max(40, width - x - buttons * (ROW_BUTTON + 6) - 6)
         b.label:SetWidth(maxW)
-        local color = ROW_COLOR[row.kind]
-        b.label:SetText(color and (color .. row.text .. "|r") or row.text)
-        local textH = (b.label:GetStringHeight() or 0) + (row.texture and 10 or 6)
-        local h = math.max(row.texture and (ICON_SIZE + 4) or DETAIL_ROW_H, textH)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", dv.content, "TOPLEFT", 0, -y)
-        b:SetSize(width, h)
-        -- el botón W va justo detrás del texto (o a la derecha si el texto ocupa toda la línea)
+        b.label:SetText(row.text)
+        local textH = b.label:GetStringHeight() or 0
+        local h = math.max(row.texture and (iconSize + 6) or DETAIL_ROW_H, textH + 8,
+            buttons > 0 and ROW_BUTTON + 4 or 0)
+        b.label:ClearAllPoints()
+        -- texto centrado en vertical junto a un icono; si no, arriba
+        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", x, row.texture and -math.max(3, (h - textH) / 2) or -4)
+        -- objetos de recompensa: marco detrás del nombre
+        local textW = math.min(b.label:GetStringWidth() or maxW, maxW)
+        if inBand and row.itemId and row.texture then
+            b.nameFrame:ClearAllPoints()
+            b.nameFrame:SetPoint("LEFT", b.icon, "RIGHT", -12, 0)
+            b.nameFrame:SetSize(textW + 50, iconSize + 26)
+            b.nameFrame:Show()
+        else
+            b.nameFrame:Hide()
+        end
+        -- botones justo detrás del texto: Wowhead y, si hay sitio en el mapa, waypoint
+        local bx = x + textW + 8
+        local by = -math.max(1, (math.min(h, iconSize + 6) - ROW_BUTTON) / 2)
+        if not row.texture then by = -1 end
         b.wowhead:ClearAllPoints()
-        local textW = b.label:GetStringWidth() or maxW
-        b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", x + math.min(textW, maxW) + 8, row.texture and -3 or -1)
+        b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
         b.wowhead:SetShown(row.link ~= nil)
-        b:Show()
+        if row.link then bx = bx + ROW_BUTTON + 6 end
+        b.way:ClearAllPoints()
+        b.way:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
+        b.way:SetShown(b.wayPoint ~= nil)
+        b:SetSize(width, h)
+        placed[i] = { b = b, y = y }
         y = y + h
     end
     for i = #rows + 1, #dv.pool do dv.pool[i]:Hide() end
+    -- banda de recompensas abajo si la ficha no llena la vista
+    local shift = 0
+    if bandY then
+        y = y + 12
+        local viewH = dv.scroll:GetHeight() or 0
+        if viewH > y then shift = viewH - y end
+        y = y + shift
+    end
+    for i, p in ipairs(placed) do
+        p.b:ClearAllPoints()
+        p.b:SetPoint("TOPLEFT", dv.content, "TOPLEFT", 0, -(p.y + ((bandIndex and i >= bandIndex) and shift or 0)))
+        p.b:Show()
+    end
+    if bandY then
+        dv.band:ClearAllPoints()
+        dv.band:SetPoint("TOPLEFT", dv.content, "TOPLEFT", -2, -(bandY + shift))
+        dv.band:SetPoint("BOTTOMRIGHT", dv.content, "TOPRIGHT", 2, -y)
+        dv.bandTop:ClearAllPoints()
+        dv.bandTop:SetPoint("BOTTOMLEFT", dv.band, "TOPLEFT", 0, -2)
+        dv.bandTop:SetPoint("BOTTOMRIGHT", dv.band, "TOPRIGHT", 0, -2)
+        dv.band:Show()
+        dv.bandTop:Show()
+    else
+        dv.band:Hide()
+        dv.bandTop:Hide()
+    end
     dv.content:SetHeight(math.max(1, y))
 end
 
@@ -788,12 +970,15 @@ local function updateHeader()
     end
     for name, tab in pairs(tabButtons) do
         local selected = name == currentTab
+        local TC = ns.Theme.colors
         if selected then
-            tab:SetBackdropColor(0.35, 0.28, 0.05, 0.95)
-            tab:SetBackdropBorderColor(1, 0.82, 0)
+            tab:SetBackdropColor(unpack(TC.tabActiveBg))
+            tab:SetBackdropBorderColor(unpack(TC.tabActiveBorder))
+            tab.label:SetTextColor(unpack(TC.tabActiveText))
         else
-            tab:SetBackdropColor(0.08, 0.08, 0.08, 0.95)
-            tab:SetBackdropBorderColor(0.5, 0.5, 0.5)
+            tab:SetBackdropColor(unpack(TC.tabBg))
+            tab:SetBackdropBorderColor(unpack(TC.tabBorder))
+            tab.label:SetTextColor(unpack(TC.tabText))
         end
         if view then tab:Enable() else tab:Disable() end
     end
@@ -1070,6 +1255,16 @@ local function createButton(parent, text, width)
     return b
 end
 
+--- Cambia el texto de un botón por un icono (atlas) del juego si existe en este cliente.
+local function useAtlasIcon(btn, atlas)
+    if not ns.Theme.HasAtlas(atlas) then return end
+    btn:SetText("")
+    local icon = btn:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(16, 16)
+    icon:SetPoint("CENTER")
+    icon:SetAtlas(atlas)
+end
+
 local function createTab(parent, name, text, anchor)
     local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
     tab:SetSize(100, 24)
@@ -1080,16 +1275,21 @@ local function createTab(parent, name, text, anchor)
     local label = newText(tab, "GameFontNormal")
     label:SetPoint("CENTER")
     label:SetText(text)
+    tab.label = label
+    local hl = tab:CreateTexture(nil, "HIGHLIGHT")   -- resaltado al pasar el ratón
+    hl:SetPoint("TOPLEFT", 3, -3)
+    hl:SetPoint("BOTTOMRIGHT", -3, 3)
+    hl:SetColorTexture(unpack(ns.Theme.colors.highlight))
     tabButtons[name] = tab
     return tab
 end
 
---- Panel con fondo oscuro y borde (BackdropTemplate).
+--- Panel de cuero oscuro con borde de bronce (BackdropTemplate; colores en UI/Theme.lua).
 local function createPanel(parent)
     local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     p:SetBackdrop(BACKDROP)
-    p:SetBackdropColor(0, 0, 0, 0.45)
-    p:SetBackdropBorderColor(0.4, 0.4, 0.4)
+    p:SetBackdropColor(unpack(ns.Theme.colors.panelBg))
+    p:SetBackdropBorderColor(unpack(ns.Theme.colors.panelBorder))
     return p
 end
 
@@ -1194,7 +1394,7 @@ function MainFrame:Create()
     rowScroll:SetScrollChild(rowContent)
 
     -- Contenido: ficha (pestaña)
-    infoView = createDetailView(right)
+    infoView = createDetailView(right, true)
     infoView.scroll:SetPoint("TOPLEFT", 6, -80)
     infoView.scroll:SetPoint("BOTTOMRIGHT", -26, 36)
     infoView.scroll:Hide()
@@ -1247,6 +1447,8 @@ function MainFrame:Create()
     local zOut = createButton(treeTools, "-", 36)
     zOut:SetPoint("TOP", zIn, "BOTTOM", 0, -2)
     zOut:SetScript("OnClick", function() MainFrame:SetZoom((view and view.zoom or 1) / ZOOM_STEP) end)
+    useAtlasIcon(zIn, ns.Theme.ICONS.zoomIn)
+    useAtlasIcon(zOut, ns.Theme.ICONS.zoomOut)
     local zOne = createButton(treeTools, "1:1", 36)
     zOne:SetPoint("TOP", zOut, "BOTTOM", 0, -2)
     zOne:SetScript("OnClick", function() MainFrame:SetZoom(1) end)
@@ -1300,26 +1502,38 @@ function MainFrame:Create()
     sidePanel:SetPoint("BOTTOMRIGHT", treeScroll, "BOTTOMRIGHT", -44, 2)
     sidePanel:SetWidth(SIDE_W)
     sidePanel:SetFrameLevel(treeScroll:GetFrameLevel() + 30)
+    -- aspecto de libro de misiones: pergamino con borde marrón (UI/Theme.lua)
+    local T = ns.Theme
     sidePanel:SetBackdrop(BACKDROP)
-    sidePanel:SetBackdropColor(0.03, 0.03, 0.03, 0.97)
-    sidePanel:SetBackdropBorderColor(1, 0.82, 0)
+    sidePanel:SetBackdropColor(0, 0, 0, 0)
+    sidePanel:SetBackdropBorderColor(unpack(T.colors.border))
+    local sideBg = sidePanel:CreateTexture(nil, "BACKGROUND")
+    sideBg:SetPoint("TOPLEFT", 3, -3)
+    sideBg:SetPoint("BOTTOMRIGHT", -3, 3)
+    T.AtlasOr(sideBg, T.ATLAS.parchment, T.colors.parchment)
     sidePanel:EnableMouse(true) -- que los clics no lleguen al árbol de debajo
     local sideClose = createButton(sidePanel, "X", 24)
     sideClose:SetPoint("TOPRIGHT", -6, -6)
     sideClose:SetScript("OnClick", function() MainFrame:ShowDetail(nil) end)
     sidePanel.title = newText(sidePanel, "GameFontNormalLarge")
+    local tPath, tSize, tFlags = sidePanel.title:GetFont()
+    T.SetFont(sidePanel.title, "title", 0, tPath, tSize, tFlags)
+    T.SetColor(sidePanel.title, "title")
     sidePanel.title:SetPoint("TOPLEFT", 10, -10)
     sidePanel.title:SetPoint("RIGHT", sideClose, "LEFT", -4, 0)
     sidePanel.title:SetJustifyH("LEFT")
     sidePanel.title:SetWordWrap(false)
     local sideHint = newText(sidePanel, "GameFontDisable")
-    sideHint:SetPoint("BOTTOMLEFT", 8, 6)
-    sideHint:SetPoint("BOTTOMRIGHT", -8, 6)
+    T.SetColor(sideHint, "note")
+    -- la pista ocupa dos líneas con la fuente del tema: se reserva su sitio (probado en el juego)
+    sideHint:SetPoint("BOTTOMLEFT", 10, 10)
+    sideHint:SetPoint("BOTTOMRIGHT", -10, 10)
     sideHint:SetJustifyH("LEFT")
+    sideHint:SetWordWrap(true)
     sideHint:SetText(L["DETAIL_CLOSE_HINT"])
     sideView = createDetailView(sidePanel)
-    sideView.scroll:SetPoint("TOPLEFT", 6, -36)
-    sideView.scroll:SetPoint("BOTTOMRIGHT", -26, 26)
+    sideView.scroll:SetPoint("TOPLEFT", 6, -40)
+    sideView.scroll:SetPoint("BOTTOMRIGHT", -26, 44)
     sidePanel:Hide()
 
     -- Cuadro para copiar la URL (WoW no deja escribir en el portapapeles: el usuario hace Ctrl+C).

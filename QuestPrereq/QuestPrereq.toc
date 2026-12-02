@@ -26,7 +26,9 @@ Logic\Requirements.lua
 Logic\Plan.lua
 Logic\Starters.lua
 Logic\Waypoint.lua
+Logic\Chains.lua
 
+UI\Theme.lua
 UI\Output.lua
 UI\TreeLayout.lua
 UI\MainFrame.lua

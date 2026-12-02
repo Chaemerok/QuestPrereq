@@ -74,6 +74,10 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                conservados del seguimiento (opts.keep) (PURO)
   Logic/Starters.lua         ← quién da cada misión, zona y coordenadas (PURO)
   Logic/Waypoint.lua         ← AreaId → UiMapID por nombre de zona y destino del waypoint (PURO; docs/TomTom.md)
+  Logic/Chains.lua           ← agrupa los resultados de búsqueda por cadena: la final arriba, sus previas
+                               (a cualquier distancia, y breadcrumbs) debajo con sangría (PURO)
+  UI/Theme.lua               ← tema "libro de misiones": paleta, fuentes (QuestTitleFont/QuestFont) y atlas del
+                               juego (pergamino, banda de recompensas) con respaldo si no existen
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
                                Requisitos / Árbol (diagrama) / ¿Qué falta? / Ficha (objetivos y recompensas);

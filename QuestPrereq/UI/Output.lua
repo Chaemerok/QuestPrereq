@@ -370,6 +370,7 @@ local OBJ_LABEL = { npc = "OBJ_NPC", object = "OBJ_OBJECT", item = "OBJ_ITEM", r
 ---                where = { starts = {starter}, ends = {starter} } }  (Starters.Describe; un starter de tipo
 ---                "item" puede llevar drops = {starter} = quién suelta el objeto)
 --- fila = { kind = "header"|"text"|"line"|"note", text, link = {kind, id} | nil, itemId, texture, depth }
+--- La cabecera de recompensas lleva section = "rewards" (la ventana pinta desde ahí la banda oscura).
 ---   link → botón de Wowhead; itemId → tooltip del objeto al pasar el ratón.
 function Output.DetailRows(quest, details, rewards, progress, ctx)
     ctx = ctx or {}
@@ -447,7 +448,7 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
     end
 
     -- Recompensas
-    add({ kind = "header", text = L["DETAIL_REWARDS"] })
+    add({ kind = "header", text = L["DETAIL_REWARDS"], section = "rewards" })
     local any = false
     if rewards and rewards.xp then
         add({ kind = "line", text = L["DETAIL_XP"]:format(rewards.xp), depth = 1 }); any = true

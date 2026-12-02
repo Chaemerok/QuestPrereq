@@ -92,6 +92,39 @@ function ns:Find(text, maxResults)
     return ns.Search.Find(provider, text, maxResults or self.db.maxResults, searchResolver(provider), filter)
 end
 
+--- Resultados de búsqueda agrupados por línea de misiones (Logic/Chains.lua):
+--- { {match, depth}, ... } con la final de cada cadena en depth 0 y lo que lleva a ella en depth 1.
+function ns:GroupMatches(matches)
+    local provider = ns.Provider.GetActive()
+    if not provider or not matches then return {} end
+    local byId, ids = {}, {}
+    for _, m in ipairs(matches) do
+        if not byId[m.id] then
+            byId[m.id] = m
+            ids[#ids + 1] = m.id
+        end
+    end
+    local function prereqs(id)
+        local q = provider:GetQuest(id)
+        if not q then return nil end
+        if not q.preAny then return q.preAll end
+        if not q.preAll then return q.preAny end
+        local all = {}
+        for _, p in ipairs(q.preAll) do all[#all + 1] = p end
+        for _, p in ipairs(q.preAny) do all[#all + 1] = p end
+        return all
+    end
+    local function breadcrumbOf(id)
+        local q = provider:GetQuest(id)
+        return q and q.breadcrumbOf
+    end
+    local out = {}
+    for _, e in ipairs(ns.Chains.Group(ids, prereqs, breadcrumbOf)) do
+        out[#out + 1] = { match = byId[e.id], depth = e.depth }
+    end
+    return out
+end
+
 --- Alterna mostrar/ocultar las misiones de otra raza o clase.
 function ns:ToggleUnavailable()
     self.db.showUnavailable = not self.db.showUnavailable
@@ -289,6 +322,35 @@ end
 --- Destino de waypoint de un starter (Logic/Starters.lua), o nil, motivo.
 function ns:WaypointTarget(starter)
     return ns.Waypoint.Target(starter, function(areaId) return ns:ResolveMap(areaId) end)
+end
+
+--- Punto de waypoint de un enlace de la ficha ({kind, id}): un NPC u objeto del mundo donde está; un objeto
+--- (ítem), donde está el primer NPC/objeto que lo suelta con coordenadas (un punto general, no exacto).
+--- @return starter (Logic/Starters.lua) con mapa, o nil. Se guarda en caché por sesión.
+local wayCache = {}
+function ns:WaypointForLink(link)
+    if not (link and link.id) then return nil end
+    local key = tostring(link.kind) .. ":" .. link.id
+    if wayCache[key] ~= nil then return wayCache[key] or nil end
+    local provider = ns.Provider.GetActive()
+    local found = false
+    local function first(starters)
+        for _, s in ipairs(ns.Starters.Describe({ starters = starters }, provider, nil)) do
+            if s.kind ~= "item" and self:WaypointTarget(s) then return s end
+        end
+    end
+    if provider then
+        if link.kind == "npc" then
+            found = first({ npcs = { link.id } }) or false
+        elseif link.kind == "object" then
+            found = first({ objects = { link.id } }) or false
+        elseif link.kind == "item" and provider.GetItemSources then
+            local src = provider:GetItemSources(link.id)
+            found = src and first(src) or false
+        end
+    end
+    wayCache[key] = found
+    return found or nil
 end
 
 --- Pone waypoints a una lista de starters (el primero lleva la flecha) y lo dice en el chat.

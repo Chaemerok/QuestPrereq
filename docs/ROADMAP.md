@@ -70,8 +70,9 @@
         juego en el siguiente). `/qp way [nombre|ID]` (sin nada: siguiente paso del seguimiento), `/qp mapcheck`,
         clic en las filas "Se consigue de" (Requisitos, ¿Qué falta?, Ficha) y waypoint automático al avanzar en el
         seguimiento (`db.trackWaypoint`).
-  - [ ] Probar en el juego (**reiniciar el cliente**: fichero nuevo en el `.toc`): `/qp mapcheck`, `/qp way`
-        con y sin TomTom, clic en la ventana.
+  - [x] `/qp mapcheck` en el juego (2026-12-02): 5511 de 5534 quienes dan misiones con mapa (99,6 %); las 23
+        restantes eran zonas propias de QuestieDB (10074 Reinos del Este, 10089 Azeroth) → `Overrides.MapForArea`.
+  - [ ] Probar en el juego: `/qp way` con y sin TomTom, clic en la ventana, y un NPC de la zona 10074.
   - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
@@ -156,10 +157,29 @@
 - [ ] Objetos de recompensa que faltan en QuestieDB (89053 tiene 3 y solo conoce 1): ¿datos propios?
 
 ## Mejoras 4: aspecto
-- [ ] Revisar estilos: paleta de colores común (estados, bordes, fondos) y menos rojo saturado en las tarjetas.
-- [ ] Tipografía coherente en toda la ventana (tamaños de títulos, texto y notas) y más aire entre elementos.
-- [ ] Iconos propios: botón del minimapa y botones de zoom/centrar con iconos en vez de texto ("+", "C", "[ ]").
-- [ ] Pestañas y botones con aspecto de la interfaz del juego (resaltado al pasar el ratón, pestaña activa clara).
+- [x] Resultados de búsqueda en bloques por cadena (`Logic/Chains.lua`, `ns:GroupMatches`): la misión final de
+      cada cadena como está y, debajo y un poco a la derecha, las que llevan a ella (previas a cualquier distancia
+      aunque no salgan en la búsqueda, y breadcrumbs), en orden de la cadena. Lista y tarjetas.
+  - [x] Probado en el juego (2026-12-02).
+- [ ] Tema "libro de misiones": paleta parecida a la del registro de misiones del juego pero más actual.
+  - [x] `UI/Theme.lua`: paleta, fuentes del juego (`QuestTitleFont`, `QuestFont`, `QuestFont_Huge`) y atlas
+        (`QuestDetailsBackgrounds`, `questlog-reward-*`, `UI-QuestItemNameFrame`), con respaldo si no existen.
+  - [x] Ficha y panel lateral del Árbol: pergamino, títulos oscuros con la fuente de misiones, texto marrón y
+        banda oscura de recompensas con marco en los objetos (referencia: captura del registro de misiones).
+  - [x] Probado en el juego (2026-12-02): pergamino, banda de recompensas y panel lateral.
+  - [x] Segunda ronda (tras las capturas): texto sin sombra sobre el pergamino, letra +2 en Ficha y panel lateral,
+        más separación entre secciones, iconos de recompensa de 38 px y recompensas pegadas abajo si sobra sitio.
+  - [x] Botones de cada fila de la Ficha con icono del juego: Wowhead (catalejo; el logo de Wowhead no es nuestro)
+        y waypoint (mapa) si hay sitio en el mapa: NPC/objeto del mundo donde está; objeto que se suelta → primer
+        NPC/objeto que lo suelta (`ns:WaypointForLink`, un punto general).
+  - [x] Lista: más sangría para las que cuelgan de la final de su cadena y líneas acodadas que las unen.
+  - [x] Paleta común en `UI/Theme.lua` para el resto de la ventana: paneles de cuero oscuro con borde de bronce,
+        pestaña activa en tono pergamino con resaltado al pasar el ratón, estados de tarjetas y cajas del árbol
+        en tonos apagados (rojo teja en vez de rojo puro), zoom +/− con iconos del juego si existen.
+  - [x] Probado en el juego (2026-12-02): lista con líneas acodadas, Ficha y árbol.
+  - [ ] Icono del waypoint: chincheta del juego (`Waypoint-MapPin-ChatIcon`) en vez del mapa (se confundía
+        con una X); falta verlo en el juego.
+- [ ] Iconos propios: botón del minimapa y botones de centrar/ajustar con iconos en vez de texto ("C", "[ ]").
 - [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
 - [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).
 

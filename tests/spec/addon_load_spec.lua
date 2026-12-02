@@ -164,6 +164,27 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal(4, #ns.MainFrame:GetCards())
         end)
 
+        it("resultados agrupados por cadena: la final arriba y sus previas debajo, tabuladas", function()
+            -- ejemplo: 900001 → 900002 → 900003 / 900004
+            ns.MainFrame:Search("ejemplo", false)
+            local rows = ns.MainFrame:GetMatchRows()
+            local pos, depth = {}, {}
+            for i, r in ipairs(rows) do
+                if r.questId then pos[r.questId], depth[r.questId] = i, r.depth end
+            end
+            assert.are.equal(1, depth[900001])
+            assert.are.equal(1, depth[900002])
+            assert.are.equal(0, depth[900003])
+            assert.are.equal(0, depth[900004])
+            assert(pos[900001] < pos[900002], "las previas van en orden de la cadena")
+            local root = math.min(pos[900003], pos[900004])
+            assert(root < pos[900001], "la final va encima de sus previas")
+            -- las tarjetas siguen el mismo orden y llevan la sangría
+            local cards = ns.MainFrame:GetCards()
+            assert.are.equal(rows[2].questId, cards[1].id)
+            for _, c in ipairs(cards) do assert.are.equal(depth[c.id], c.depth) end
+        end)
+
         it("buscando por clase, la clase no sale dos veces en la tarjeta", function()
             ns.MainFrame:Search("guerrero", false)
             local card = ns.MainFrame:GetCards()[1]
@@ -490,6 +511,30 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal(0.65, p.y)
             assert.is_true(WoW.superTracked)
             assert(chat():find("Marshal (42.5, 65.0)", 1, true), chat())
+        end)
+
+        it("waypoint de un enlace de la ficha: NPC, objeto que suelta un NPC; facción o instancia, no", function()
+            load(function()
+                _G.LibQuestieDB.Item = H.fakeQuestieDB({}, { items = {
+                    [801] = { name = "Garra", npcDrops = { 601 } },
+                    [802] = { name = "Gema" },
+                } }).Item
+            end)
+            local npc = ns:WaypointForLink({ kind = "npc", id = 601 })
+            assert(npc, "sin punto para el NPC")
+            assert.are.equal(12, npc.zoneId)
+            local item = ns:WaypointForLink({ kind = "item", id = 801 })
+            assert(item, "sin punto para el objeto que suelta 601")
+            assert.are.equal(601, item.id)
+            assert.is_nil(ns:WaypointForLink({ kind = "item", id = 802 }))
+            assert.is_nil(ns:WaypointForLink({ kind = "faction", id = 529 }))
+            assert.is_nil(ns:WaypointForLink({ kind = "npc", id = 602 }))   -- en instancia: sin coordenadas
+            assert.is_nil(ns:WaypointForLink(nil))
+            -- el punto sirve para ns:GoTo
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            WoW.userWaypoint = nil
+            ns:GoTo({ item })
+            assert.are.equal(1429, WoW.userWaypoint.uiMapID)
         end)
 
         it("zonas propias de QuestieDB sin nombre (10074 Reinos del Este) van al mapa fijado a mano", function()
