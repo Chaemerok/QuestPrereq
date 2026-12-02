@@ -54,7 +54,7 @@ Estrategia actual: **adaptador sobre la librería QuestieDB** (`Data/QuestieDBPr
 Fallback: `Data/StaticQuests.lua` — base de datos propia, pequeña, para pruebas y misiones que falten. Solo datos escritos por nosotros (no copiados de bases GPL como NorgannonDB o forever-quests, que obligarían a licenciar el addon como GPL-3.0).
 Ahora contiene 4 misiones de EJEMPLO ficticias (IDs 900001+) que usan los tests de carga; sustituirlas por datos reales antes de publicar.
 
-Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases` y `GetQuestDetails` son opcionales; `ForEachQuest` pasa `info = {zoneId, classes, races, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
+Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcionales `GetNpc`, `GetObject`, `GetItemName`, `GetZoneAliases`, `GetQuestDetails`, `GetItemSources`, `RewardIndexStep`/`GetQuestRewardItems`, y `GetAllQuestIds`/`GetQuestPrereqs` —solo las previas, sin cachear la misión— para el índice de misiones siguientes; `ForEachQuest` pasa `info = {zoneId, classes, races, altName}` para la búsqueda). La lógica nunca habla con QuestieDB directamente.
 
 ## Arquitectura
 ```
@@ -81,13 +81,16 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/Theme.lua               ← tema "libro de misiones": paleta, fuentes (QuestTitleFont/QuestFont) y atlas del
                                juego (pergamino, banda de recompensas) con respaldo si no existen
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
-  UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados | misión con pestañas
-                               Requisitos / Árbol (diagrama) / ¿Qué falta? / Ficha (objetivos y recompensas);
-                               en el Árbol, clic derecho en una caja → su ficha en un panel lateral;
-                               el árbol se mueve sin límites (view.panX/panY) y "C" lo centra
+  UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados (en bloques por cadena, con líneas
+                               acodadas) | misión con pestañas Requisitos / ¿Qué falta? / Árbol / Ficha.
+                               Árbol: cadena ENTERA de la misión abierta (view.treeAnchor); clic en una caja → la
+                               selecciona sin rehacer el árbol (SelectInTree); clic derecho → su ficha en un
+                               panel lateral; se mueve sin límites (view.panX/panY) y "C" lo centra.
+                               Requisitos, ¿Qué falta? y Ficha: botones de Wowhead y waypoint por fila
   UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
-                               variantes con el mismo nombre agrupadas en una caja "(xN)")
+                               variantes con el mismo nombre agrupadas en una caja "(xN)"; raíz virtual que une
+                               los finales de la cadena entera y no se dibuja; opts.targetId = la elegida)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
@@ -134,6 +137,12 @@ Principios:
 - **Trampa de Lua con estados triples**: `cond and false or nil` devuelve `nil`, no `false`. Usar `ifKnown()` o un `if` explícito.
 - **Listas que pueden contener `nil`** (estados desconocidos): guardar el tamaño en `.n` e iterar con `for i = 1, t.n`; `ipairs` y `#` se paran en el primer `nil`.
 - Si se añade una función de la API de WoW, añadirla también a `read_globals` en `.luacheckrc` y a `tests/mocks/wow.lua`.
+- **Trampa del mock**: en `tests/mocks/wow.lua` un campo que no existe en un marco devuelve una función vacía
+  (metatabla). Guardar datos propios en un marco con `false` en vez de `nil` (`b.wayPoint = ... or false`): si no,
+  `if b.campo` es cierto en los tests aunque no lo sea en el juego.
+- **Tema**: colores, fuentes y texturas de la ventana salen de `UI/Theme.lua` (`Theme.colors`, `Theme.status`,
+  `Theme.AtlasOr`, `Theme.SetFont`). Atlas y fuentes del juego siempre con respaldo (`HasAtlas` / `_G[fuente]`).
+  Sobre pergamino, texto sin sombra (`SetShadowColor(0,0,0,0)`); se emborrona.
 
 ## Comandos
 ```bash
@@ -146,7 +155,12 @@ Waypoints: no hay API AreaId → UiMapID; en Forever el nombre de la zona (`C_Ma
 mapa, así que `PlayerState.GetAllMaps` prueba `C_Map.GetMapInfo(1..5000)` una vez por sesión (hay mapas fuera de
 Azeroth 947, p.ej. Isla de Zephras 2665) y `Logic/Waypoint.lua` los indexa por nombre. Con TomTom
 (`## OptionalDeps`, "All Rights Reserved": solo se usa si está instalado) `TomTom:AddWaypoint(uiMapID, x 0–1, y 0–1, opts)`;
-si no, la chincheta del juego (`C_Map.SetUserWaypoint`). Nunca en combate.
+si no, la chincheta del juego (`C_Map.SetUserWaypoint`). Nunca en combate. Botones por fila: `ns:WaypointForLink`
+(NPC/objeto → donde está; ítem → quien lo suelta; misión → quien la da). Detalles en `docs/TomTom.md`.
+
+Árbol con la cadena entera: el índice de misiones siguientes (`ns:EnsureFollowerIndex`, `Logic/Followers.lua`) se
+construye por tramos la primera vez que se abre un árbol y, al terminar, el árbol abierto se rehace solo
+(`MainFrame:OnFollowersReady`). Si la cadena hacia delante pasa de 60 misiones u 8 finales, solo las previas.
 
 Seguimiento: `QuestPrereqDB.tracking["Nombre-Reino"]` (por personaje dentro del único global; la lógica de avisos está en `Core.lua`, `ns:CheckTracking`).
 

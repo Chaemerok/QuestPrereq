@@ -1,9 +1,11 @@
 # Roadmap
 
 ## Siguiente
-- [ ] Probar en el juego el **Planner** (ver "Mejoras 2"): seguimiento al entregar/aceptar, agrupar por zona, bloqueos.
-- [ ] **Aspecto** (ver "Mejoras 4").
-- [ ] Icono propio del botón del minimapa.
+- [ ] Probar en el juego lo que falta (ver cada sección):
+  - **Seguimiento** del Planner: avisos al entregar/aceptar, agrupar por zona y bloqueos ("Mejoras 2").
+  - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
+  - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
+- [ ] Resto de **Mejoras 4**: iconos de "C" y "[ ]" y del minimapa, leyenda de colores del árbol, opciones de aspecto.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
 - [ ] Fase 4: publicación.
 
@@ -72,7 +74,9 @@
         seguimiento (`db.trackWaypoint`).
   - [x] `/qp mapcheck` en el juego (2026-12-02): 5511 de 5534 quienes dan misiones con mapa (99,6 %); las 23
         restantes eran zonas propias de QuestieDB (10074 Reinos del Este, 10089 Azeroth) → `Overrides.MapForArea`.
-  - [ ] Probar en el juego: `/qp way` con y sin TomTom, clic en la ventana, y un NPC de la zona 10074.
+  - [x] Botones de waypoint por fila en Requisitos, ¿Qué falta?, Ficha y panel lateral (`ns:WaypointForLink`):
+        se ven en el juego (2026-12-02). Detalle en `docs/TomTom.md` §4.
+  - [ ] Probar en el juego: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074.
   - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).
   Botón "Wowhead" en la ventana y `/qp wowhead <nombre|ID>`: la URL sale seleccionada en un cuadro de solo lectura
@@ -137,7 +141,8 @@
   solo Horda). Si en Forever se la ofrecen, corregirlo en `Data/Overrides.lua`.
 
 ## Mejoras 3: ficha de misión
-- [x] Pestaña "Ficha" y panel lateral en el Árbol (clic derecho en una caja; clic izquierdo sigue navegando).
+- [x] Pestaña "Ficha" y panel lateral en el Árbol (clic derecho en una caja; el clic izquierdo navegaba, desde
+      el 2026-12-02 selecciona sin rehacer el árbol: ver "Mejoras 4").
 - [x] Objetivos de QuestieDB (texto + criaturas/objetos/ítems/reputación) con botón "W" de Wowhead en cada uno;
       progreso real si la misión está en el registro.
 - [x] Recompensas del juego: XP, dinero, objetos y opciones con su tooltip; reputación.
@@ -161,7 +166,7 @@
       cada cadena como está y, debajo y un poco a la derecha, las que llevan a ella (previas a cualquier distancia
       aunque no salgan en la búsqueda, y breadcrumbs), en orden de la cadena. Lista y tarjetas.
   - [x] Probado en el juego (2026-12-02).
-- [ ] Tema "libro de misiones": paleta parecida a la del registro de misiones del juego pero más actual.
+- [x] Tema "libro de misiones": paleta parecida a la del registro de misiones del juego pero más actual.
   - [x] `UI/Theme.lua`: paleta, fuentes del juego (`QuestTitleFont`, `QuestFont`, `QuestFont_Huge`) y atlas
         (`QuestDetailsBackgrounds`, `questlog-reward-*`, `UI-QuestItemNameFrame`), con respaldo si no existen.
   - [x] Ficha y panel lateral del Árbol: pergamino, títulos oscuros con la fuente de misiones, texto marrón y
@@ -177,8 +182,8 @@
         pestaña activa en tono pergamino con resaltado al pasar el ratón, estados de tarjetas y cajas del árbol
         en tonos apagados (rojo teja en vez de rojo puro), zoom +/− con iconos del juego si existen.
   - [x] Probado en el juego (2026-12-02): lista con líneas acodadas, Ficha y árbol.
-  - [ ] Icono del waypoint: chincheta del juego (`Waypoint-MapPin-ChatIcon`) en vez del mapa (se confundía
-        con una X); falta verlo en el juego.
+  - [x] Icono del waypoint: chincheta del juego (`Waypoint-MapPin-ChatIcon`) en vez del mapa (se confundía
+        con una X). Probado en el juego (2026-12-02).
 - [x] Árbol con la cadena ENTERA: también las misiones que van después de la elegida (`Logic/Followers.lua`: índice
       inverso de previas construido por tramos con `GetAllQuestIds`/`GetQuestPrereqs`, en pausa en combate;
       `ns:TreeChain` une los finales con una raíz virtual que no se dibuja; si la cadena hacia delante pasa de
@@ -192,6 +197,8 @@
 - [x] Pestañas sin sombra y en orden Requisitos, ¿Qué falta?, Árbol, Ficha.
 - [x] Probado en el juego (2026-12-02): cadena entera, selección, fondos, Requisitos/¿Qué falta? y pestañas.
 - [ ] Botones de las recompensas detrás del marco del nombre (antes se montaban encima); falta verlo en el juego.
+
+Pendiente de aspecto:
 - [ ] Iconos propios: botón del minimapa y botones de centrar/ajustar con iconos en vez de texto ("C", "[ ]").
 - [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo, leyenda de colores.
 - [ ] Opciones de aspecto (escala de la ventana, tamaño de letra, transparencia del fondo).

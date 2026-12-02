@@ -4,13 +4,18 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 
 ## Qué hace
 - **Buscador** con autocompletado: por nombre (español o inglés), zona, mazmorra, banda o clase. Resultados en
-  tarjetas con su estado: ✔ hecha · ! se puede aceptar · ? en curso · ✘ no cumples los requisitos.
+  tarjetas con su estado (✔ hecha · ! se puede aceptar · ? en curso · ✘ no cumples los requisitos), agrupados por
+  cadena: la misión final arriba y, con sangría y líneas, las que llevan a ella.
 - **Requisitos** de la misión, marcados como cumplidos o no, y quién la da (zona y coordenadas).
-- **Árbol** de misiones previas: zoom (botones y Ctrl+rueda), se mueve libremente y se centra con "C", agrupa
-  variantes por clase/raza y tiene un modo "solo ruta sugerida". Clic: abrir la misión; clic derecho: su ficha.
-- **¿Qué falta?**: orden sugerido de misiones para desbloquearla.
-- **Ficha**: dónde se consigue y dónde se entrega, objetivos y recompensas (XP, dinero, objetos con tooltip),
-  con un enlace de Wowhead para cada cosa.
+- **¿Qué falta?**: orden sugerido de misiones para desbloquearla, lo que te bloquea y no es una misión ("te faltan
+  3 niveles"), el paso siguiente, agrupar por zona y **seguimiento** con avisos en el chat al entregar misiones.
+- **Árbol** de la cadena entera (las previas y también las que van después): zoom (botones y Ctrl+rueda), se mueve
+  libremente y se centra con "C", agrupa variantes por clase/raza y tiene un modo "solo ruta sugerida".
+  Clic: seleccionar una misión (las pestañas pasan a ella sin perder el árbol); clic derecho: su ficha.
+- **Ficha** con aspecto de libro de misiones: dónde se consigue y dónde se entrega, objetivos y recompensas (XP,
+  dinero, objetos con tooltip).
+- **Wowhead y waypoints** en cada fila donde aplique: enlace de Wowhead para copiar y marca en el mapa (con
+  **TomTom** si lo tienes; si no, la chincheta del juego). Para objetos que se sueltan, donde están quienes los sueltan.
 - Resumen de requisitos al pinchar un enlace de misión del chat y botón en el minimapa.
 
 ## Uso
@@ -19,6 +24,10 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 /qp <nombre de la misión>     busca y muestra requisitos en el chat
 /qp id <questID>              por ID
 /qp plan <nombre o ID>        qué te falta, en orden
+/qp track [nombre o ID]       seguir una misión (sin nada: cómo va el seguimiento)
+/qp untrack                   dejar de seguir
+/qp way [nombre o ID]         waypoint a quien la da (sin nada: al siguiente paso del seguimiento)
+/qp mapcheck                  cuántos de quienes dan misiones tienen mapa para el waypoint
 /qp wowhead <nombre o ID>     enlace de Wowhead para copiar
 /qp all                       mostrar/ocultar misiones de otra raza o clase
 /qp tooltip                   activar/desactivar el resumen en los enlaces del chat
@@ -29,6 +38,7 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 ## Requisitos
 - WoW: Forever (Interface 16001)
 - Recomendado: el addon **QuestieDB** (aporta la base de datos de misiones; se instala aparte, este addon no incluye sus datos)
+- Opcional: **TomTom** para los waypoints con flecha (sin él se usa la chincheta del mapa del juego)
 
 ## Desarrollo
 Ver [CLAUDE.md](CLAUDE.md) y [docs/ROADMAP.md](docs/ROADMAP.md).

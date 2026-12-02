@@ -84,7 +84,7 @@ un mapa falso. Riesgos a comprobar en el juego:
   tienen mapa → caer al mapa de la zona padre, que el AreaId no da).
 - ¿Las coordenadas 0–100 de QuestieDB son del mapa de la zona? (Questie las usa así; dividir entre 100.)
 
-## 3. Comprobaciones en el juego (pendientes)
+## 3. Comprobaciones en el juego (hechas)
 Pegar en el chat con un personaje en Forever:
 ```
 /dump C_Map.GetBestMapForUnit("player"), C_Map.GetMapInfo(C_Map.GetBestMapForUnit("player"))
@@ -149,10 +149,21 @@ también los mapas huérfanos o de otras raíces.
 - En el seguimiento, con TomTom: toda la ruta (un waypoint por paso pendiente) y la flecha en el siguiente.
 - Primer paso: `/qp mapcheck` (cuántos AreaId de `LibQuestieDB.Enum.zoneIDs` y de las misiones se resuelven).
 
-## 4. Plan de implementación (cuando se confirme lo anterior)
-1. `Game/PlayerState.lua`: `GetMapIndex()` (recorrido de mapas, una vez por sesión) y `SetWaypoint(uiMapID, x, y, title)`
-   (TomTom o nativo; nada en combate).
-2. `Logic/Waypoint.lua` (puro): `ResolveMap(areaId, areaName, mapIndex)` → uiMapID con las reglas de desempate.
-3. UI: botón "Ir" en la fila "Se consigue de" (Requisitos, ¿Qué falta?, Ficha) y "Ir al siguiente" en el
-   seguimiento; `/qp way <nombre|ID>`.
-4. Tests con mapas falsos (nombres repetidos, subzonas, instancias).
+## 4. Implementado (2026-12-02)
+1. `Game/PlayerState.lua`: `GetAllMaps()` (C_Map.GetMapInfo 1..5000, una vez por sesión) y
+   `SetWaypoints(points)` → "tomtom" | "native" | nil, motivo ("combat", "nomap", "noapi").
+2. `Logic/Waypoint.lua` (puro): `BuildIndex`, `Resolve` (desempate de arriba), `Target(starter, resolve)` y
+   `StarterCoverage` (para `/qp mapcheck`).
+3. `Data/Overrides.lua` → `Overrides.MapForArea`: zonas propias de QuestieDB sin nombre de área
+   (10074 `EASTERN_KINGDOMS` → 1415, 10089 `AZEROTH` → 947).
+4. `Core.lua`: `ns:ResolveMap`, `ns:WaypointTarget`, `ns:GoTo`, `ns:WayToQuest`, `ns:WayToTracked` y
+   `ns:WaypointForLink({kind, id})`: NPC u objeto del mundo → donde está; objeto (ítem) → donde está el primero
+   que lo suelta (un punto general); misión → quien la da (o, si la inicia un objeto, donde se suelta).
+5. UI: botón con la chincheta del juego (`Waypoint-MapPin-ChatIcon`; si no existe, un icono de mapa) en cada fila
+   donde aplique de Requisitos, ¿Qué falta?, Ficha y el panel lateral del Árbol; clic en las filas "Se consigue
+   de"; `/qp way [nombre|ID]` (sin nada: el siguiente paso del seguimiento) y waypoint automático al avanzar en el
+   seguimiento (`db.trackWaypoint`; con TomTom, toda la ruta con la flecha en el siguiente).
+6. Tests con mapas falsos (nombres repetidos, huérfanos, sin padre, instancias) en `tests/spec/waypoint_spec.lua`
+   y de carga completa en `tests/spec/addon_load_spec.lua`.
+
+Pendiente en el juego: `/qp way` con y sin TomTom (flecha y ruta) y un NPC de la zona 10074.
