@@ -31,6 +31,18 @@ node = { kind = "target"|"quest"|"any", id, name, completed, inLog, status, unkn
   variants = caja que agrupa n variantes con el mismo nombre (id = la más relevante: hecha, en el registro,
   permitida...); noneAllowed = ninguna de ellas la permite tu raza/clase.
 
+TreeLayout.Route(layout, geom) -> { { from, to, points = { {x, y}, ... } }, ... }
+  Líneas EN CODO (en píxeles): cada tramo de una fila a la siguiente baja, cruza en horizontal por el hueco
+  entre las dos filas y vuelve a bajar, con las esquinas achaflanadas. Las líneas que llegan a la misma caja
+  comparten el tramo horizontal (como un organigrama); las que llegan a cajas distintas y se solaparían van a
+  alturas distintas del hueco ("carriles"). geom = {
+    center(col, row) -> x, y      centro de una celda
+    halfH(node) -> media altura de la caja (0 en los puntos intermedios)
+    rowTop(row) -> y del borde de arriba de las cajas de esa fila
+    gap         hueco vertical entre filas (px)
+    chamfer     tamaño del chaflán de las esquinas (px; por defecto 4)
+  }
+
 Algoritmo (Sugiyama simplificado):
   1. Grafo: una misión compartida es un solo nodo; una completada o sin datos es una hoja.
   2. Filas: camino más largo desde el objetivo (previas arriba, objetivo abajo; todas las líneas bajan).
@@ -379,4 +391,96 @@ function TreeLayout.Build(chain, opts)
         rows = virtualMode and maxDepth or (maxDepth + 1), cols = math.floor(maxX - minX + 1e-9) + 1,
         hiddenAlternatives = hidden,
     }
+end
+
+--- Carriles: los tramos horizontales que acaban en el mismo sitio (key) se juntan; los de sitios distintos que
+--- se solapan en horizontal van a carriles distintos (reparto de intervalos, de izquierda a derecha).
+local function assignLanes(spans)
+    local groups, byKey = {}, {}
+    for _, sp in ipairs(spans) do
+        local g = byKey[sp.key]
+        if not g then
+            g = { key = sp.key, xmin = sp.xmin, xmax = sp.xmax }
+            byKey[sp.key] = g
+            groups[#groups + 1] = g
+        else
+            g.xmin, g.xmax = math.min(g.xmin, sp.xmin), math.max(g.xmax, sp.xmax)
+        end
+    end
+    table.sort(groups, function(a, b)
+        if a.xmin ~= b.xmin then return a.xmin < b.xmin end
+        return tostring(a.key) < tostring(b.key)
+    end)
+    local laneEnd = {}   -- carril → x donde acaba su último tramo
+    for _, g in ipairs(groups) do
+        local lane = 1
+        while laneEnd[lane] and laneEnd[lane] >= g.xmin - 4 do lane = lane + 1 end
+        laneEnd[lane] = g.xmax
+        g.lane = lane
+    end
+    return byKey, #laneEnd
+end
+
+function TreeLayout.Route(layout, geom)
+    local chamfer = geom.chamfer or 4
+    local nodes = layout.nodes
+    -- 1. Tramos: de un punto de una fila al de la fila siguiente.
+    local paths, spansByRow = {}, {}
+    for ei, e in ipairs(layout.edges) do
+        local from, to = nodes[e.from], nodes[e.to]
+        if to.kind ~= "virtual" and from.kind ~= "virtual" then
+            local fx, fy = geom.center(from.col, from.row)
+            local pts = { { x = fx, y = fy + geom.halfH(from), row = from.row } }
+            for k, v in ipairs(e.via or {}) do
+                local x, y = geom.center(v.col, v.row)
+                pts[#pts + 1] = { x = x, y = y, row = v.row, key = "e" .. ei .. ":" .. k }
+            end
+            local tx, ty = geom.center(to.col, to.row)
+            pts[#pts + 1] = { x = tx, y = ty - geom.halfH(to), row = to.row, key = "n" .. e.to }
+            local path = { from = e.from, to = e.to, pts = pts }
+            paths[#paths + 1] = path
+            for k = 1, #pts - 1 do
+                local a, b = pts[k], pts[k + 1]
+                if math.abs(a.x - b.x) > 0.5 then
+                    local list = spansByRow[b.row] or {}
+                    spansByRow[b.row] = list
+                    list[#list + 1] = { key = b.key, xmin = math.min(a.x, b.x), xmax = math.max(a.x, b.x) }
+                end
+            end
+        end
+    end
+    -- 2. Carriles por fila de llegada.
+    local lanes = {}
+    for row, spans in pairs(spansByRow) do
+        local byKey, n = assignLanes(spans)
+        lanes[row] = { byKey = byKey, n = n }
+    end
+    -- 3. Polilíneas en codo con chaflán.
+    local out = {}
+    for _, path in ipairs(paths) do
+        local p = path.pts
+        local points = { { p[1].x, p[1].y } }
+        local function add(x, y)
+            local last = points[#points]
+            if math.abs(last[1] - x) > 0.01 or math.abs(last[2] - y) > 0.01 then points[#points + 1] = { x, y } end
+        end
+        for k = 1, #p - 1 do
+            local a, b = p[k], p[k + 1]
+            if math.abs(a.x - b.x) > 0.5 then
+                local L = lanes[b.row]
+                local lane = L.byKey[b.key].lane
+                local cy = geom.rowTop(b.row) - geom.gap * lane / (L.n + 1)
+                local dir = b.x > a.x and 1 or -1
+                local c = math.min(chamfer, math.abs(b.x - a.x) / 2, cy - a.y, b.y - cy)
+                if c < 0 then c = 0 end
+                add(a.x, cy - c)
+                add(a.x + dir * c, cy)
+                add(b.x - dir * c, cy)
+                add(b.x, cy + c)
+            end
+            add(b.x, b.y)
+        end
+        out[#out + 1] = { from = path.from, to = path.to, points = points }
+    end
+    return out
 end

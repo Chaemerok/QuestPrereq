@@ -93,7 +93,9 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
   UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
                                variantes con el mismo nombre agrupadas en una caja "(xN)"; raíz virtual que une
-                               los finales de la cadena entera y no se dibuja; opts.targetId = la elegida)
+                               los finales de la cadena entera y no se dibuja; opts.targetId = la elegida);
+                               TreeLayout.Route: líneas en codo en píxeles (tramo horizontal compartido por
+                               caja de llegada, carriles si se solapan)
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin

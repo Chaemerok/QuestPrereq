@@ -242,6 +242,82 @@ describe("TreeLayout", function()
         end)
     end)
 
+    describe("Route (líneas en codo)", function()
+        local NODE_H, ROW_H = 40, 70
+        local geom = {
+            center = function(col, row) return 10 + col * 100, 10 + row * ROW_H + NODE_H / 2 end,
+            halfH = function(n) return n.kind == "dummy" and 0 or NODE_H / 2 end,
+            rowTop = function(row) return 10 + row * ROW_H end,
+            gap = ROW_H - NODE_H,
+        }
+
+        local function horizontalYs(points)
+            local ys = {}
+            for i = 2, #points do
+                if math.abs(points[i][2] - points[i - 1][2]) < 0.01 then ys[#ys + 1] = points[i][2] end
+            end
+            return ys
+        end
+
+        it("cada línea sale de abajo de su caja y llega arriba de la otra, solo en vertical, horizontal o chaflán",
+            function()
+            local l = layout(43)
+            local routes = ns.TreeLayout.Route(l, geom)
+            assert.are.equal(#l.edges, #routes)
+            for _, r in ipairs(routes) do
+                local from, to = l.nodes[r.from], l.nodes[r.to]
+                local fx, fy = geom.center(from.col, from.row)
+                local tx, ty = geom.center(to.col, to.row)
+                assert.are.same({ fx, fy + NODE_H / 2 }, r.points[1])
+                assert.are.same({ tx, ty - NODE_H / 2 }, r.points[#r.points])
+                for i = 2, #r.points do
+                    local dx = math.abs(r.points[i][1] - r.points[i - 1][1])
+                    local dy = r.points[i][2] - r.points[i - 1][2]
+                    assert.is_true(dy >= -0.01, "nunca sube")
+                    assert.is_true(dx < 0.01 or math.abs(dy) < 0.01 or math.abs(dx - dy) < 0.01)
+                end
+            end
+        end)
+
+        it("las que llegan a la misma caja comparten el tramo horizontal, dentro del hueco", function()
+            local l = layout(43)   -- tres previas → Ancha
+            local ys = {}
+            for _, r in ipairs(ns.TreeLayout.Route(l, geom)) do
+                for _, y in ipairs(horizontalYs(r.points)) do ys[y] = true end
+            end
+            local n, y0 = 0, nil
+            for y in pairs(ys) do n = n + 1; y0 = y end
+            assert.are.equal(1, n)
+            local target = byId(l, 43)
+            assert.is_true(y0 < geom.rowTop(target.row) and y0 > geom.rowTop(target.row) - geom.gap)
+        end)
+
+        it("las que van a cajas distintas y se solaparían van por carriles distintos", function()
+            local l = {
+                nodes = {
+                    { kind = "quest", col = 0, row = 0 }, { kind = "quest", col = 3, row = 0 },
+                    { kind = "quest", col = 1, row = 1 }, { kind = "quest", col = 2, row = 1 },
+                },
+                edges = { { from = 1, to = 4, via = {} }, { from = 2, to = 3, via = {} } },
+            }
+            local r = ns.TreeLayout.Route(l, geom)
+            local y1, y2 = horizontalYs(r[1].points)[1], horizontalYs(r[2].points)[1]
+            assert.is_not_nil(y1)
+            assert.is_not_nil(y2)
+            assert.are_not.equal(y1, y2)
+        end)
+
+        it("misma columna: línea recta; la raíz virtual no se dibuja", function()
+            local r = ns.TreeLayout.Route(layout(3), geom)
+            for _, route in ipairs(r) do assert.are.equal(2, #route.points) end
+            local l = {
+                nodes = { { kind = "quest", col = 0, row = 0 }, { kind = "virtual", col = 0, row = 1 } },
+                edges = { { from = 1, to = 2, via = {} } },
+            }
+            assert.are.equal(0, #ns.TreeLayout.Route(l, geom))
+        end)
+    end)
+
     it("route: solo la alternativa que elegiría el plan", function()
         ns = H.load({ "Logic/Requirements.lua", "Logic/Plan.lua", "UI/TreeLayout.lua" })
         local chain = ns.Requirements.BuildChain(12, provider, H.fakePlayer({ inLog = { 11 } }))

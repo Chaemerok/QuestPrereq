@@ -906,6 +906,17 @@ local function getNodeBox(i)
     if box then return box end
     box = CreateFrame("Button", nil, treeCanvas, "BackdropTemplate")
     box:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- sombra suave: la misma forma redondeada, negra y desplazada, por debajo de la caja
+    local shadow = CreateFrame("Frame", nil, treeCanvas, "BackdropTemplate")
+    shadow:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -3)
+    shadow:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 3, -4)
+    shadow:SetBackdrop(BACKDROP)
+    shadow:SetBackdropColor(0, 0, 0, 0.45)
+    shadow:SetBackdropBorderColor(0, 0, 0, 0.55)
+    shadow:SetFrameLevel(math.max(0, box:GetFrameLevel() - 1))
+    box:SetScript("OnShow", function() shadow:Show() end)
+    box:SetScript("OnHide", function() shadow:Hide() end)
+    box.shadow = shadow
     box:SetScript("OnClick", onNodeClick)
     box:SetScript("OnEnter", onNodeEnter)
     box:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -1057,30 +1068,27 @@ local function renderTree()
     end
     for i = #layout.nodes + 1, #nodePool do nodePool[i]:Hide() end
 
-    -- Líneas: de la caja de arriba a la de abajo, pasando por los puntos intermedios.
+    -- Líneas en codo (TreeLayout.Route): de la caja de arriba a la de abajo, cruzando por el hueco entre filas.
     local used = 0
-    local function segment(c, startFn, endFn)
-        used = used + 1
-        local line = getLine(used)
-        line:ClearAllPoints()
-        startFn(line)
-        endFn(line)
-        line:SetColorTexture(c[1], c[2], c[3], c[4])
-        line:Show()
-    end
-    local function drawEdge(e)
-        local from, to = nodePool[e.from], nodePool[e.to]
-        local c = nodeColors(layout.nodes[e.from]).line
-        local prevFn = function(line) line:SetStartPoint("BOTTOM", from, 0, 0) end
-        for _, pt in ipairs(e.via or {}) do
-            local x, y = center(pt.col, pt.row)
-            segment(c, prevFn, function(line) line:SetEndPoint("TOPLEFT", treeCanvas, x, -y) end)
-            prevFn = function(line) line:SetStartPoint("TOPLEFT", treeCanvas, x, -y) end
+    local routes = ns.TreeLayout.Route(layout, {
+        center = center,
+        halfH = function(node) return (node.kind == "any" and ANY_H or NODE_H) / 2 end,
+        rowTop = function(row) return TREE_PAD + row * ROW_H end,
+        gap = ROW_H - NODE_H,
+        chamfer = 5,
+    })
+    for _, r in ipairs(routes) do
+        local c = nodeColors(layout.nodes[r.from]).line
+        for k = 2, #r.points do
+            local p0, p1 = r.points[k - 1], r.points[k]
+            used = used + 1
+            local line = getLine(used)
+            line:ClearAllPoints()
+            line:SetStartPoint("TOPLEFT", treeCanvas, p0[1], -p0[2])
+            line:SetEndPoint("TOPLEFT", treeCanvas, p1[1], -p1[2])
+            line:SetColorTexture(c[1], c[2], c[3], c[4])
+            line:Show()
         end
-        segment(c, prevFn, function(line) line:SetEndPoint("TOP", to, 0, 0) end)
-    end
-    for _, e in ipairs(layout.edges) do
-        if layout.nodes[e.to].kind ~= "virtual" then drawEdge(e) end
     end
     for i = used + 1, #linePool do linePool[i]:Hide() end
 

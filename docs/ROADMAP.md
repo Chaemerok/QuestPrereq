@@ -4,7 +4,7 @@
 - [ ] Probar en el juego lo que falta (ver cada sección):
   - **Waypoints**: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074 ("Fase 3").
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
-- [ ] Resto de **Mejoras 4**: diagrama con cajas más suaves y líneas curvas o en codo; tamaño de letra.
+- [ ] Resto de **Mejoras 4**: tamaño de letra.
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
 - [ ] Fase 4: publicación.
 
@@ -229,7 +229,10 @@ Pendiente de aspecto:
 - [x] Clic en una misión de la lista de la izquierda (tarjetas o lista compacta, y Intro con un solo resultado):
       siempre al Árbol. Antes dependía de la misión (Árbol si estaba pendiente con previas; si no, Requisitos).
   - [x] Probado en el juego (2026-12-02).
-- [ ] Diagrama: cajas con esquinas/sombras más suaves, líneas curvas o en codo.
+- [x] Diagrama: líneas en codo con esquinas achaflanadas (`TreeLayout.Route`, puro y testeado): las que llegan a
+      la misma caja comparten el tramo horizontal, como un organigrama; las que se cruzarían van por carriles a
+      distintas alturas del hueco. Cajas con sombra suave debajo.
+  - [x] Probado en el juego (2026-12-02).
 - [x] Opciones de aspecto en Opciones → AddOns → QuestPrereq (deslizadores, `UI/Options.lua`): escala de la
       ventana (`QuestPrereqDB.scale`), escala y opacidad del fondo del panel de seguimiento
       (`QuestPrereqDB.tracker.scale/alpha`). Valores recortados a 0,6–1,5 y 0–1, en pasos de 0,05. Nunca en combate.
