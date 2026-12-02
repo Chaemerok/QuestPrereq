@@ -95,6 +95,7 @@ QuestPrereq/                 ← carpeta del addon (la que se copia al juego)
                                los finales de la cadena entera y no se dibuja; opts.targetId = la elegida)
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
+  UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas, sin desplegables)
   UI/MinimapButton.lua       ← botón propio en el minimapa (sin LibDBIcon); geometría pura testeada
 tests/
   helpers.lua                ← carga módulos sueltos, proveedor y jugador falsos
@@ -158,7 +159,8 @@ Waypoints: no hay API AreaId → UiMapID; en Forever el nombre de la zona (`C_Ma
 mapa, así que `PlayerState.GetAllMaps` prueba `C_Map.GetMapInfo(1..5000)` una vez por sesión (hay mapas fuera de
 Azeroth 947, p.ej. Isla de Zephras 2665) y `Logic/Waypoint.lua` los indexa por nombre. Con TomTom
 (`## OptionalDeps`, "All Rights Reserved": solo se usa si está instalado) `TomTom:AddWaypoint(uiMapID, x 0–1, y 0–1, opts)`;
-si no, la chincheta del juego (`C_Map.SetUserWaypoint`). Nunca en combate. Botones por fila: `ns:WaypointForLink`
+si no, o si el usuario lo elige (`QuestPrereqDB.useTomTom = false`: casilla en las opciones o `/qp waymode`),
+la chincheta del juego (`C_Map.SetUserWaypoint`). `ns:UseTomTom()` dice cuál se usa. Nunca en combate. Botones por fila: `ns:WaypointForLink`
 (NPC/objeto → donde está; ítem → quien lo suelta; misión → quien la da). Detalles en `docs/TomTom.md`.
 
 Árbol con la cadena entera: el índice de misiones siguientes (`ns:EnsureFollowerIndex`, `Logic/Followers.lua`) se
@@ -170,7 +172,7 @@ máx. 5; por personaje dentro del único global). Lógica en `Logic/Tracking.lua
 avisa en el chat de "ya puedes aceptarla", completada e imposible; el resto se ve en el panel `UI/Tracker.lua`
 (`QuestPrereqDB.tracker`: posición, plegado, oculto).
 
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp waymode [tomtom|juego]`; `/qp opciones`; `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

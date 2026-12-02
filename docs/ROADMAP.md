@@ -75,6 +75,9 @@
         restantes eran zonas propias de QuestieDB (10074 Reinos del Este, 10089 Azeroth) → `Overrides.MapForArea`.
   - [x] Botones de waypoint por fila en Requisitos, ¿Qué falta?, Ficha y panel lateral (`ns:WaypointForLink`):
         se ven en el juego (2026-12-02). Detalle en `docs/TomTom.md` §4.
+  - [x] Opción para elegir TomTom o la chincheta del juego aunque TomTom esté instalado (2026-12-02):
+        casilla en Opciones → AddOns → QuestPrereq (`UI/Options.lua`, Settings API) y `/qp waymode [tomtom|juego]`;
+        `/qp opciones` abre la página. Probado en el juego (2026-12-02).
   - [ ] Probar en el juego: `/qp way` y los botones con y sin TomTom (flecha y ruta), y un NPC de la zona 10074.
   - [x] API de TomTom v4.5.0 leída de la copia instalada (README "Supported Addon API"): `AddWaypoint(uiMapID, x0-1, y0-1, opts)` → uid, `RemoveWaypoint(uid)`; soporta Forever (16001).
 - [x] Integración con Wowhead: URL verificada `https://www.wowhead.com/forever/quest=<ID>` (p.ej. 3528 = The God Hakkar).

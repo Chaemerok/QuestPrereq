@@ -133,6 +133,23 @@ function M.install(opts)
     }
     _G.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) M.superTracked = v end }
     _G.TomTom = nil
+    -- Settings (página de opciones): guarda lo registrado en M.settings
+    M.settings = { categories = {}, checkboxes = {}, opened = nil }
+    _G.Settings = {
+        RegisterVerticalLayoutCategory = function(name)
+            return { name = name, GetID = function() return 42 end }
+        end,
+        RegisterAddOnSetting = function(_, variable, key, tbl, vtype, name, default)
+            local setting = { variable = variable, key = key, tbl = tbl, vtype = vtype, name = name, default = default }
+            function setting:SetValueChangedCallback(fn) self.callback = fn end
+            -- como el juego: escribe en la tabla y avisa
+            function setting:SetValue(v) self.tbl[self.key] = v; if self.callback then self.callback(self, v) end end
+            return setting
+        end,
+        CreateCheckbox = function(_, setting) table.insert(M.settings.checkboxes, setting) end,
+        RegisterAddOnCategory = function(cat) table.insert(M.settings.categories, cat) end,
+        OpenToCategory = function(id) M.settings.opened = id end,
+    }
     -- Temporizador síncrono: el callback se ejecuta al momento (salvo que opts.deferTimers).
     M.timers = {}
     _G.C_Timer = {

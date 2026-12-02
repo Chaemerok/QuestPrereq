@@ -672,6 +672,53 @@ describe("Carga completa del addon (mock)", function()
             assert.is_nil(WoW.userWaypoint, "con TomTom no usa la chincheta del juego")
         end)
 
+        local function fakeTomTom(added)
+            return {
+                AddWaypoint = function(_, m, x, y) added[#added + 1] = { m = m, x = x, y = y }; return {} end,
+                RemoveWaypoint = function() end,
+                IsCrazyArrowEmpty = function() return true end,
+            }
+        end
+
+        it("opción: con TomTom instalado se puede elegir la chincheta del juego (/qp waymode)", function()
+            local added = {}
+            load(function() _G.TomTom = fakeTomTom(added) end)
+            _G.SlashCmdList.QUESTPREREQ("waymode juego")
+            assert.is_false(ns.db.useTomTom)
+            assert(chat():find(ns.L["WAYMODE_GAME"], 1, true), chat())
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            assert.are.equal(0, #added, "no usa TomTom")
+            assert.are.equal(1429, WoW.userWaypoint.uiMapID)
+            assert.is_false(ns:UseTomTom())
+
+            WoW.userWaypoint = nil
+            _G.SlashCmdList.QUESTPREREQ("waymode")   -- sin argumento: alterna
+            assert.is_true(ns.db.useTomTom)
+            _G.SlashCmdList.QUESTPREREQ("way 500")
+            _G.TomTom = nil
+            assert.are.equal(1, #added)
+            assert.is_nil(WoW.userWaypoint)
+        end)
+
+        it("opción en el menú del juego: casilla ligada a QuestPrereqDB.useTomTom", function()
+            load()
+            assert.are.equal(1, #WoW.settings.categories)
+            local cb = WoW.settings.checkboxes[1]
+            assert.are.equal("useTomTom", cb.key)
+            assert.are.equal(ns.db, cb.tbl)
+            assert.are.equal("boolean", cb.vtype)
+            cb:SetValue(false)
+            assert.is_false(ns.db.useTomTom)
+            _G.SlashCmdList.QUESTPREREQ("opciones")
+            assert.are.equal(42, WoW.settings.opened)
+        end)
+
+        it("sin la API de Settings el addon carga igual y /qp opciones lo dice", function()
+            load(function() _G.Settings = nil end)
+            _G.SlashCmdList.QUESTPREREQ("opciones")
+            assert(chat():find(ns.L["OPTIONS_UNAVAILABLE"], 1, true), chat())
+        end)
+
         it("sin coordenadas (instancia) lo dice y no pone nada", function()
             load()
             _G.SlashCmdList.QUESTPREREQ("way 501")

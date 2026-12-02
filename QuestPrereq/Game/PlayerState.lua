@@ -292,11 +292,12 @@ end
 --- Con TomTom (API de su README, v4.5.0): todos los puntos. Sin TomTom: chincheta del juego en el primero
 --- (C_Map.SetUserWaypoint / UiMapPoint.CreateFromCoordinates / C_SuperTrack.SetSuperTrackedUserWaypoint,
 --- verificadas; "AllowedWhenUntainted": nunca en combate).
+--- useTomTom = false: siempre la chincheta del juego aunque TomTom esté instalado (opción del usuario).
 --- @return "tomtom"|"native"|nil, nº de puntos puestos o motivo ("combat"|"nomap"|"noapi")
-function PlayerState.SetWaypoints(points)
+function PlayerState.SetWaypoints(points, useTomTom)
     if InCombatLockdown() then return nil, "combat" end
     if not (points and points[1]) then return nil, "nomap" end
-    if PlayerState.HasTomTom() then
+    if useTomTom ~= false and PlayerState.HasTomTom() then
         PlayerState.ClearWaypoints()
         for i, p in ipairs(points) do
             -- una tabla de opciones nueva por waypoint: TomTom escribe en ella
@@ -310,6 +311,7 @@ function PlayerState.SetWaypoints(points)
     if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates) then
         return nil, "noapi"
     end
+    PlayerState.ClearWaypoints()   -- los de TomTom que quedaran de antes de cambiar la opción
     local p = points[1]
     -- TODO(verificar-api): la wiki no dice el rango de x, y en UiMapPoint; se usa 0–1 (como GetMapInfoAtPosition
     -- y el enlace |Hworldmap|, que guarda x·10000). Comprobar en el juego que la chincheta cae en su sitio.

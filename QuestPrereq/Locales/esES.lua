@@ -8,7 +8,8 @@ local L = ns.L
 
 L["ADDON_LOADED"] = "cargado. Escribe /qp <nombre de misión>."
 L["USAGE"] = "Uso: /qp (ventana) | /qp <nombre de misión> | /qp id <questID> | /qp plan <nombre o ID>"
-    .. " | /qp track [nombre o ID] | /qp untrack [nombre o ID] | /qp tracker | /qp way [nombre o ID] | /qp mapcheck"
+    .. " | /qp track [nombre o ID] | /qp untrack [nombre o ID] | /qp tracker"
+    .. " | /qp waymode [tomtom|juego] | /qp opciones | /qp way [nombre o ID] | /qp mapcheck"
     .. " | /qp wowhead <nombre o ID>"
     .. " | /qp all | /qp tooltip | /qp minimap | /qp debug"
 L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala el addon QuestieDB para tener datos completos."
@@ -178,3 +179,13 @@ L["TRACKER_TITLE_HINT"] = "Clic: abrir en QuestPrereq. Clic derecho: dejar de se
 L["TRACKER_COLLAPSE"] = "Plegar / desplegar"
 L["TRACKER_CLOSE"] = "Ocultar el panel (/qp tracker para volver a verlo)"
 L["TRACKER_HIDDEN"] = "Panel de seguimiento oculto. /qp tracker para mostrarlo."
+
+-- Opciones (UI/Options.lua) y tipo de waypoint
+L["OPTIONS_USE_TOMTOM"] = "Usar TomTom para los waypoints"
+L["OPTIONS_USE_TOMTOM_TIP"] = "Activado: flecha de TomTom (y toda la ruta de una misión seguida)."
+    .. " Desactivado: la chincheta del mapa del juego."
+    .. " Si TomTom no está instalado, siempre se usa la chincheta del juego."
+L["OPTIONS_UNAVAILABLE"] = "El panel de opciones no está disponible. Usa /qp waymode [tomtom|juego]."
+L["WAYMODE_TOMTOM"] = "Waypoints: TomTom."
+L["WAYMODE_TOMTOM_MISSING"] = "Waypoints: TomTom (no está instalado: se usa la chincheta del juego)."
+L["WAYMODE_GAME"] = "Waypoints: chincheta del mapa del juego."

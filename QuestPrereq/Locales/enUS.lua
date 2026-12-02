@@ -11,7 +11,8 @@ ns.locale = GetLocale and GetLocale() or "enUS"
 
 L["ADDON_LOADED"] = "loaded. Type /qp <quest name>."
 L["USAGE"] = "Usage: /qp (window) | /qp <quest name> | /qp id <questID> | /qp plan <quest name or ID>"
-    .. " | /qp track [name or ID] | /qp untrack [name or ID] | /qp tracker | /qp way [name or ID] | /qp mapcheck"
+    .. " | /qp track [name or ID] | /qp untrack [name or ID] | /qp tracker"
+    .. " | /qp waymode [tomtom|game] | /qp options | /qp way [name or ID] | /qp mapcheck"
     .. " | /qp wowhead <quest name or ID>"
     .. " | /qp all | /qp tooltip | /qp minimap | /qp debug"
 L["NO_PROVIDER"] = "No quest database available. Install the QuestieDB addon for full data."
@@ -183,3 +184,12 @@ L["TRACKER_TITLE_HINT"] = "Click: open in QuestPrereq. Right-click: stop trackin
 L["TRACKER_COLLAPSE"] = "Collapse / expand"
 L["TRACKER_CLOSE"] = "Hide the panel (/qp tracker to show it again)"
 L["TRACKER_HIDDEN"] = "Tracker panel hidden. /qp tracker to show it."
+
+-- Opciones (UI/Options.lua) y tipo de waypoint
+L["OPTIONS_USE_TOMTOM"] = "Use TomTom for waypoints"
+L["OPTIONS_USE_TOMTOM_TIP"] = "On: TomTom arrow (and the whole route of a tracked quest). Off: the game's own map pin."
+    .. " If TomTom isn't installed, the game's pin is always used."
+L["OPTIONS_UNAVAILABLE"] = "The options panel isn't available. Use /qp waymode [tomtom|game]."
+L["WAYMODE_TOMTOM"] = "Waypoints: TomTom."
+L["WAYMODE_TOMTOM_MISSING"] = "Waypoints: TomTom (not installed: using the game's map pin)."
+L["WAYMODE_GAME"] = "Waypoints: the game's map pin."

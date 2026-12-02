@@ -13,6 +13,7 @@ local DEFAULTS = {
     listStyle = "cards",       -- lista de resultados: "cards" (tarjetas) | "compact" (una línea)
     planByZone = false,        -- "¿Qué falta?": agrupar los pasos por zona
     trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar
+    useTomTom = true,          -- waypoints con TomTom si está instalado (false: siempre la chincheta del juego)
     tracking = {},             -- misiones seguidas por personaje: { ["Nombre-Reino"] = { list = { {questId, keep, ready} } } }
     tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false }, -- panel de seguimiento
     maxResults = 8,
@@ -440,7 +441,7 @@ function ns:GoTo(starters, quiet)
         if not quiet then ns:Print(L["WAY_NONE"], L["WAY_WHY_" .. (why or "nozone")]) end
         return nil
     end
-    local mode, n = ns.PlayerState.SetWaypoints(points)
+    local mode, n = ns.PlayerState.SetWaypoints(points, ns.db.useTomTom)
     if not mode then
         if not quiet then ns:Print(L["WAY_NONE"], L["WAY_WHY_" .. tostring(n)] or tostring(n)) end
         return nil
@@ -453,6 +454,22 @@ function ns:GoTo(starters, quiet)
         ns:Print(mode == "tomtom" and L["WAY_SET_TOMTOM"] or L["WAY_SET"], where)
     end
     return mode
+end
+
+--- ¿Se ponen los waypoints con TomTom? (instalado y elegido en las opciones)
+function ns:UseTomTom()
+    return ns.db.useTomTom ~= false and ns.PlayerState.HasTomTom()
+end
+
+--- Cambia entre TomTom y la chincheta del juego (opción del panel y /qp waymode).
+function ns:SetUseTomTom(value)
+    ns.db.useTomTom = value and true or false
+    if not ns.db.useTomTom then ns.PlayerState.ClearWaypoints() end
+end
+
+function ns:PrintWaypointMode()
+    if not ns.db.useTomTom then return ns:Print(L["WAYMODE_GAME"]) end
+    ns:Print(ns.PlayerState.HasTomTom() and L["WAYMODE_TOMTOM"] or L["WAYMODE_TOMTOM_MISSING"])
 end
 
 --- Waypoint a quien da una misión.
@@ -484,7 +501,7 @@ function ns:WayToTracked(questId, quiet)
     local starters = {}
     local nxt = view.next
     if nxt then starters[1] = (nxt.complete and nxt.ender) or nxt.starter end
-    if ns.PlayerState.HasTomTom() then
+    if ns:UseTomTom() then
         for _, step in ipairs(plan.steps) do
             if not step.done and step ~= plan.next and step.starter then starters[#starters + 1] = step.starter end
         end
@@ -690,6 +707,19 @@ SlashCmdList["QUESTPREREQ"] = function(input)
         if rest == "" then return ns:WayToTracked() end
         if tonumber(rest) then return ns:WayToQuest(tonumber(rest)) end
         return ns:SearchAndShow(rest, ns.WayToQuest)
+    elseif cmd == "waymode" then
+        local arg = rest:lower()
+        if arg == "tomtom" then
+            ns:SetUseTomTom(true)
+        elseif arg == "game" or arg == "juego" then
+            ns:SetUseTomTom(false)
+        else
+            ns:SetUseTomTom(not ns.db.useTomTom)
+        end
+        return ns:PrintWaypointMode()
+    elseif cmd == "options" or cmd == "opciones" or cmd == "config" then
+        if not (ns.Options and ns.Options.Open()) then ns:Print(L["OPTIONS_UNAVAILABLE"]) end
+        return
     elseif cmd == "mapcheck" then
         return ns:MapCheck()
     elseif cmd == "plan" and rest ~= "" then
@@ -746,6 +776,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         ns.Provider.Initialize()
         if ns.Tooltip then ns.Tooltip.Install() end
         if ns.MinimapButton then ns.MinimapButton.Refresh() end
+        if ns.Options then ns.Options.Register() end
         ns:Print("%s %s", ns.version, L["ADDON_LOADED"])
         for name in pairs(QUEST_EVENTS) do events:RegisterEvent(name) end
         events:RegisterEvent("PLAYER_REGEN_ENABLED")

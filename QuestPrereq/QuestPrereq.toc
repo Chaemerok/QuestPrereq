@@ -37,3 +37,4 @@ UI\MainFrame.lua
 UI\Tracker.lua
 UI\Tooltip.lua
 UI\MinimapButton.lua
+UI\Options.lua
