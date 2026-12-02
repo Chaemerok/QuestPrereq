@@ -8,8 +8,7 @@ secreto se omite (no falla).
 ## 1. Una sola vez
 
 ### Repositorio de GitHub
-1. Crear el repositorio en GitHub y subir `master` (`git remote add origin <url>` y `git push -u origin master`).
-   Ahora mismo el repositorio local no tiene remoto.
+1. Crear el repositorio en GitHub (hecho: https://github.com/Chaemerok/QuestPrereq) y subir `main` (`git remote add origin <url>` y `git push -u origin main`).
 2. *Settings → Actions → General → Workflow permissions*: **Read and write permissions** (la Action crea la
    release; sin esto falla con "Resource not accessible by integration").
 
@@ -28,7 +27,7 @@ secreto se omite (no falla).
 3. Crear un token en el panel de Wago y guardarlo como secreto `WAGO_API_TOKEN`.
 
 ## 2. Cada versión
-1. Probar en el juego y tener `master` con los tests en verde.
+1. Probar en el juego y tener `main` con los tests en verde.
 2. Etiquetar y subir la etiqueta:
    ```powershell
    git tag v1.0.0
