@@ -17,6 +17,8 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 - **Wowhead y waypoints** en cada fila donde aplique: enlace de Wowhead para copiar y marca en el mapa (con
   **TomTom** si lo tienes; si no, la chincheta del juego). Para objetos que se sueltan, donde están quienes los sueltan.
 - Resumen de requisitos al pinchar un enlace de misión del chat y botón en el minimapa.
+- En **inglés y español**: usa el idioma del juego (inglés si no es ninguno de los dos) o el que elijas en las
+  opciones o con `/qp idioma`. Los nombres de misiones, zonas y PNJ salen en el idioma del juego.
 
 ## Uso
 ```
@@ -32,6 +34,7 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 /qp all                       mostrar/ocultar misiones de otra raza o clase
 /qp tooltip                   activar/desactivar el resumen en los enlaces del chat
 /qp minimap                   mostrar/ocultar el botón del minimapa
+/qp idioma [auto|en|es]       idioma del addon (auto: el del juego; inglés si no es español). Pide /reload
 /qp debug                     activa/desactiva trazas
 ```
 

@@ -28,7 +28,7 @@ read_globals = {
     "Minimap", "GameTooltip", "GetCursorPosition", "C_Texture", "IsControlKeyDown", "GetQuestDifficultyColor", "C_ClassColor",
     "C_Item", "C_CurrencyInfo", "UiMapPoint", "C_SuperTrack", "TomTom", "GetQuestLogRewardXP", "GetQuestLogRewardMoney", "GetNumQuestLogRewards",
     "GetQuestLogRewardInfo", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo", "Settings",
-    "MinimalSliderWithSteppersMixin",
+    "MinimalSliderWithSteppersMixin", "C_UI", "ReloadUI",
 }
 
 files["tests/**"] = {

@@ -17,6 +17,7 @@ local DEFAULTS = {
     planByZone = false,        -- "¿Qué falta?": agrupar los pasos por zona
     trackWaypoint = true,      -- seguimiento: poner waypoint al siguiente paso al avanzar
     useTomTom = true,          -- waypoints con TomTom si está instalado (false: siempre la chincheta del juego)
+    language = "auto",         -- idioma de los textos: "auto" (el del juego; inglés si no es español) | "enUS" | "esES"
     tracking = {},             -- misiones seguidas por personaje: { ["Nombre-Reino"] = { list = { {questId, keep, ready} } } }
     -- panel de seguimiento (posición, plegado, oculto, escala y opacidad del fondo)
     tracker = { point = "RIGHT", x = -60, y = 120, hide = false, collapsed = false, scale = 1, alpha = 0.9 },
@@ -480,6 +481,43 @@ function ns:SetUseTomTom(value)
     if not ns.db.useTomTom then ns.PlayerState.ClearWaypoints() end
 end
 
+--- Nombre del idioma para mostrarlo: "English", "Español" o "Juego (Español)" con "auto".
+function ns:LanguageLabel(choice)
+    local lang = ns.ResolveLanguage(choice, ns.locale)
+    if choice == "auto" then return L["LANGUAGE_AUTO"]:format(ns.LANGUAGE_NAMES[lang]) end
+    return ns.LANGUAGE_NAMES[lang]
+end
+
+--- Lo que el usuario escribe tras /qp idioma → opción ("auto"|"enUS"|"esES") o nil si no se reconoce.
+local LANGUAGE_WORDS = {
+    auto = "auto", game = "auto", juego = "auto",
+    en = "enUS", enus = "enUS", english = "enUS", ingles = "enUS", ["inglés"] = "enUS",
+    es = "esES", eses = "esES", esmx = "esES", spanish = "esES", espanol = "esES", ["español"] = "esES",
+}
+function ns.ParseLanguage(text)
+    return LANGUAGE_WORDS[(text or ""):lower()]
+end
+
+--- Cambia la opción de idioma. Los textos se cambian al recargar la interfaz (/reload): se avisa en el chat,
+--- ya en el idioma nuevo. @return la opción guardada.
+function ns:SetLanguage(choice)
+    if not ns.LANGUAGE_NAMES[choice] then choice = "auto" end
+    local before = ns.db.language
+    ns.db.language = choice
+    if choice ~= before then
+        local lang = ns.ResolveLanguage(choice, ns.locale)
+        local msg = (ns.Translations[lang] or {}).LANGUAGE_RELOAD or ns.Translations.enUS.LANGUAGE_RELOAD
+        ns:Print(msg:format(ns:LanguageLabel(choice)))
+    end
+    if ns.Options and ns.Options.RefreshMenu then ns.Options.RefreshMenu() end
+    return choice
+end
+
+--- ¿Hay un idioma elegido distinto del que se ve? (hace falta /reload)
+function ns:LanguagePending()
+    return ns.db ~= nil and ns.ResolveLanguage(ns.db.language, ns.locale) ~= ns.language
+end
+
 function ns:PrintWaypointMode()
     if not ns.db.useTomTom then return ns:Print(L["WAYMODE_GAME"]) end
     ns:Print(ns.PlayerState.HasTomTom() and L["WAYMODE_TOMTOM"] or L["WAYMODE_TOMTOM_MISSING"])
@@ -730,6 +768,11 @@ SlashCmdList["QUESTPREREQ"] = function(input)
             ns:SetUseTomTom(not ns.db.useTomTom)
         end
         return ns:PrintWaypointMode()
+    elseif cmd == "language" or cmd == "lang" or cmd == "idioma" then
+        if rest == "" then return ns:Print(L["LANGUAGE_CURRENT"]:format(ns:LanguageLabel(ns.db.language))) end
+        local choice = ns.ParseLanguage(rest)
+        if not choice then return ns:Print(L["LANGUAGE_UNKNOWN"]) end
+        return ns.Options and ns.Options.Set("language", choice) or ns:SetLanguage(choice)
     elseif cmd == "options" or cmd == "opciones" or cmd == "config" then
         return ns:OpenOptions()
     elseif cmd == "mapcheck" then
@@ -783,6 +826,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
         QuestPrereqDB = QuestPrereqDB or {}
         applyDefaults(QuestPrereqDB, DEFAULTS)
         ns.db = QuestPrereqDB
+        if not ns.LANGUAGE_NAMES[ns.db.language] then ns.db.language = "auto" end
+        ns:ApplyLanguage(ns.db.language)
         events:UnregisterEvent("ADDON_LOADED")
     elseif event == "PLAYER_LOGIN" then
         ns.Provider.Initialize()

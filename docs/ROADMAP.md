@@ -6,8 +6,8 @@
   - Botones de las recompensas detrás del marco del nombre ("Mejoras 4").
 - [ ] Comprobar en el juego si Deliana ofrece "Una propuesta seria" a un chamán enano (¿datos de QuestieDB?).
       Bloqueado (2026-12-02): el personaje aún no tiene el nivel, así que no se la ofrecen.
-- [ ] Fase 4: crear el repositorio de GitHub y los proyectos de CurseForge y Wago (`docs/PUBLICAR.md`) y
-      publicar la primera versión.
+- [ ] Wago (opcional): crear el proyecto, `## X-Wago-ID` y el secreto `WAGO_API_TOKEN` (`docs/PUBLICAR.md`).
+- [ ] Probar en el juego el zip de `v0.1.0-beta1` y esperar la aprobación de CurseForge.
 
 ## Fase 0 — Verificación (hacer primero)
 - [x] Fuente de datos sin problemas de licencia: se usa la librería **QuestieDB** (addon aparte, API pública documentada) en vez de los módulos internos de Questie. No se copia ningún dato.
@@ -259,6 +259,18 @@ Pendiente de aspecto:
   - [x] Vuelto a enlazar y probado en el juego (2026-12-02).
 - [x] `.pkgmeta` + `.github/workflows/release.yml` (tests y BigWigs packager al subir una etiqueta `v*`):
       GitHub Releases, CurseForge y Wago. Versión del `.toc` = `@project-version@` ("dev" sin empaquetar).
-- [ ] Crear el repositorio de GitHub y los proyectos de CurseForge y Wago (IDs al `.toc`, tokens como secretos):
-      `docs/PUBLICAR.md`.
-- [ ] Primera versión (`v0.1.0-beta1` o similar) y probar el zip descargado en el juego.
+- [x] Repositorio de GitHub (https://github.com/Chaemerok/QuestPrereq, rama `main`) y proyecto de CurseForge
+      (ID 1847638, secreto `CF_API_KEY`) (2026-12-02).
+- [ ] Proyecto de Wago (ID al `.toc`, secreto `WAGO_API_TOKEN`).
+- [x] Primera versión `v0.1.0-beta1` publicada en CurseForge y GitHub Releases (2026-12-02).
+  - [ ] Probar el zip descargado en el juego.
+- [x] Actions a Node 24 (checkout v7, gh-actions-lua v13, gh-actions-luarocks v6).
+
+## Idioma (2026-12-04)
+- [x] Textos en inglés y español para todo el addon (las dos traducciones tienen las mismas claves: test).
+- [x] Idioma automático: el del juego si es español (esES/esMX); cualquier otro, inglés.
+- [x] Opción de idioma (`QuestPrereqDB.language` = auto/enUS/esES): menú del engranaje (−/+ y botón para
+      recargar), página del juego (deslizador de 3 posiciones) y `/qp idioma [auto|en|es]`. Pide `/reload`.
+- [x] Probado en el juego (2026-12-04).
+- Los nombres de misiones, zonas, NPC y facciones descubiertas salen siempre en el idioma del juego (vienen
+  del juego y de QuestieDB); las trazas de `/qp debug` siguen en español (solo para desarrollo).

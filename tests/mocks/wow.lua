@@ -68,6 +68,8 @@ function M.install(opts)
     _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
     _G.GetLocale = function() return opts.locale or "esES" end
     _G.InCombatLockdown = function() return opts.inCombat or false end
+    M.reloads = 0
+    _G.C_UI = { Reload = function() M.reloads = M.reloads + 1 end }
     _G.GetQuestDifficultyColor = function(level)
         local diff = level - (opts.level or 10)
         if diff >= 5 then return { r = 1, g = 0.1, b = 0.1 } end
@@ -155,7 +157,7 @@ function M.install(opts)
         CreateCheckbox = function(_, setting) table.insert(M.settings.checkboxes, setting) end,
         CreateSliderOptions = function(min, max, step)
             local o = { min = min, max = max, step = step }
-            function o:SetLabelFormatter(where) self.label = where end
+            function o:SetLabelFormatter(where, fn) self.label = where; self.formatter = fn end
             return o
         end,
         CreateSlider = function(_, setting, options) setting.options = options; table.insert(M.settings.sliders, setting) end,

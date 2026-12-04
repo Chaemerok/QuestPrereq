@@ -757,7 +757,7 @@ describe("Carga completa del addon (mock)", function()
             load()
             local byVar = {}
             for _, sl in ipairs(WoW.settings.sliders) do byVar[sl.variable] = sl end
-            assert.are.equal(4, #WoW.settings.sliders)
+            assert.are.equal(5, #WoW.settings.sliders)   -- idioma + 4 de aspecto
             assert.are.equal("number", byVar.QuestPrereq_Scale.vtype)
             assert.are.equal(ns.db.tracker, byVar.QuestPrereq_TrackerAlpha.tbl)
             assert.are.equal(1, byVar.QuestPrereq_Scale.options.label)

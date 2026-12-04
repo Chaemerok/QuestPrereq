@@ -64,7 +64,11 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
   .pkgmeta                   ← empaquetado (BigWigs packager); publicación: .github/workflows/release.yml,
                                guía en docs/PUBLICAR.md
   Core.lua                   ← namespace, eventos, slash commands (/qp, /questprereq)
-  Locales/                   ← enUS (base) + esES
+  Locales/                   ← enUS (base) + esES: cada uno rellena ns.Translations[idioma]; ns:ApplyLanguage
+                               (en ADDON_LOADED) copia a ns.L el inglés y encima el idioma elegido
+                               (QuestPrereqDB.language: "auto" = el del juego, inglés si no es español).
+                               ns.locale = idioma del CLIENTE (datos del juego/QuestieDB); ns.language = el de
+                               los textos. Clave nueva: en los DOS ficheros (hay test que lo comprueba)
   Data/Overrides.lua         ← correcciones propias (razas, nombres) aplicadas sobre cualquier proveedor
   Data/Provider.lua          ← interfaz + registro de proveedores (prioridad)
   Data/QuestieDBProvider.lua ← adaptador sobre la librería QuestieDB
@@ -102,7 +106,7 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin
-                               desplegables): TomTom/chincheta, escala de la ventana, escala y opacidad del panel
+                               desplegables): idioma (deslizador 1–3, `choices`), TomTom/chincheta, escala de la ventana, escala y opacidad del panel
                                de seguimiento, tamaño de letra (Theme.FontDelta; Options.Clamp recorta los
                                valores guardados); las mismas opciones
                                en un menú propio del engranaje de la ventana (Options.CreateMenu). Toda opción
@@ -189,7 +193,7 @@ máx. 5; por personaje dentro del único global). Lógica en `Logic/Tracking.lua
 avisa en el chat de "ya puedes aceptarla", completada e imposible; el resto se ve en el panel `UI/Tracker.lua`
 (`QuestPrereqDB.tracker`: posición, plegado, oculto).
 
-En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp waymode [tomtom|juego]`; `/qp opciones` (página del juego; el engranaje de la ventana abre un menú propio); `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
+En el juego: `/reload` tras cambios (**si se añade un fichero nuevo al `.toc`, hay que reiniciar el cliente**: `/reload` no lo carga y el addon funciona a medias sin dar error — comprobado 2026-12-01); `/qp <nombre>` para buscar; `/qp plan|wowhead|track|way <nombre>`; `/qp untrack [nombre|ID]`; `/qp tracker` (panel); `/qp waymode [tomtom|juego]`; `/qp idioma [auto|en|es]` (pide `/reload`); `/qp opciones` (página del juego; el engranaje de la ventana abre un menú propio); `/qp mapcheck` (cobertura de mapas); `/qp all` muestra/oculta misiones de otra raza o clase; `/qp debug` activa trazas. Recomendado instalar **BugSack + BugGrabber** para ver errores Lua.
 
 ## Flujo de trabajo para Claude
 1. Antes de tocar `Logic/`, escribir o actualizar el test en `tests/spec/`.

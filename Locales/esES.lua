@@ -1,15 +1,14 @@
 local _, ns = ...
 
--- esES y esMX comparten traducción.
-local locale = GetLocale and GetLocale()
-if locale ~= "esES" and locale ~= "esMX" then return end
-
-local L = ns.L
+-- Textos en español (esES y esMX comparten traducción). Se cargan siempre: ns:ApplyLanguage (Locales/enUS.lua)
+-- decide si se usan, según el idioma del juego o la opción de idioma.
+local L = {}
+ns.Translations.esES = L
 
 L["ADDON_LOADED"] = "cargado. Escribe /qp <nombre de misión>."
 L["USAGE"] = "Uso: /qp (ventana) | /qp <nombre de misión> | /qp id <questID> | /qp plan <nombre o ID>"
     .. " | /qp track [nombre o ID] | /qp untrack [nombre o ID] | /qp tracker"
-    .. " | /qp waymode [tomtom|juego] | /qp opciones | /qp way [nombre o ID] | /qp mapcheck"
+    .. " | /qp waymode [tomtom|juego] | /qp idioma [auto|en|es] | /qp opciones | /qp way [nombre o ID] | /qp mapcheck"
     .. " | /qp wowhead <nombre o ID>"
     .. " | /qp all | /qp tooltip | /qp minimap | /qp debug"
 L["NO_PROVIDER"] = "No hay base de datos de misiones. Instala el addon QuestieDB para tener datos completos."
@@ -147,7 +146,7 @@ L["MONEY_SILVER"] = "p"
 L["MONEY_COPPER"] = "c"
 L["FACTION_UNKNOWN"] = "facción %d"
 
-ns.FACTION_NAMES = {
+ns.FactionNamesByLang.esES = {
     [21] = "Bahía del Botín", [47] = "Forjaz", [54] = "Exiliados de Gnomeregan", [59] = "Hermandad del Torio",
     [67] = "Horda", [68] = "Entrañas", [69] = "Darnassus", [70] = "Sindicato", [72] = "Ventormenta",
     [76] = "Orgrimmar", [81] = "Cima del Trueno", [87] = "Bucaneros Velasangre",
@@ -202,10 +201,21 @@ L["OPTIONS_TRACKER_SCALE_TIP"] = "Tamaño del panel de seguimiento en pantalla (
 L["OPTIONS_TRACKER_ALPHA"] = "Opacidad del fondo del seguimiento"
 L["OPTIONS_TRACKER_ALPHA_TIP"] = "0 = fondo transparente (solo el texto), 1 = opaco."
 L["OPTIONS_BUTTON"] = "Opciones"
-L["OPTIONS_BUTTON_TIP"] = "Waypoints, escala de la ventana y del seguimiento, opacidad del seguimiento."
+L["OPTIONS_BUTTON_TIP"] = "Idioma, waypoints, escala de la ventana y del seguimiento, opacidad del seguimiento."
 L["OPTIONS_GAME_PAGE"] = "Abrir en las opciones del juego"
 L["OPTIONS_TOMTOM_MISSING"] = "|cff999999(no instalado)|r"
 L["OPTIONS_UNAVAILABLE"] = "El panel de opciones no está disponible. Usa /qp waymode [tomtom|juego]."
 L["WAYMODE_TOMTOM"] = "Waypoints: TomTom."
 L["WAYMODE_TOMTOM_MISSING"] = "Waypoints: TomTom (no está instalado: se usa la chincheta del juego)."
 L["WAYMODE_GAME"] = "Waypoints: chincheta del mapa del juego."
+
+-- Idioma
+L["OPTIONS_LANGUAGE"] = "Idioma"
+L["OPTIONS_LANGUAGE_TIP"] = "Idioma de los textos de QuestPrereq. Juego: el mismo que el juego (inglés si no está"
+    .. " en inglés ni en español). Los nombres de misiones, zonas y PNJ salen siempre en el idioma del juego."
+    .. " Requiere /reload."
+L["OPTIONS_RELOAD"] = "Recargar la interfaz para aplicarlo"
+L["LANGUAGE_AUTO"] = "Juego (%s)"
+L["LANGUAGE_CURRENT"] = "Idioma: %s. Cámbialo con /qp idioma auto|en|es."
+L["LANGUAGE_RELOAD"] = "Idioma: %s. Escribe /reload (o usa el botón del menú de opciones) para aplicarlo."
+L["LANGUAGE_UNKNOWN"] = "Idioma desconocido. Usa /qp idioma auto|en|es."

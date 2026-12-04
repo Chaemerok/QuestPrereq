@@ -1,18 +1,59 @@
 local _, ns = ...
 
--- Tabla de textos. enUS es la base: cualquier clave que falte en otro idioma cae aquí.
--- Si se pide una clave inexistente, se devuelve la propia clave (así se ve rápido qué falta).
+--[[
+Idiomas del addon. Cada fichero de Locales/ rellena su propia tabla en ns.Translations[código] (y sus nombres de
+facción de respaldo en ns.FactionNamesByLang[código]); ns.L es la tabla que usan todos los módulos y
+ns:ApplyLanguage la rellena: primero enUS (la base: cualquier clave que falte en otro idioma cae aquí) y encima
+el idioma elegido. Se aplica en ADDON_LOADED, en cuanto se conoce QuestPrereqDB.language
+("auto" = el del juego; "enUS"; "esES"). Cambiarlo pide /reload: los textos de los marcos ya creados no se rehacen.
+Si se pide una clave inexistente, se devuelve la propia clave (así se ve rápido qué falta).
+Ojo: ns.locale es el idioma del CLIENTE (el de los datos del juego y de QuestieDB: nombres de misiones, zonas,
+NPC); ns.language es el de los textos del addon. Pueden ser distintos.
+]]
 local L = setmetatable({}, {
     __index = function(_, key) return key end,
 })
 ns.L = L
--- Idioma del cliente (lo usan Locales/* y Data/Overrides.lua). GetLocale verificada en warcraft.wiki.gg.
+-- Idioma del cliente (lo usan Data/Overrides.lua y ns:ApplyLanguage). GetLocale verificada en warcraft.wiki.gg
+-- (puede devolver enUS, esES, esMX, frFR, deDE...; enGB da enUS).
 ns.locale = GetLocale and GetLocale() or "enUS"
+ns.Translations = {}
+ns.FactionNamesByLang = {}
+-- Opciones del ajuste de idioma, en el orden en que se muestran.
+ns.LANGUAGES = { "auto", "enUS", "esES" }
+-- Nombre de cada idioma escrito en ese idioma (no se traduce: así se reconoce siempre).
+ns.LANGUAGE_NAMES = { enUS = "English", esES = "Español" }
+
+--- Idioma de los textos para la opción `choice` con el cliente en `gameLocale`: el elegido si es uno de los
+--- que hay; si no ("auto"), el del juego si lo hay (esES y esMX → esES) y si no, inglés.
+function ns.ResolveLanguage(choice, gameLocale)
+    if choice ~= "auto" and ns.LANGUAGE_NAMES[choice] then return choice end
+    if gameLocale == "esES" or gameLocale == "esMX" then return "esES" end
+    return "enUS"
+end
+
+--- Rellena ns.L (y ns.FACTION_NAMES) con el idioma de la opción `choice`. @return el idioma aplicado.
+function ns:ApplyLanguage(choice)
+    local lang = ns.ResolveLanguage(choice, ns.locale)
+    local out = ns.L   -- la tabla compartida (los módulos guardan su referencia: se rellena, no se cambia)
+    for key in pairs(out) do out[key] = nil end
+    for key, text in pairs(ns.Translations.enUS) do out[key] = text end
+    if lang ~= "enUS" then
+        for key, text in pairs(ns.Translations[lang] or {}) do out[key] = text end
+    end
+    ns.FACTION_NAMES = ns.FactionNamesByLang[lang] or ns.FactionNamesByLang.enUS
+    ns.language = lang
+    return lang
+end
+
+-- Textos en inglés (la base)
+L = {}
+ns.Translations.enUS = L
 
 L["ADDON_LOADED"] = "loaded. Type /qp <quest name>."
 L["USAGE"] = "Usage: /qp (window) | /qp <quest name> | /qp id <questID> | /qp plan <quest name or ID>"
     .. " | /qp track [name or ID] | /qp untrack [name or ID] | /qp tracker"
-    .. " | /qp waymode [tomtom|game] | /qp options | /qp way [name or ID] | /qp mapcheck"
+    .. " | /qp waymode [tomtom|game] | /qp language [auto|en|es] | /qp options | /qp way [name or ID] | /qp mapcheck"
     .. " | /qp wowhead <quest name or ID>"
     .. " | /qp all | /qp tooltip | /qp minimap | /qp debug"
 L["NO_PROVIDER"] = "No quest database available. Install the QuestieDB addon for full data."
@@ -152,7 +193,7 @@ L["FACTION_UNKNOWN"] = "faction %d"
 
 -- Nombres de facción de respaldo: el juego (C_Reputation) no nombra las que el personaje aún no ha
 -- descubierto. Escritos a mano (nombres del juego), no copiados de ninguna base de datos.
-ns.FACTION_NAMES = {
+ns.FactionNamesByLang.enUS = {
     [21] = "Booty Bay", [47] = "Ironforge", [54] = "Gnomeregan Exiles", [59] = "Thorium Brotherhood",
     [67] = "Horde", [68] = "Undercity", [69] = "Darnassus", [70] = "Syndicate", [72] = "Stormwind",
     [76] = "Orgrimmar", [81] = "Thunder Bluff", [87] = "Bloodsail Buccaneers", [92] = "Gelkis Clan Centaur",
@@ -206,10 +247,23 @@ L["OPTIONS_TRACKER_SCALE_TIP"] = "Size of the on-screen tracker panel (1 = norma
 L["OPTIONS_TRACKER_ALPHA"] = "Tracker background opacity"
 L["OPTIONS_TRACKER_ALPHA_TIP"] = "0 = transparent background (text only), 1 = solid."
 L["OPTIONS_BUTTON"] = "Options"
-L["OPTIONS_BUTTON_TIP"] = "Waypoints, window and tracker scale, tracker opacity."
+L["OPTIONS_BUTTON_TIP"] = "Language, waypoints, window and tracker scale, tracker opacity."
 L["OPTIONS_GAME_PAGE"] = "Open in the game's options"
 L["OPTIONS_TOMTOM_MISSING"] = "|cff999999(not installed)|r"
 L["OPTIONS_UNAVAILABLE"] = "The options panel isn't available. Use /qp waymode [tomtom|game]."
 L["WAYMODE_TOMTOM"] = "Waypoints: TomTom."
 L["WAYMODE_TOMTOM_MISSING"] = "Waypoints: TomTom (not installed: using the game's map pin)."
 L["WAYMODE_GAME"] = "Waypoints: the game's map pin."
+
+-- Idioma (Locales/enUS.lua: ns:ApplyLanguage; Core.lua: ns:SetLanguage)
+L["OPTIONS_LANGUAGE"] = "Language"
+L["OPTIONS_LANGUAGE_TIP"] = "Language of QuestPrereq's texts. Game: the same as the game (English if it isn't"
+    .. " English or Spanish). Quest, zone and NPC names always come in the game's language. Needs /reload."
+L["OPTIONS_RELOAD"] = "Reload interface to apply"
+L["LANGUAGE_AUTO"] = "Game (%s)"
+L["LANGUAGE_CURRENT"] = "Language: %s. Change it with /qp language auto|en|es."
+L["LANGUAGE_RELOAD"] = "Language: %s. Type /reload (or use the button in the options menu) to apply it."
+L["LANGUAGE_UNKNOWN"] = "Unknown language. Use /qp language auto|en|es."
+
+-- Hasta ADDON_LOADED (ahí se aplica el idioma elegido), los textos van en el idioma del juego.
+ns:ApplyLanguage("auto")

@@ -18,6 +18,9 @@ El desplegable (CreateDropdown) no está documentado en la wiki: por eso las opc
 Aspecto: escala de la ventana (QuestPrereqDB.scale), y escala y opacidad del fondo del panel de seguimiento
 (QuestPrereqDB.tracker.scale/alpha). Los deslizadores van en su propio pcall: si fallan, la casilla sigue.
 La opción se guarda directamente en QuestPrereqDB (variableTbl), igual que la cambia /qp waymode.
+Idioma (QuestPrereqDB.language = "auto"|"enUS"|"esES"): opción de varios valores (`choices`). En la página del juego,
+sin desplegable documentado, es un deslizador de 1 a 3 sobre una tabla intermedia (el ajuste guarda un número y
+QuestPrereqDB un texto); en el menú propio, pasos −/+. Cambiarla pide /reload (ns:SetLanguage avisa).
 Todo va con pcall: si la API no existe o cambia, el addon sigue funcionando y /qp opciones lo dice.
 ]]
 
@@ -46,7 +49,23 @@ local function trackerDb() return ns.db.tracker end
 local function applyWindow() if ns.MainFrame then ns.MainFrame:ApplyScale() end end
 local function applyTracker() if ns.Tracker then ns.Tracker:ApplyLook() end end
 
+-- Opción de varios valores: índice de `value` en `choices` (1 si no está).
+local function indexOf(choices, value)
+    for i, c in ipairs(choices) do if c == value then return i end end
+    return 1
+end
+
+-- Valor válido de una opción de varios valores: acepta el valor o su índice (el deslizador da números).
+local function toChoice(d, value)
+    if type(value) == "number" then return d.choices[value] or d.choices[1] end
+    for _, c in ipairs(d.choices) do if c == value then return c end end
+    return d.choices[1]
+end
+
 local DEFS = {
+    { id = "language", tbl = db, key = "language", choices = ns.LANGUAGES,
+      label = "OPTIONS_LANGUAGE", tip = "OPTIONS_LANGUAGE_TIP", variable = "QuestPrereq_Language",
+      apply = function(v) ns:SetLanguage(v) end },
     { id = "useTomTom", tbl = db, key = "useTomTom", type = "boolean", default = true,
       label = "OPTIONS_USE_TOMTOM", tip = "OPTIONS_USE_TOMTOM_TIP", variable = "QuestPrereq_UseTomTom",
       apply = function(v) ns:SetUseTomTom(v) end },
@@ -75,6 +94,7 @@ function Options.Get(id)
     local d = DEF_BY_ID[id]
     local v = d.tbl()[d.key]
     if d.kind then return Options.Clamp(v, d.kind) end
+    if d.choices then return toChoice(d, v) end
     if v == nil then return d.default end
     return v
 end
@@ -87,6 +107,14 @@ end
 --- Cambia una opción y la aplica. Si la página del juego está registrada, pasa por su setting (así se ve igual allí).
 function Options.Set(id, value)
     local d = DEF_BY_ID[id]
+    if d.choices then
+        -- apply guarda el valor (y avisa si cambia): el ajuste del juego llega a él por su callback
+        value = toChoice(d, value)
+        local setting = settingById[id]
+        if setting then pcall(setting.SetValue, setting, indexOf(d.choices, value)) end
+        if d.tbl()[d.key] ~= value then d.apply(value) end
+        return value
+    end
     if d.kind then value = Options.Clamp(round(value, LIMITS[d.kind].step), d.kind) end
     local setting = settingById[id]
     if setting and pcall(setting.SetValue, setting, value) then
@@ -100,6 +128,10 @@ end
 --- Sube o baja una opción numérica un paso.
 function Options.Step(id, dir)
     local d = DEF_BY_ID[id]
+    if d.choices then
+        local i = math.max(1, math.min(#d.choices, indexOf(d.choices, Options.Get(id)) + dir))
+        return Options.Set(id, d.choices[i])
+    end
     return Options.Set(id, Options.Get(id) + dir * LIMITS[d.kind].step)
 end
 
@@ -107,19 +139,52 @@ end
 function Options.Format(id)
     local d = DEF_BY_ID[id]
     local v = Options.Get(id)
+    if d.choices then return ns:LanguageLabel(v) end
     if d.kind == "alpha" then return ("%d%%"):format(math.floor(v * 100 + 0.5)) end
     if d.kind == "font" then return v == 0 and "0" or ("%+d"):format(v) end
     return ("%.2f"):format(v)
 end
 
+-- Tabla intermedia del ajuste de una opción de varios valores: lee el índice del valor guardado; al escribir no
+-- hace nada (el callback del ajuste llama a apply, que guarda el texto y avisa).
+local function choiceProxy(d)
+    return setmetatable({}, {
+        __index = function() return indexOf(d.choices, Options.Get(d.id)) end,
+        __newindex = function() end,
+    })
+end
+
 local function register(cat, d)
     local default = d.default
     if d.kind then default = LIMITS[d.kind].default end
-    local setting = Settings.RegisterAddOnSetting(cat, d.variable, d.key, d.tbl(), d.type or "number",
+    local tbl = d.tbl()
+    if d.choices then default, tbl = 1, choiceProxy(d) end
+    local setting = Settings.RegisterAddOnSetting(cat, d.variable, d.key, tbl, d.type or "number",
         L[d.label], default)
-    setting:SetValueChangedCallback(function(_, value) d.apply(value) end)
+    setting:SetValueChangedCallback(function(_, value)
+        if d.choices then return d.apply(toChoice(d, value)) end
+        d.apply(value)
+    end)
     settingById[d.id] = setting
     return setting
+end
+
+-- Idioma: deslizador de 1 a #choices. El formateador con función (texto del idioma en vez del número) no está
+-- documentado en la wiki (solo SetLabelFormatter(Label.Right)): va con pcall y, si falla, se ve el número.
+-- TODO(verificar-api): SetLabelFormatter(label, fn)
+local function addLanguage(cat)
+    if not (Settings.CreateSlider and Settings.CreateSliderOptions) then return end
+    local d = DEF_BY_ID.language
+    local setting = register(cat, d)
+    local opts = Settings.CreateSliderOptions(1, #d.choices, 1)
+    if opts.SetLabelFormatter and MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
+        local right = MinimalSliderWithSteppersMixin.Label.Right
+        local okFmt = pcall(opts.SetLabelFormatter, opts, right, function(value)
+            return ns:LanguageLabel(toChoice(d, math.floor(value + 0.5)))
+        end)
+        if not okFmt then opts:SetLabelFormatter(right) end
+    end
+    Settings.CreateSlider(cat, setting, opts, L[d.tip])
 end
 
 local function addAppearance(cat)
@@ -147,6 +212,8 @@ function Options.Register()
     local ok, err = pcall(function()
         local cat = Settings.RegisterVerticalLayoutCategory(ADDON_NAME)
         Settings.CreateCheckbox(cat, register(cat, DEF_BY_ID.useTomTom), L["OPTIONS_USE_TOMTOM_TIP"])
+        local okLang, errLang = pcall(addLanguage, cat)
+        if not okLang then ns:Debug("Opciones (idioma): %s", tostring(errLang)) end
         local okLook, errLook = pcall(addAppearance, cat)
         if not okLook then ns:Debug("Opciones (aspecto): %s", tostring(errLook)) end
         Settings.RegisterAddOnCategory(cat)
@@ -200,7 +267,7 @@ end
 
 --- Pone en el menú los valores actuales.
 function Options.RefreshMenu()
-    if not menu then return end
+    if not (menu and menu.reloadButton) then return end
     for id, row in pairs(menu.rows) do
         if row.check then
             row.check:SetChecked(Options.Get(id) and true or false)
@@ -211,6 +278,24 @@ function Options.RefreshMenu()
             row.value:SetText(Options.Format(id))
         end
     end
+    -- Idioma cambiado: botón para recargar (encima del de la página del juego)
+    local pending = ns:LanguagePending()
+    menu.reloadButton:SetShown(pending)
+    menu.gameButton:ClearAllPoints()
+    if pending then
+        menu.gameButton:SetPoint("TOPLEFT", menu.reloadButton, "BOTTOMLEFT", 0, -4)
+    else
+        menu.gameButton:SetPoint("TOPLEFT", MENU_PAD, menu.rowsBottom - 6)
+    end
+    menu:SetHeight(-menu.rowsBottom + 6 + 22 + MENU_PAD + (pending and 26 or 0))
+end
+
+-- Recargar la interfaz (aplica el idioma). C_UI.Reload (alias ReloadUI) verificada en warcraft.wiki.gg:
+-- restringida, pide un evento de hardware → solo desde el clic del botón.
+local function reloadUI()
+    if blocked() then return end
+    if C_UI and C_UI.Reload then return C_UI.Reload() end
+    if ReloadUI then ReloadUI() end
 end
 
 local function stepButton(parent, texture, id, dir)
@@ -280,7 +365,7 @@ function Options.CreateMenu(parent, anchor)
             row.plus:SetPoint("TOPRIGHT", -MENU_PAD, y - 2)
             row.value = newLabel(menu)
             row.value:SetJustifyH("CENTER")
-            row.value:SetWidth(40)
+            row.value:SetWidth(d.choices and 110 or 40)
             row.value:SetPoint("RIGHT", row.plus, "LEFT", -2, 0)
             row.minus = stepButton(menu, MINUS, d.id, -1)
             row.minus:SetPoint("RIGHT", row.value, "LEFT", -2, 0)
@@ -289,6 +374,15 @@ function Options.CreateMenu(parent, anchor)
         menu.rows[d.id] = row
         y = y - ROW_H
     end
+
+    menu.rowsBottom = y
+    local reload = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
+    reload:SetSize(MENU_W - 2 * MENU_PAD, 22)
+    reload:SetPoint("TOPLEFT", MENU_PAD, y - 6)
+    reload:SetText(L["OPTIONS_RELOAD"])
+    reload:SetScript("OnClick", reloadUI)
+    reload:Hide()
+    menu.reloadButton = reload
 
     local game = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     game:SetSize(MENU_W - 2 * MENU_PAD, 22)
