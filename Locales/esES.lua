@@ -251,3 +251,11 @@ L["LANGUAGE_AUTO"] = "Juego (%s)"
 L["LANGUAGE_CURRENT"] = "Idioma: %s. Cámbialo con /qp idioma auto|en|es."
 L["LANGUAGE_RELOAD"] = "Idioma: %s. Escribe /reload (o usa el botón del menú de opciones) para aplicarlo."
 L["LANGUAGE_UNKNOWN"] = "Idioma desconocido. Usa /qp idioma auto|en|es."
+
+-- Registro de misiones del juego (UI/QuestLogButton.lua)
+L["QUESTLOG_BUTTON"] = "Cadena"
+L["QUESTLOG_STEP"] = "Paso %d de %d hasta esta misión"
+L["QUESTLOG_FIRST"] = "Sin misiones previas"
+L["QUESTLOG_LAST"] = "Es la última de la cadena"
+L["QUESTLOG_AFTER"] = "Después vienen %s misiones más"
+L["QUESTLOG_HINT"] = "Clic: ver su cadena en el Árbol"

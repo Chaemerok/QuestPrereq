@@ -835,6 +835,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         ns.Provider.Initialize()
         if ns.Tooltip then ns.Tooltip.Install() end
         if ns.MinimapButton then ns.MinimapButton.Refresh() end
+        if ns.QuestLogButton then ns.QuestLogButton.Install() end
         if ns.Options then ns.Options.Register() end
         ns:Print("%s %s", ns.version, L["ADDON_LOADED"])
         for name in pairs(QUEST_EVENTS) do events:RegisterEvent(name) end

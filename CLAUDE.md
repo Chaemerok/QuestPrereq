@@ -111,6 +111,9 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
                                (previas y siguientes) de la caja elegida, que la ventana pinta en el acento
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines), con el tema
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
+  UI/QuestLogButton.lua      ← botón "Cadena" junto a "Volver" en los detalles del registro de misiones del juego
+                               (QuestMapFrame.DetailsFrame.BackFrame.BackButton, sin tocar nada de Blizzard): tooltip
+                               con el paso de la cadena (Plan.Build opts.withDone + Output.ChainTip) y clic → Árbol
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin
                                desplegables): idioma (deslizador 1–3, `choices`), TomTom/chincheta, escala de la ventana, escala y opacidad del panel
                                de seguimiento, tamaño de letra (Theme.FontDelta; Options.Clamp recorta los

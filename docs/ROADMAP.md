@@ -306,3 +306,10 @@ cadena con sus previas.
     líneas se apaga.
   - Panel de seguimiento con el tema: fondo liso, cabecera más clara con raya, botones planos, rayas entre misiones.
   - [x] Probado en el juego (2026-12-04), flechas del buscador incluidas (OnArrowPressed funciona en Forever).
+
+## Registro de misiones del juego
+- [x] Botón "Cadena" a la derecha de "Volver" en los detalles de una misión del registro (`UI/QuestLogButton.lua`):
+      el tooltip dice en qué paso de su cadena está (`Plan.Build` con `opts.withDone`, `Output.ChainTip`) y cuántas
+      vienen después; al pulsarlo abre la ventana en el Árbol de esa misión. Marcos sacados de la rama `forever`
+      de wow-ui-source (Forever carga `Mainline/QuestMapFrame.xml`).
+  - [x] Probado en el juego (2026-12-04).

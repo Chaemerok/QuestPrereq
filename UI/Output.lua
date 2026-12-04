@@ -470,6 +470,24 @@ function Output.FilterMatches(matches, statusOf, filter)
     return out, counts
 end
 
+--- Registro de misiones del juego: líneas del tooltip del botón "Cadena" (dónde está la misión en su cadena).
+--- done/total: pasos hechos / pasos del plan hasta la misión (ella incluida, Plan.Progress); after: nº de
+--- misiones que vienen después (nil si el índice de siguientes aún no está listo); truncated: hay más de `after`.
+function Output.ChainTip(done, total, after, truncated)
+    local lines = {}
+    if total and total > 1 then
+        lines[#lines + 1] = L["QUESTLOG_STEP"]:format(math.min(done + 1, total), total)
+    else
+        lines[#lines + 1] = L["QUESTLOG_FIRST"]
+    end
+    if after == 0 then
+        lines[#lines + 1] = L["QUESTLOG_LAST"]
+    elseif after then
+        lines[#lines + 1] = L["QUESTLOG_AFTER"]:format(tostring(after) .. (truncated and "+" or ""))
+    end
+    return lines
+end
+
 --- Mete una misión al principio de la lista de recientes (sin repetir; como mucho `max`).
 function Output.PushRecent(list, id, max)
     for i = #list, 1, -1 do

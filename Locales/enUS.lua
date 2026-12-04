@@ -296,5 +296,13 @@ L["LANGUAGE_CURRENT"] = "Language: %s. Change it with /qp language auto|en|es."
 L["LANGUAGE_RELOAD"] = "Language: %s. Type /reload (or use the button in the options menu) to apply it."
 L["LANGUAGE_UNKNOWN"] = "Unknown language. Use /qp language auto|en|es."
 
+-- Registro de misiones del juego (UI/QuestLogButton.lua)
+L["QUESTLOG_BUTTON"] = "Chain"
+L["QUESTLOG_STEP"] = "Step %d of %d up to this quest"
+L["QUESTLOG_FIRST"] = "No previous quests"
+L["QUESTLOG_LAST"] = "Last quest of the chain"
+L["QUESTLOG_AFTER"] = "%s more quests come after it"
+L["QUESTLOG_HINT"] = "Click: open its chain in the Tree"
+
 -- Hasta ADDON_LOADED (ahí se aplica el idioma elegido), los textos van en el idioma del juego.
 ns:ApplyLanguage("auto")

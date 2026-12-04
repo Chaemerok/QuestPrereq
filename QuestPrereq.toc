@@ -42,5 +42,6 @@ UI\TreeLayout.lua
 UI\MainFrame.lua
 UI\Tracker.lua
 UI\Tooltip.lua
+UI\QuestLogButton.lua
 UI\MinimapButton.lua
 UI\Options.lua

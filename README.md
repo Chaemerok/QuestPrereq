@@ -18,6 +18,8 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 - **Pantalla de inicio** con las misiones que sigues y las últimas que abriste.
 - **Wowhead y waypoints** en cada fila donde aplique: enlace de Wowhead para copiar y marca en el mapa (con
   **TomTom** si lo tienes; si no, la chincheta del juego). Para objetos que se sueltan, donde están quienes los sueltan.
+- **Registro de misiones**: botón "Cadena" junto a "Volver" en los detalles de una misión: te dice en qué paso
+  de su cadena estás y abre su Árbol.
 - Resumen de requisitos al pinchar un enlace de misión del chat y botón en el minimapa.
 - En **inglés y español**: usa el idioma del juego (inglés si no es ninguno de los dos) o el que elijas en las
   opciones o con `/qp idioma`. Los nombres de misiones, zonas y PNJ salen en el idioma del juego.

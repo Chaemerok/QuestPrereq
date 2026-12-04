@@ -121,11 +121,13 @@ end
 ---------------------------------------------------------------------------
 --- Alternativa de un "UNA de". Si se sigue la misión (ctx.keep), se mantiene la que ya estaba en el
 --- plan aunque ahora esté completada: así la lista "se marca sola" en vez de perder el paso.
+--- Con ctx.withDone (opts.withDone: TODAS las previas hechas se quedan como pasos hechos, para saber en qué
+--- paso de la cadena está la misión), la alternativa que se hizo.
 local function pickAlternative(group, ctx)
     local kept, anyDone
     for _, child in ipairs(group.children) do
         if child.completed == true then
-            if ctx.keep[child.id] then return child end
+            if ctx.keep[child.id] or ctx.withDone then return child end
             anyDone = true
         elseif ctx.keep[child.id] then
             kept = kept or child
@@ -145,7 +147,7 @@ end
 --- Recorrido en post-orden: primero los requisitos, después la propia misión.
 local function emit(node, plan, ctx, alternatives, isTarget)
     local done = node.completed == true
-    if done and not isTarget and not ctx.keep[node.id] then return end
+    if done and not isTarget and not ctx.keep[node.id] and not ctx.withDone then return end
     -- ya emitida (y con ella toda su cadena): los nodos se comparten entre ramas, no se recorre otra vez
     if ctx.emitted[node.id] then return end
     local deps = {}
@@ -205,7 +207,8 @@ local function findNext(steps)
 end
 
 --- opts.keep = { [questId] = true }: pasos de un plan anterior (seguimiento) que se conservan aunque
---- ya estén completados, marcados con step.done.
+--- ya estén completados, marcados con step.done. opts.withDone = true: todas las previas hechas se quedan
+--- (el botón "Cadena" del registro de misiones cuenta así en qué paso de la cadena está la misión).
 function Plan.Build(result, provider, player, opts)
     local plan = { steps = {}, blockers = Plan.Blockers(result.checks) }
     for _, c in ipairs(result.checks or {}) do
@@ -220,7 +223,7 @@ function Plan.Build(result, provider, player, opts)
     end
     if result.chain then
         local ctx = { emitted = {}, memo = {}, provider = provider, player = player,
-                      keep = opts and opts.keep or {} }
+                      keep = opts and opts.keep or {}, withDone = opts and opts.withDone or false }
         emit(result.chain, plan, ctx, nil, true)
     end
     plan.next = findNext(plan.steps)
