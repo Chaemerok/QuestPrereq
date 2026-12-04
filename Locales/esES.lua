@@ -173,6 +173,22 @@ L["CARD_PENDING"] = "%d previas"
 L["LIST_CARDS"] = "Tarjetas"
 L["LIST_COMPACT"] = "Lista"
 
+-- Ventana: barra de título, buscador y cabecera de la misión
+L["CLOSE"] = "Cerrar"
+L["BACK"] = "Volver"
+L["SEARCH_PLACEHOLDER"] = "Buscar misión, zona o clase"
+L["SEARCH_CLEAR"] = "Borrar la búsqueda"
+L["HEADER_LEVEL"] = "Nivel %d"
+L["HEADER_DONE"] = "Completada"
+L["HEADER_IN_LOG"] = "En tu registro"
+L["HEADER_AVAILABLE"] = "Puedes aceptarla"
+L["HEADER_MISSING_ONE"] = "Te falta 1 requisito"
+L["HEADER_MISSING"] = "Te faltan %d requisitos"
+L["HEADER_UNKNOWN"] = "No se puede comprobar todo"
+L["HEADER_WAYPOINT"] = "Waypoint"
+L["HEADER_WAYPOINT_TIP"] = "Marca en el mapa a quien da la misión."
+L["HEADER_WOWHEAD_TIP"] = "Muestra el enlace de Wowhead de la misión para copiarlo."
+
 -- Seguimiento: varias misiones y panel en pantalla (UI/Tracker.lua)
 L["TRACK_STOPPED_ALL"] = "Has dejado de seguir todas las misiones."
 L["TRACK_ALREADY"] = "Ya sigues %s."

@@ -220,6 +220,22 @@ L["CARD_PENDING"] = "%d prerequisites left"
 L["LIST_CARDS"] = "Cards"
 L["LIST_COMPACT"] = "List"
 
+-- Ventana: barra de título, buscador y cabecera de la misión
+L["CLOSE"] = "Close"
+L["BACK"] = "Back"
+L["SEARCH_PLACEHOLDER"] = "Search quest, zone or class"
+L["SEARCH_CLEAR"] = "Clear search"
+L["HEADER_LEVEL"] = "Level %d"
+L["HEADER_DONE"] = "Completed"
+L["HEADER_IN_LOG"] = "In your quest log"
+L["HEADER_AVAILABLE"] = "You can accept it"
+L["HEADER_MISSING_ONE"] = "1 requirement missing"
+L["HEADER_MISSING"] = "%d requirements missing"
+L["HEADER_UNKNOWN"] = "Can't check everything"
+L["HEADER_WAYPOINT"] = "Waypoint"
+L["HEADER_WAYPOINT_TIP"] = "Marks the quest giver on the map."
+L["HEADER_WOWHEAD_TIP"] = "Shows the quest's Wowhead link to copy."
+
 -- Seguimiento: varias misiones y panel en pantalla (UI/Tracker.lua)
 L["TRACK_STOPPED_ALL"] = "Stopped tracking all quests."
 L["TRACK_ALREADY"] = "Already tracking %s."

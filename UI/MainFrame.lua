@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local L = ns.L
 
 --[[
@@ -14,6 +14,9 @@ Ventana principal: dos paneles.
               y botones "<" (volver) y "Wowhead" (URL para copiar).
 
 Al abrir una misión NO completada que tiene misiones previas se muestra directamente el Árbol.
+Aspecto "oscuro moderno" (UI/Theme.lua: Theme.ui, Theme.Button, Theme.Input): marco propio con barra de título
+(icono, nombre, engranaje y cerrar), cabecera fija de la misión (nombre, nivel y zona, etiqueta de estado de
+Output.HeaderStatus y acciones Seguir / Waypoint / Wowhead) y pestañas subrayadas con el acento.
 Todo el cálculo está en módulos puros testeados; aquí solo se pinta. Nada es un frame protegido,
 pero por la regla del addon no se abre ni se busca en combate.
 
@@ -32,7 +35,10 @@ local unpack = unpack or table.unpack -- luacheck: ignore 143 (WoW es 5.1; los t
 -- Medidas
 local MIN_W, MIN_H, MAX_W, MAX_H = 640, 380, 1800, 1200   -- límites al redimensionar
 local MIN_LEFT, MIN_RIGHT = 180, 430                       -- anchura mínima de cada panel
-local MARGIN, GAP, TOP = 10, 8, 28                         -- márgenes, hueco del separador, barra de título
+local TITLE_H = 32                                         -- barra de título
+local MARGIN, GAP, TOP = 1, 9, TITLE_H + 1                 -- márgenes, hueco del separador, inicio de los paneles
+local CONTENT_TOP = 122                                    -- panel derecho: cabecera + pestañas encima del contenido
+local TAB_H = 28
 local FONT_BUMP = 1                                        -- puntos de letra por encima de las del juego
 local LIST_ROW_HEIGHT = 20
 local INDENT = 14
@@ -51,12 +57,9 @@ local TREE_PAD = 16
 local MIN_ZOOM, MAX_ZOOM, ZOOM_STEP = 0.35, 2.0, 1.2
 local FIT_MIN_ZOOM = 0.55     -- al abrir, "ajustar" no baja de aquí (por debajo no se lee)
 
-local BACKDROP = {
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
+-- Fondo liso con borde de 1 px (tarjetas, cajas del árbol, leyenda): UI/Theme.lua
+local BACKDROP = ns.Theme.FLAT
+local UI = ns.Theme.ui
 
 -- Colores por estado de un nodo (fondo, borde y línea que sale de él): paleta común en UI/Theme.lua
 local COLORS = ns.Theme.status
@@ -65,6 +68,7 @@ local frame, editBox, listScroll, listContent, unavailableButton
 local leftPanel, rightPanel, splitter
 local leftW, rightW = 280, 530 -- se recalculan en applyLayout()
 local titleText, subtitleText, backButton, linkButton, copyBox
+local statusPill, trackButton, wayButton, clearButton
 local tabButtons = {}
 local rowScroll, rowContent, treeScroll, treeContent, treeCanvas, treeHint, treeTools, planTools
 local listPool, rowPool, nodePool, linePool, cardPool = {}, {}, {}, {}, {}
@@ -331,6 +335,14 @@ local function drawElbows(entries, lineX, childX)
             hz:SetPoint("TOPLEFT", listContent, "TOPLEFT", lineX, -(midY - CHAIN_LINE / 2))
             hz:SetSize(math.max(1, childX - lineX - 2), CHAIN_LINE)
             hz:Show()
+            -- punto donde la línea llega a la misión (acento sin transparencia)
+            n = n + 1
+            local dot = elbowTexture(n)
+            dot:ClearAllPoints()
+            dot:SetPoint("TOPLEFT", listContent, "TOPLEFT", childX - 6, -(midY - 3))
+            dot:SetSize(6, 6)
+            dot:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+            dot:Show()
         end
     end
     for i = n + 1, #elbowPool do elbowPool[i]:Hide() end
@@ -403,7 +415,7 @@ local function iconButton(parent, texture, tooltip, onClick, atlas)
     local border = btn:CreateTexture(nil, "BACKGROUND")
     border:SetPoint("TOPLEFT", -1, 1)
     border:SetPoint("BOTTOMRIGHT", 1, -1)
-    border:SetColorTexture(unpack(ns.Theme.colors.border))
+    border:SetColorTexture(unpack(UI.borderStrong))
     if atlas and ns.Theme.HasAtlas(atlas) then
         local fill = btn:CreateTexture(nil, "BORDER")
         fill:SetAllPoints()
@@ -1182,33 +1194,46 @@ MainFrame.ToggleTreeOption = function(_, key) toggleTreeOption(key) end
 -- Render general
 ---------------------------------------------------------------------------
 local function updateHeader()
+    local T = ns.Theme
     if view then
         local q = view.result.quest
-        titleText:SetText(("%s %s"):format(ns.Output.StatusIcon(view.result.state), q.name or "?"))
-        local parts = { ("[%d]"):format(q.id) }
-        if q.level then parts[#parts + 1] = L["PLAN_LEVEL"]:format(q.level) end
+        titleText:SetText(q.name or "?")
+        local parts = {}
+        if q.level then parts[#parts + 1] = L["HEADER_LEVEL"]:format(q.level) end
         if q.zone then parts[#parts + 1] = ns.PlayerState.GetZoneName(q.zone) or ("#" .. q.zone) end
-        subtitleText:SetText(table.concat(parts, "  -  "))
+        parts[#parts + 1] = ("ID %d"):format(q.id)
+        subtitleText:SetText(table.concat(parts, "  \194\183  "))   -- "·" en UTF-8
+        local st = ns.Output.HeaderStatus(view.result)
+        local c = T.status[st.color] or T.status.unknown
+        T.Flat(statusPill, c.bg, c.border)
+        statusPill.text:SetText(st.text)
+        statusPill.text:SetTextColor(c.border[1], c.border[2], c.border[3])
+        statusPill:SetWidth((statusPill.text:GetStringWidth() or 0) + 18)
+        statusPill.status = st.key
+        statusPill:Show()
+        local tracking = ns:IsTracking(view.questId)
+        trackButton:SetText(tracking and L["PLAN_UNTRACK"] or L["PLAN_TRACK"])
+        T.StyleButton(trackButton, tracking and "secondary" or "primary")
+        if view.result.alreadyDone then trackButton:Disable() else trackButton:Enable() end
+        trackButton:Show()
+        wayButton:Show()
+        linkButton:Show()
     else
         titleText:SetText("")
         subtitleText:SetText(L["RIGHT_HINT"])
+        statusPill:Hide()
+        trackButton:Hide()
+        wayButton:Hide()
+        linkButton:Hide()
     end
     for name, tab in pairs(tabButtons) do
-        local selected = name == currentTab
-        local TC = ns.Theme.colors
-        if selected then
-            tab:SetBackdropColor(unpack(TC.tabActiveBg))
-            tab:SetBackdropBorderColor(unpack(TC.tabActiveBorder))
-            tab.label:SetTextColor(unpack(TC.tabActiveText))
-        else
-            tab:SetBackdropColor(unpack(TC.tabBg))
-            tab:SetBackdropBorderColor(unpack(TC.tabBorder))
-            tab.label:SetTextColor(unpack(TC.tabText))
-        end
+        local selected = view ~= nil and name == currentTab
+        local col = selected and UI.text or (view and UI.textDim or UI.textMuted)
+        tab.label:SetTextColor(col[1], col[2], col[3])
+        tab.underline:SetShown(selected)
         if view then tab:Enable() else tab:Disable() end
     end
     if #history > 0 then backButton:Enable() else backButton:Disable() end
-    if view then linkButton:Enable() else linkButton:Disable() end
 end
 
 function MainFrame:Render()
@@ -1225,9 +1250,7 @@ function MainFrame:Render()
     local showPlan = view ~= nil and currentTab == "plan"
     planTools:SetShown(showPlan)
     if showPlan then
-        planTools.track:SetText(ns:IsTracking(view.questId) and L["PLAN_UNTRACK"] or L["PLAN_TRACK"])
         planTools.zone:SetText(ns.db.planByZone and L["PLAN_BY_ORDER"] or L["PLAN_BY_ZONE"])
-        if view.result.alreadyDone then planTools.track:Disable() else planTools.track:Enable() end
     end
     if view then
         if showTree then
@@ -1444,12 +1467,17 @@ end
 local function createSplitter()
     splitter = CreateFrame("Button", nil, frame)
     splitter:SetWidth(GAP)
+    -- una línea de 1 px en medio del hueco; al pasar el ratón, 3 px del acento
     local tex = splitter:CreateTexture(nil, "ARTWORK")
-    tex:SetAllPoints()
-    tex:SetColorTexture(0.5, 0.5, 0.5, 0.25)
+    tex:SetPoint("TOP")
+    tex:SetPoint("BOTTOM")
+    tex:SetWidth(1)
+    tex:SetColorTexture(unpack(UI.border))
     local hl = splitter:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 0.82, 0, 0.5)
+    hl:SetPoint("TOP")
+    hl:SetPoint("BOTTOM")
+    hl:SetWidth(3)
+    hl:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 0.7)
     splitter:SetScript("OnMouseDown", function(self, button)
         if button == "LeftButton" then self:SetScript("OnUpdate", onSplitterUpdate) end
     end)
@@ -1465,7 +1493,7 @@ local function createResizeGrip()
     for _, o in ipairs({ 5, 9, 13 }) do
         local line = grip:CreateLine(nil, "OVERLAY")
         line:SetThickness(1.5)
-        line:SetColorTexture(0.8, 0.8, 0.8, 0.8)
+        line:SetColorTexture(UI.textMuted[1], UI.textMuted[2], UI.textMuted[3], 1)
         line:SetStartPoint("BOTTOMRIGHT", grip, -o, 2)
         line:SetEndPoint("BOTTOMRIGHT", grip, -2, o)
     end
@@ -1478,11 +1506,37 @@ local function createResizeGrip()
     end)
 end
 
-local function createButton(parent, text, width)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(text)
-    return b
+--- Botón plano del tema (UI/Theme.lua): "secondary" por defecto; "primary" con el acento; "ghost" sin borde.
+local function createButton(parent, text, width, kind)
+    return ns.Theme.Button(parent, text, width, kind, newText)
+end
+
+--- Pone un icono pequeño a la izquierda del texto de un botón (atlas si existe; si no, la textura).
+local function buttonIcon(b, texture, atlas)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(14, 14)
+    icon:SetPoint("LEFT", 8, 0)
+    if atlas and ns.Theme.HasAtlas(atlas) then
+        icon:SetAtlas(atlas)
+    else
+        icon:SetTexture(texture)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    end
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+    b.icon = icon
+    return icon
+end
+
+--- Tooltip sencillo (una línea de título y, opcional, una de texto).
+local function setTooltip(b, title, text)
+    b:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(title)
+        if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 --- Cambia el texto de un botón por un icono (atlas) del juego si existe en este cliente.
@@ -1499,22 +1553,25 @@ end
 --- (UI/Options.lua: Options.CreateMenu); se cierra con otro clic o al cerrar la ventana.
 local function createOptionsButton()
     local b = CreateFrame("Button", nil, frame)
-    b:SetSize(18, 18)
+    b:SetSize(24, 24)
     local close = rawget(frame, "CloseButton")   -- rawget: en los tests un campo ausente es una función
     if close then
-        b:SetPoint("RIGHT", close, "LEFT", 0, 0)
+        b:SetPoint("RIGHT", close, "LEFT", -2, 0)
     else
-        b:SetPoint("TOPRIGHT", -28, -3)
+        b:SetPoint("TOPRIGHT", -34, -4)
     end
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetAllPoints()
+    icon:SetSize(16, 16)
+    icon:SetPoint("CENTER")
     local atlas
     for _, name in ipairs(ns.Theme.ICONS.gear) do
         if ns.Theme.HasAtlas(name) then atlas = name; break end
     end
     if atlas then icon:SetAtlas(atlas) else icon:SetTexture(ns.Theme.ICONS.gearFallback) end
     b.icon = icon
-    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(unpack(UI.hover))
     ns.Options.CreateMenu(frame, b)
     b:SetScript("OnClick", function() ns.Options.ToggleMenu() end)
     frame:HookScript("OnHide", function()
@@ -1630,197 +1687,188 @@ local function createLegend(parent)
     return box
 end
 
+--- Pestaña: texto y, la elegida, una línea del acento debajo (updateHeader).
 local function createTab(parent, name, text, anchor)
-    local tab = CreateFrame("Button", nil, parent, "BackdropTemplate")
-    tab:SetSize(100, 24)
-    if anchor then tab:SetPoint("LEFT", anchor, "RIGHT", 4, 0) end
-    tab:SetBackdrop(BACKDROP)
+    local tab = CreateFrame("Button", nil, parent)
+    tab:SetHeight(TAB_H)
+    if anchor then tab:SetPoint("LEFT", anchor, "RIGHT", 2, 0) end
     tab:RegisterForClicks("LeftButtonUp")
     tab:SetScript("OnClick", function() MainFrame:SetTab(name) end)
     local label = newText(tab, "GameFontNormal")
-    label:SetPoint("CENTER")
+    label:SetPoint("CENTER", 0, 1)
     label:SetText(text)
-    label:SetShadowColor(0, 0, 0, 0)   -- sin sombra (se emborronaba)
     label:SetShadowOffset(0, 0)
     tab.label = label
-    local hl = tab:CreateTexture(nil, "HIGHLIGHT")   -- resaltado al pasar el ratón
-    hl:SetPoint("TOPLEFT", 3, -3)
-    hl:SetPoint("BOTTOMRIGHT", -3, 3)
-    hl:SetColorTexture(unpack(ns.Theme.colors.highlight))
+    local hl = tab:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(unpack(UI.hover))
+    local line = tab:CreateTexture(nil, "OVERLAY")
+    line:SetHeight(2)
+    line:SetPoint("BOTTOMLEFT", 6, 0)
+    line:SetPoint("BOTTOMRIGHT", -6, 0)
+    line:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+    line:Hide()
+    tab.underline = line
     tabButtons[name] = tab
     return tab
 end
 
---- Panel de cuero oscuro con borde de bronce (BackdropTemplate; colores en UI/Theme.lua).
-local function createPanel(parent)
-    local p = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    p:SetBackdrop(BACKDROP)
-    p:SetBackdropColor(unpack(ns.Theme.colors.panelBg))
-    p:SetBackdropBorderColor(unpack(ns.Theme.colors.panelBorder))
-    return p
+--- Anchura de cada pestaña según su texto (al crearla y al cambiar el tamaño de letra).
+local function sizeTabs()
+    for _, tab in pairs(tabButtons) do
+        tab:SetWidth(math.max(64, (tab.label:GetStringWidth() or 0) + 26))
+    end
 end
 
-function MainFrame:Create()
-    if frame then return end
-    frame = CreateFrame("Frame", "QuestPrereqFrame", UIParent, "BasicFrameTemplateWithInset")
-    local w = ns.db.window
-    frame:SetSize(math.max(MIN_W, w.width or 840), math.max(MIN_H, w.height or 540))
-    frame:SetResizable(true)
-    frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
-    frame:SetPoint(w.point or "CENTER", UIParent, w.point or "CENTER", w.x or 0, w.y or 0)
-    frame:SetMovable(true)
-    frame:SetClampedToScreen(true)
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(f) f:StopMovingOrSizing(); savePosition() end)
-    frame:SetFrameStrata("DIALOG")
-    frame:SetScale(ns.Options.Clamp(ns.db.scale, "scale"))
-    frame:Hide()
-    tinsert(UISpecialFrames, "QuestPrereqFrame") -- cerrar con Escape
-    frame.TitleText:SetText("QuestPrereq")
-    self.optionsButton = createOptionsButton()
+--- Panel sin fondo propio: la ventana ya es el fondo; el separador dibuja la línea entre los dos.
+local function createPanel(parent)
+    return CreateFrame("Frame", nil, parent)
+end
 
-    -- Iconos: atlas del juego si existen (C_Texture.GetAtlasInfo devuelve nil si no).
-    if C_Texture and C_Texture.GetAtlasInfo then
-        local chosen = ns.Output.UseAtlasIcons(function(atlas) return C_Texture.GetAtlasInfo(atlas) ~= nil end)
-        ns:Debug("Iconos: hecha=%s no=%s disponible=%s en curso=%s", tostring(chosen.done), tostring(chosen.blocked),
-            tostring(chosen.available), tostring(chosen.active))
+--- Barra de título: icono del addon, nombre, engranaje (createOptionsButton) y cerrar.
+local function createTitleBar()
+    local bar = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bar:SetPoint("TOPLEFT", 1, -1)
+    bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(TITLE_H - 1)
+    bar:SetColorTexture(unpack(UI.titleBar))
+    local line = frame:CreateTexture(nil, "BORDER")
+    line:SetPoint("TOPLEFT", 1, -TITLE_H)
+    line:SetPoint("TOPRIGHT", -1, -TITLE_H)
+    line:SetHeight(1)
+    line:SetColorTexture(unpack(UI.border))
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(18, 18)
+    icon:SetPoint("TOPLEFT", 10, -7)
+    icon:SetTexture("Interface/AddOns/" .. ADDON_NAME .. "/Media/icon-round")
+    local title = newText(frame, "GameFontNormal")
+    title:SetPoint("LEFT", icon, "RIGHT", 7, 0)
+    title:SetText("QuestPrereq")
+    title:SetTextColor(UI.text[1], UI.text[2], UI.text[3])
+    title:SetShadowOffset(0, 0)
+    frame.title = title
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -6, -4)
+    local hl = close:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(0.82, 0.38, 0.31, 0.35)
+    ns.Theme.DrawCross(close, 9, UI.textDim)
+    close:SetScript("OnClick", function() frame:Hide() end)
+    setTooltip(close, L["CLOSE"])
+    frame.CloseButton = close
+end
+
+local function createSearchBox(left)
+    -- Buscador: caja plana con lupa, texto de ayuda y botón para borrar (UI/Theme.lua: Theme.Input)
+    editBox = ns.Theme.Input(left, L["SEARCH_PLACEHOLDER"], 26, newText)
+    editBox:SetPoint("TOPLEFT", 10, -10)
+    editBox:SetPoint("TOPRIGHT", -84, -10)
+    do
+        local glass = editBox:CreateTexture(nil, "OVERLAY")
+        glass:SetSize(14, 14)
+        glass:SetPoint("LEFT", 8, 0)
+        if ns.Theme.HasAtlas(ns.Theme.ICONS.search) then
+            glass:SetAtlas(ns.Theme.ICONS.search)
+        else
+            glass:SetTexture(ns.Theme.ICONS.searchFallback)
+            glass:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
     end
-
-    ---------------- Panel izquierdo ----------------
-    local left = createPanel(frame)
-    left:SetPoint("TOPLEFT", MARGIN, -TOP)
-    left:SetPoint("BOTTOMLEFT", MARGIN, MARGIN)
-    leftPanel = left
-
-    editBox = CreateFrame("EditBox", nil, left, "InputBoxTemplate")
-    editBox:SetHeight(22)
-    editBox:SetPoint("TOPLEFT", 14, -8)
-    editBox:SetPoint("TOPRIGHT", -84, -8)
-    editBox:SetAutoFocus(false)
-    editBox:SetScript("OnTextChanged", onTextChanged)
+    clearButton = CreateFrame("Button", nil, editBox)
+    clearButton:SetSize(20, 20)
+    clearButton:SetPoint("RIGHT", -2, 0)
+    ns.Theme.DrawCross(clearButton, 7, UI.textDim)
+    local clearHl = clearButton:CreateTexture(nil, "HIGHLIGHT")
+    clearHl:SetAllPoints()
+    clearHl:SetColorTexture(unpack(UI.hover))
+    clearButton:SetScript("OnClick", function()
+        editBox:SetText("")
+        editBox:SetFocus()
+        matchState = { kind = "hint" }
+        MainFrame:Render()
+    end)
+    setTooltip(clearButton, L["SEARCH_CLEAR"])
+    clearButton:Hide()
+    editBox:SetScript("OnTextChanged", function(box, userInput)
+        clearButton:SetShown((box:GetText() or "") ~= "")
+        box:RefreshPlaceholder()
+        onTextChanged(box, userInput)
+    end)
     editBox:SetScript("OnEnterPressed", function(box)
         if searchTimer then searchTimer:Cancel(); searchTimer = nil end
         box:ClearFocus()
         MainFrame:Search(box:GetText(), true)
     end)
     editBox:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
-    self.editBox = editBox
+end
 
-    styleButton = createButton(left, "", 70)
-    styleButton:SetPoint("TOPRIGHT", -8, -8)
-    styleButton:SetScript("OnClick", function() MainFrame:ToggleListStyle() end)
-
-    unavailableButton = createButton(left, "", 100)
-    unavailableButton:SetHeight(20)
-    unavailableButton:SetPoint("TOPLEFT", 8, -34)
-    unavailableButton:SetPoint("TOPRIGHT", -8, -34)
-    unavailableButton:SetScript("OnClick", function() ns:ToggleUnavailable() end)
-
-    listScroll = CreateFrame("ScrollFrame", nil, left, "UIPanelScrollFrameTemplate")
-    listScroll:SetPoint("TOPLEFT", 6, -58)
-    listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
-    listContent = CreateFrame("Frame", nil, listScroll)
-    listContent:SetSize(leftW - 34, 1)
-    listScroll:SetScrollChild(listContent)
-
-    ---------------- Panel derecho ----------------
-    local right = createPanel(frame)
-    rightPanel = right
-
-    backButton = createButton(right, "<", 28)
-    backButton:SetPoint("TOPLEFT", 8, -8)
+-- Cabecera de la misión. Va aparte de MainFrame:Create: Lua 5.1 no deja más de 60 upvalues por función.
+local function createHeader(right)
+    -- Cabecera de la misión: "<", nombre y etiqueta de estado; nivel, zona e ID; acciones.
+    backButton = createButton(right, "<", 24, "ghost")
+    backButton:SetHeight(24)
+    backButton:SetPoint("TOPLEFT", 8, -10)
     backButton:SetScript("OnClick", function() MainFrame:Back() end)
+    setTooltip(backButton, L["BACK"])
+
+    statusPill = CreateFrame("Frame", nil, right, "BackdropTemplate")
+    statusPill:SetHeight(22)
+    statusPill:SetPoint("TOPRIGHT", -10, -11)
+    statusPill.text = newText(statusPill, "GameFontHighlightSmall")
+    statusPill.text:SetPoint("CENTER")
+    statusPill.text:SetShadowOffset(0, 0)
+    statusPill:Hide()
 
     titleText = newText(right, "GameFontNormalLarge")
     titleText:SetPoint("LEFT", backButton, "RIGHT", 8, 0)
-    titleText:SetPoint("RIGHT", right, "RIGHT", -90, 0)
+    titleText:SetPoint("RIGHT", statusPill, "LEFT", -10, 0)
     titleText:SetJustifyH("LEFT")
     titleText:SetWordWrap(false)
-
-    linkButton = createButton(right, "Wowhead", 76)
-    linkButton:SetPoint("TOPRIGHT", -8, -8)
-    linkButton:SetScript("OnClick", function() if view then MainFrame:ShowLink(view.questId) end end)
+    titleText:SetTextColor(UI.text[1], UI.text[2], UI.text[3])
+    titleText:SetShadowOffset(0, 0)
 
     subtitleText = newText(right, "GameFontHighlightSmall")
-    subtitleText:SetPoint("TOPLEFT", 44, -32)
-    subtitleText:SetPoint("TOPRIGHT", -8, -32)
+    subtitleText:SetPoint("TOPLEFT", 40, -38)
+    subtitleText:SetPoint("TOPRIGHT", -10, -38)
     subtitleText:SetJustifyH("LEFT")
+    subtitleText:SetTextColor(UI.textDim[1], UI.textDim[2], UI.textDim[3])
 
+    trackButton = createButton(right, "", 120, "primary")
+    trackButton:SetHeight(24)
+    trackButton:SetPoint("TOPLEFT", 40, -58)
+    trackButton:SetScript("OnClick", function() MainFrame:ToggleTrack() end)
+
+    wayButton = createButton(right, L["HEADER_WAYPOINT"], 104)
+    wayButton:SetHeight(24)
+    wayButton:SetPoint("LEFT", trackButton, "RIGHT", 6, 0)
+    buttonIcon(wayButton, ICON_WAYPOINT, ATLAS_WAYPOINT)
+    wayButton:SetScript("OnClick", function() if view then ns:WayToQuest(view.questId) end end)
+    setTooltip(wayButton, L["HEADER_WAYPOINT"], L["HEADER_WAYPOINT_TIP"])
+
+    linkButton = createButton(right, "Wowhead", 100)
+    linkButton:SetHeight(24)
+    linkButton:SetPoint("LEFT", wayButton, "RIGHT", 6, 0)
+    buttonIcon(linkButton, ICON_WOWHEAD)
+    linkButton:SetScript("OnClick", function() if view then MainFrame:ShowLink(view.questId) end end)
+    setTooltip(linkButton, "Wowhead", L["HEADER_WOWHEAD_TIP"])
+
+    -- Pestañas, subrayadas; debajo, una línea que separa la cabecera del contenido
     local tInfo = createTab(right, "info", L["TAB_INFO"])
-    tInfo:SetPoint("TOPLEFT", 8, -50)
+    tInfo:SetPoint("TOPLEFT", 10, -(CONTENT_TOP - TAB_H - 4))
     local tReqs = createTab(right, "reqs", L["TAB_REQS"], tInfo)
     local tPlan = createTab(right, "plan", L["PLAN_BUTTON"], tReqs)
     createTab(right, "tree", L["TAB_TREE"], tPlan)
+    sizeTabs()
+    local tabLine = right:CreateTexture(nil, "BORDER")
+    tabLine:SetPoint("TOPLEFT", 0, -(CONTENT_TOP - 4))
+    tabLine:SetPoint("TOPRIGHT", 0, -(CONTENT_TOP - 4))
+    tabLine:SetHeight(1)
+    tabLine:SetColorTexture(unpack(UI.border))
+end
 
-    -- Contenido: filas de texto
-    rowScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
-    rowScroll:SetPoint("TOPLEFT", 6, -80)
-    rowScroll:SetPoint("BOTTOMRIGHT", -26, 36)
-    do  -- fondo: el cuero oscuro de la banda de recompensas del libro de misiones (UI/Theme.lua)
-        local T = ns.Theme
-        local bg = rowScroll:CreateTexture(nil, "BACKGROUND")
-        bg:SetPoint("TOPLEFT", rowScroll, "TOPLEFT", -4, 4)
-        bg:SetPoint("BOTTOMRIGHT", rowScroll, "BOTTOMRIGHT", 24, -4)
-        T.AtlasOr(bg, T.ATLAS.band, T.colors.band)
-    end
-    rowContent = CreateFrame("Frame", nil, rowScroll)
-    rowContent:SetSize(rightW - 40, 1)
-    rowScroll:SetScrollChild(rowContent)
-
-    -- Contenido: ficha (pestaña)
-    infoView = createDetailView(right, true)
-    infoView.scroll:SetPoint("TOPLEFT", 6, -80)
-    infoView.scroll:SetPoint("BOTTOMRIGHT", -26, 36)
-    infoView.scroll:Hide()
-
-    -- Contenido: diagrama (sin barras; se mueve arrastrando y con la rueda)
-    treeScroll = CreateFrame("ScrollFrame", nil, right)
-    treeScroll:SetPoint("TOPLEFT", 4, -80)
-    treeScroll:SetPoint("BOTTOMRIGHT", -4, 36)
-    do  -- fondo: pergamino del libro de misiones, oscurecido para que las cajas se lean
-        local T = ns.Theme
-        local bg = treeScroll:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        T.AtlasOr(bg, T.ATLAS.parchment, T.colors.parchment)
-        local shade = treeScroll:CreateTexture(nil, "BORDER")
-        shade:SetAllPoints()
-        shade:SetColorTexture(unpack(T.colors.treeShade))
-    end
-    treeContent = CreateFrame("Frame", nil, treeScroll)
-    treeContent:SetSize(1, 1)
-    treeScroll:SetScrollChild(treeContent)
-    -- Lienzo escalado (zoom) dentro del hijo del scroll, que no se escala: la wiki no documenta cómo
-    -- se comporta el rango del scroll con un hijo escalado, así que se evita.
-    treeCanvas = CreateFrame("Frame", nil, treeContent)
-    treeCanvas:SetPoint("TOPLEFT")
-    treeCanvas:SetSize(1, 1)
-    treeScroll:EnableMouseWheel(true)
-    treeScroll:SetScript("OnMouseWheel", function(_, delta)
-        if IsControlKeyDown() then
-            MainFrame:SetZoom((view and view.zoom or 1) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP))
-        else
-            if view and view.panX then setPan(view.panX, view.panY + delta * 40) end
-        end
-    end)
-    treeScroll:SetScript("OnMouseDown", function(sf, button)
-        if button ~= "LeftButton" then return end
-        local x, y = GetCursorPosition()
-        if not (view and view.panX) then return end
-        sf.drag = { x = x, y = y, px = view.panX, py = view.panY }
-        sf:SetScript("OnUpdate", onTreeDragUpdate)
-    end)
-    treeScroll:SetScript("OnMouseUp", function(sf)
-        sf:SetScript("OnUpdate", nil)
-        sf.drag = nil
-    end)
-    treeScroll:Hide()
-
-    treeHint = newText(right, "GameFontDisableSmall")
-    treeHint:SetPoint("BOTTOMLEFT", 10, 14)
-    treeHint:SetText(L["TREE_HINT"])
-
+local function createTreeTools(right)
     -- Herramientas del árbol: zoom (derecha, en columna) y opciones (abajo a la derecha).
     treeTools = CreateFrame("Frame", nil, right)
     treeTools:SetAllPoints(treeScroll)
@@ -1872,19 +1920,9 @@ function MainFrame:Create()
     treeTools.variants:SetScript("OnClick", function() toggleTreeOption("treeAllVariants") end)
     treeTools.route:SetParent(treeTools)
     treeTools.variants:SetParent(treeTools)
+end
 
-    -- Herramientas de "¿Qué falta?" (abajo a la derecha): seguir la misión y agrupar por zona.
-    planTools = CreateFrame("Frame", nil, right)
-    planTools:SetAllPoints(rowScroll)
-    planTools:EnableMouse(false)
-    planTools.track = createButton(planTools, "", 130)
-    planTools.track:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -8, 8)
-    planTools.track:SetScript("OnClick", function() MainFrame:ToggleTrack() end)
-    planTools.zone = createButton(planTools, "", 140)
-    planTools.zone:SetPoint("RIGHT", planTools.track, "LEFT", -4, 0)
-    planTools.zone:SetScript("OnClick", function() MainFrame:TogglePlanByZone() end)
-    planTools:Hide()
-
+local function createSidePanel(right)
     -- Panel lateral del árbol: ficha de la caja pulsada con el botón derecho (a la izquierda del zoom).
     sidePanel = CreateFrame("Frame", nil, right, "BackdropTemplate")
     sidePanel:SetPoint("TOPRIGHT", treeScroll, "TOPRIGHT", -44, -2)
@@ -1926,13 +1964,150 @@ function MainFrame:Create()
     sideView.scroll:SetPoint("TOPLEFT", 6, -40)
     sideView.scroll:SetPoint("BOTTOMRIGHT", -26, 44)
     sidePanel:Hide()
+end
+
+function MainFrame:Create()
+    if frame then return end
+    frame = CreateFrame("Frame", "QuestPrereqFrame", UIParent, "BackdropTemplate")
+    ns.Theme.Flat(frame, UI.window, UI.border)
+    local w = ns.db.window
+    frame:SetSize(math.max(MIN_W, w.width or 840), math.max(MIN_H, w.height or 540))
+    frame:SetResizable(true)
+    frame:SetResizeBounds(MIN_W, MIN_H, MAX_W, MAX_H)
+    frame:SetPoint(w.point or "CENTER", UIParent, w.point or "CENTER", w.x or 0, w.y or 0)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", function(f) f:StopMovingOrSizing(); savePosition() end)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetScale(ns.Options.Clamp(ns.db.scale, "scale"))
+    frame:Hide()
+    tinsert(UISpecialFrames, "QuestPrereqFrame") -- cerrar con Escape
+    createTitleBar()
+    self.optionsButton = createOptionsButton()
+
+    -- Iconos: atlas del juego si existen (C_Texture.GetAtlasInfo devuelve nil si no).
+    if C_Texture and C_Texture.GetAtlasInfo then
+        local chosen = ns.Output.UseAtlasIcons(function(atlas) return C_Texture.GetAtlasInfo(atlas) ~= nil end)
+        ns:Debug("Iconos: hecha=%s no=%s disponible=%s en curso=%s", tostring(chosen.done), tostring(chosen.blocked),
+            tostring(chosen.available), tostring(chosen.active))
+    end
+
+    ---------------- Panel izquierdo ----------------
+    local left = createPanel(frame)
+    left:SetPoint("TOPLEFT", MARGIN, -TOP)
+    left:SetPoint("BOTTOMLEFT", MARGIN, MARGIN)
+    leftPanel = left
+
+    createSearchBox(left)
+    self.editBox = editBox
+
+    styleButton = createButton(left, "", 66)
+    styleButton:SetHeight(24)
+    styleButton:SetPoint("TOPRIGHT", -10, -10)
+    styleButton:SetScript("OnClick", function() MainFrame:ToggleListStyle() end)
+
+    unavailableButton = createButton(left, "", 100, "ghost")
+    unavailableButton:SetHeight(20)
+    unavailableButton:SetPoint("TOPLEFT", 6, -40)
+    unavailableButton:SetPoint("TOPRIGHT", -6, -40)
+    unavailableButton:SetScript("OnClick", function() ns:ToggleUnavailable() end)
+
+    listScroll = CreateFrame("ScrollFrame", nil, left, "UIPanelScrollFrameTemplate")
+    listScroll:SetPoint("TOPLEFT", 6, -64)
+    listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
+    listContent = CreateFrame("Frame", nil, listScroll)
+    listContent:SetSize(leftW - 34, 1)
+    listScroll:SetScrollChild(listContent)
+
+    ---------------- Panel derecho ----------------
+    local right = createPanel(frame)
+    rightPanel = right
+
+    createHeader(right)
+
+    -- Contenido: filas de texto
+    rowScroll = CreateFrame("ScrollFrame", nil, right, "UIPanelScrollFrameTemplate")
+    rowScroll:SetPoint("TOPLEFT", 6, -CONTENT_TOP)
+    rowScroll:SetPoint("BOTTOMRIGHT", -26, 36)
+    do  -- fondo: superficie lisa, un poco más oscura que la ventana
+        local bg = rowScroll:CreateTexture(nil, "BACKGROUND")
+        bg:SetPoint("TOPLEFT", rowScroll, "TOPLEFT", -5, 3)
+        bg:SetPoint("BOTTOMRIGHT", rowScroll, "BOTTOMRIGHT", 25, -4)
+        bg:SetColorTexture(unpack(UI.surface))
+    end
+    rowContent = CreateFrame("Frame", nil, rowScroll)
+    rowContent:SetSize(rightW - 40, 1)
+    rowScroll:SetScrollChild(rowContent)
+
+    -- Contenido: ficha (pestaña)
+    infoView = createDetailView(right, true)
+    infoView.scroll:SetPoint("TOPLEFT", 6, -CONTENT_TOP)
+    infoView.scroll:SetPoint("BOTTOMRIGHT", -26, 36)
+    infoView.scroll:Hide()
+
+    -- Contenido: diagrama (sin barras; se mueve arrastrando y con la rueda)
+    treeScroll = CreateFrame("ScrollFrame", nil, right)
+    treeScroll:SetPoint("TOPLEFT", 1, -(CONTENT_TOP - 3))
+    treeScroll:SetPoint("BOTTOMRIGHT", -1, 36)
+    do  -- fondo: superficie lisa
+        local bg = treeScroll:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(unpack(UI.surface))
+    end
+    treeContent = CreateFrame("Frame", nil, treeScroll)
+    treeContent:SetSize(1, 1)
+    treeScroll:SetScrollChild(treeContent)
+    -- Lienzo escalado (zoom) dentro del hijo del scroll, que no se escala: la wiki no documenta cómo
+    -- se comporta el rango del scroll con un hijo escalado, así que se evita.
+    treeCanvas = CreateFrame("Frame", nil, treeContent)
+    treeCanvas:SetPoint("TOPLEFT")
+    treeCanvas:SetSize(1, 1)
+    treeScroll:EnableMouseWheel(true)
+    treeScroll:SetScript("OnMouseWheel", function(_, delta)
+        if IsControlKeyDown() then
+            MainFrame:SetZoom((view and view.zoom or 1) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP))
+        else
+            if view and view.panX then setPan(view.panX, view.panY + delta * 40) end
+        end
+    end)
+    treeScroll:SetScript("OnMouseDown", function(sf, button)
+        if button ~= "LeftButton" then return end
+        local x, y = GetCursorPosition()
+        if not (view and view.panX) then return end
+        sf.drag = { x = x, y = y, px = view.panX, py = view.panY }
+        sf:SetScript("OnUpdate", onTreeDragUpdate)
+    end)
+    treeScroll:SetScript("OnMouseUp", function(sf)
+        sf:SetScript("OnUpdate", nil)
+        sf.drag = nil
+    end)
+    treeScroll:Hide()
+
+    treeHint = newText(right, "GameFontDisableSmall")
+    treeHint:SetPoint("BOTTOMLEFT", 10, 14)
+    treeHint:SetText(L["TREE_HINT"])
+
+    createTreeTools(right)
+
+    -- Herramientas de "¿Qué falta?" (abajo a la derecha): seguir la misión y agrupar por zona.
+    planTools = CreateFrame("Frame", nil, right)
+    planTools:SetAllPoints(rowScroll)
+    planTools:EnableMouse(false)
+    planTools.zone = createButton(planTools, "", 150)
+    planTools.zone:SetPoint("BOTTOMRIGHT", right, "BOTTOMRIGHT", -8, 8)
+    planTools.zone:SetScript("OnClick", function() MainFrame:TogglePlanByZone() end)
+    planTools:Hide()
+
+    createSidePanel(right)
 
     -- Cuadro para copiar la URL (WoW no deja escribir en el portapapeles: el usuario hace Ctrl+C).
-    copyBox = CreateFrame("EditBox", nil, right, "InputBoxTemplate")
-    copyBox:SetHeight(22)
-    copyBox:SetPoint("BOTTOMLEFT", 14, 8)
-    copyBox:SetPoint("BOTTOMRIGHT", -10, 8)
-    copyBox:SetAutoFocus(false)
+    copyBox = ns.Theme.Input(right, nil, 8, newText)
+    copyBox:SetPoint("BOTTOMLEFT", 10, 6)
+    copyBox:SetPoint("BOTTOMRIGHT", -10, 6)
+    copyBox:SetFrameLevel(right:GetFrameLevel() + 40)
     copyBox:SetScript("OnEditFocusGained", function(box) box:HighlightText() end)
     copyBox:SetScript("OnTextChanged", function(box, userInput)
         if userInput and box.url then box:SetText(box.url); box:HighlightText() end -- solo lectura
@@ -1975,6 +2150,14 @@ function MainFrame:GetFrame()
     return frame
 end
 
+--- Para los tests: piezas de la cabecera de la misión y del buscador.
+function MainFrame:GetHeader()
+    return {
+        title = titleText, subtitle = subtitleText, status = statusPill, track = trackButton, way = wayButton,
+        link = linkButton, back = backButton, clear = clearButton, tabs = tabButtons,
+    }
+end
+
 --- Opciones → tamaño de letra (QuestPrereqDB.fontSize): rehace los textos fijos y vuelve a pintar las filas.
 --- En combate no: se aplica al volver a abrir la ventana.
 function MainFrame:ApplyFontSize()
@@ -1983,6 +2166,7 @@ function MainFrame:ApplyFontSize()
     if appliedFontDelta == delta then return end
     appliedFontDelta = delta
     for fs, base in pairs(scaledTexts) do fs:SetFont(base[1], base[2] + delta, base[3]) end
+    sizeTabs()
     if sidePanel and scaledTitle then
         ns.Theme.SetFont(sidePanel.title, "title", 0, scaledTitle[1], scaledTitle[2], scaledTitle[3])
     end

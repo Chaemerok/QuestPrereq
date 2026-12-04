@@ -86,8 +86,10 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
   Logic/Tracking.lua         ← seguimiento de varias misiones: estado guardado, avisos y lo que pinta el panel (PURO)
   Logic/Followers.lua        ← misiones que van DESPUÉS (índice inverso de previas, por tramos) y finales de la
                                cadena; el Árbol dibuja la cadena entera con una raíz virtual (ns:TreeChain) (PURO)
-  UI/Theme.lua               ← tema "libro de misiones": paleta, fuentes (QuestTitleFont/QuestFont) y atlas del
-                               juego (pergamino, banda de recompensas) con respaldo si no existen
+  UI/Theme.lua               ← tema "oscuro moderno": Theme.ui (paleta de la ventana, un acento dorado),
+                               Theme.status (colores por estado), componentes Theme.Flat / Theme.Button
+                               ("primary"|"secondary"|"ghost") / Theme.Input / Theme.DrawCross. La Ficha conserva
+                               aún el pergamino y las fuentes del libro de misiones (Theme.colors, Theme.ATLAS)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados (en bloques por cadena, con líneas
                                acodadas) | misión con pestañas Ficha / Requisitos / ¿Qué falta? / Árbol
@@ -165,8 +167,10 @@ Principios:
   `if b.campo` es cierto en los tests aunque no lo sea en el juego.
 - **Tamaño de letra**: todo texto nuevo de la ventana con `newText` (MainFrame) o `Theme.SetFont`; si se pone a mano
   con `SetFont`, sumarle `Theme.FontDelta()` o no seguirá la opción.
-- **Tema**: colores, fuentes y texturas de la ventana salen de `UI/Theme.lua` (`Theme.colors`, `Theme.status`,
-  `Theme.AtlasOr`, `Theme.SetFont`). Atlas y fuentes del juego siempre con respaldo (`HasAtlas` / `_G[fuente]`).
+- **Tema**: colores, fuentes y texturas de la ventana salen de `UI/Theme.lua` (`Theme.ui`, `Theme.status`,
+  `Theme.colors`, `Theme.AtlasOr`, `Theme.SetFont`). Botones y cajas de texto nuevos: `Theme.Button` y
+  `Theme.Input` (nada de `UIPanelButtonTemplate` / `InputBoxTemplate`). Atlas y fuentes del juego siempre con
+  respaldo (`HasAtlas` / `_G[fuente]`).
   Sobre pergamino, texto sin sombra (`SetShadowColor(0,0,0,0)`); se emborrona.
 
 ## Comandos

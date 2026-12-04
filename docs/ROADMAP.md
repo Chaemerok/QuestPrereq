@@ -274,3 +274,18 @@ Pendiente de aspecto:
 - [x] Probado en el juego (2026-12-04).
 - Los nombres de misiones, zonas, NPC y facciones descubiertas salen siempre en el idioma del juego (vienen
   del juego y de QuestieDB); las trazas de `/qp debug` siguen en español (solo para desarrollo).
+
+## Rediseño "oscuro moderno" (2026-12-04)
+Boceto elegido: estilo A (oscuro, plano, un acento dorado), manteniendo las líneas que unen la final de cada
+cadena con sus previas.
+- [x] Fase 1: marco propio con barra de título (icono, nombre, engranaje, cerrar), paneles sin borde con
+      separador de 1 px, botones planos (`Theme.Button`), pestañas subrayadas, buscador con lupa, texto de ayuda
+      y botón de borrar (`Theme.Input`), cabecera fija de la misión (nivel · zona · ID, etiqueta de estado
+      `Output.HeaderStatus`, acciones Seguir / Waypoint / Wowhead), fondos lisos en filas y árbol, colores de
+      estado nuevos, líneas de cadena en el acento con un punto al llegar a la misión, menú del engranaje plano.
+  - [x] Probado en el juego (2026-12-04). `MainFrame:Create` se partió en funciones: Lua 5.1 no admite más de 60
+        upvalues por función (test `upvalues_spec`).
+- [ ] Fase 2: Requisitos como lista de comprobación con progreso, "¿Qué falta?" como pasos numerados, estado con
+      franja de color + icono en la lista y el árbol, Ficha y panel lateral en oscuro (sin pergamino).
+- [ ] Fase 3: filtros rápidos del buscador, pantalla de inicio, teclado, mejoras del árbol y panel de
+      seguimiento con el tema nuevo.

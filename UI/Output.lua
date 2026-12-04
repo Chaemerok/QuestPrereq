@@ -72,6 +72,29 @@ function Output.StatusIcon(status)
     return STATUS_ICON[status] or STATUS_ICON.unknown
 end
 
+--- Etiqueta de estado de la cabecera de la misión (ventana): { key, color (clave de Theme.status), text }.
+--- Completada → en el registro → se puede aceptar → "te faltan N requisitos" (los que fallan) → sin comprobar.
+function Output.HeaderStatus(result)
+    if result.alreadyDone or result.state == "done" then
+        return { key = "done", color = "done", text = L["HEADER_DONE"] }
+    end
+    if result.inLog or result.state == "active" then
+        return { key = "active", color = "inLog", text = L["HEADER_IN_LOG"] }
+    end
+    if result.status == true then
+        return { key = "available", color = "avail", text = L["HEADER_AVAILABLE"] }
+    end
+    local failed = 0
+    for _, check in ipairs(result.checks or {}) do
+        if check.ok == false then failed = failed + 1 end
+    end
+    if failed > 0 then
+        local text = failed == 1 and L["HEADER_MISSING_ONE"] or L["HEADER_MISSING"]:format(failed)
+        return { key = "blocked", color = "pending", text = text }
+    end
+    return { key = "unknown", color = "unknown", text = L["HEADER_UNKNOWN"] }
+end
+
 --- Cambia los iconos de texto por atlas del juego. exists(atlas) -> bool (lo da la interfaz).
 --- @return tabla { [estado] = atlas elegido } (para depurar)
 function Output.UseAtlasIcons(exists)

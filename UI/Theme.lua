@@ -1,8 +1,11 @@
 local _, ns = ...
 
 --[[
-Tema "libro de misiones": paleta y tipografía comunes de la ventana, inspiradas en el registro de misiones del
-juego (pergamino, títulos con la fuente de misiones, banda oscura de recompensas) pero con aspecto más limpio.
+Tema "oscuro moderno" (2026-12-04): superficies lisas casi negras, bordes de 1 px, un único color de acento
+(dorado) y colores de estado con icono. Theme.ui = la paleta de la ventana; Theme.status = colores por estado.
+Componentes comunes: Theme.FLAT (fondo liso con borde de 1 px), Theme.Button (botón plano: "primary" con el
+acento, "secondary" con borde, "ghost" sin borde) y Theme.Input (caja de texto plana con texto de ayuda).
+La Ficha conserva por ahora el pergamino y las fuentes del libro de misiones (fase 2 del rediseño).
 
 Texturas y fuentes de la interfaz del propio juego, por nombre (no se copia ningún fichero):
   atlas  QuestDetailsBackgrounds        pergamino del detalle del registro de misiones
@@ -21,6 +24,24 @@ local Theme = {}
 ns.Theme = Theme
 
 -- Paleta (r, g, b[, a])
+-- Ventana (oscuro moderno). Los nombres antiguos de Theme.colors apuntan a estos tonos.
+Theme.ui = {
+    window       = { 0.086, 0.094, 0.114, 0.97 },  -- fondo de la ventana
+    titleBar     = { 0.106, 0.118, 0.141, 1 },     -- barra de título
+    surface      = { 0.067, 0.075, 0.090, 1 },     -- zonas de contenido (filas, árbol)
+    input        = { 0.055, 0.063, 0.078, 1 },     -- cajas de texto
+    border       = { 0.165, 0.180, 0.216, 1 },     -- bordes y separadores (1 px)
+    borderStrong = { 0.235, 0.255, 0.302, 1 },     -- borde de botones y cajas
+    text         = { 0.902, 0.910, 0.933 },        -- texto principal
+    textDim      = { 0.545, 0.576, 0.639 },        -- texto secundario
+    textMuted    = { 0.400, 0.427, 0.490 },        -- pistas y desactivado
+    accent       = { 0.851, 0.643, 0.255 },        -- acento (dorado): pestaña activa, botón principal
+    accentText   = { 0.165, 0.114, 0.024 },        -- texto sobre el acento
+    hover        = { 1, 1, 1, 0.06 },              -- resaltado al pasar el ratón
+    buttonBg     = { 1, 1, 1, 0.035 },             -- fondo de los botones secundarios
+}
+local UI = Theme.ui
+
 Theme.colors = {
     parchment   = { 0.87, 0.80, 0.65, 1 },     -- respaldo del pergamino
     title       = { 0.10, 0.06, 0.02 },        -- títulos sobre pergamino (casi negro)
@@ -31,30 +52,24 @@ Theme.colors = {
     bandText    = { 0.96, 0.93, 0.88 },        -- texto en la banda
     bandNote    = { 0.75, 0.68, 0.58 },
     border      = { 0.45, 0.33, 0.18 },        -- borde de los paneles de pergamino
-    chainLine   = { 0.72, 0.58, 0.36, 0.9 },   -- líneas acodadas de la lista (cadenas)
-    -- resto de la ventana: cuero oscuro con bordes de bronce
-    panelBg     = { 0.09, 0.065, 0.04, 0.92 },
-    panelBorder = { 0.55, 0.42, 0.22 },
-    tabBg       = { 0.16, 0.11, 0.07, 0.95 },
-    tabBorder   = { 0.40, 0.30, 0.18 },
-    tabText     = { 0.90, 0.80, 0.65 },
-    tabActiveBg = { 0.80, 0.70, 0.50, 0.97 },  -- pestaña activa en tono pergamino
-    tabActiveBorder = { 0.90, 0.70, 0.32 },
-    tabActiveText   = { 0.15, 0.09, 0.03 },
-    selected    = { 1.00, 0.82, 0.00 },        -- borde de la misión que se está viendo
-    highlight   = { 1.00, 0.90, 0.60, 0.08 },  -- resaltado al pasar el ratón
-    treeShade   = { 0.06, 0.04, 0.02, 0.62 },  -- velo sobre el pergamino del árbol
+    chainLine   = { UI.accent[1], UI.accent[2], UI.accent[3], 0.55 },   -- líneas acodadas de las cadenas
+    -- resto de la ventana (y panel de seguimiento, menú de opciones): oscuro moderno
+    panelBg     = UI.window,
+    panelBorder = UI.border,
+    tabText     = UI.textDim,
+    selected    = { 0.96, 0.96, 0.98 },        -- borde de la misión que se está viendo (blanco: no es un estado)
+    highlight   = UI.hover,
 }
 
--- Colores por estado (tarjetas y cajas del árbol): fondo, borde y línea que sale de la caja.
--- Tonos apagados sobre cuero; el rojo de "no cumple" es teja, no rojo puro.
+-- Colores por estado (tarjetas, cajas del árbol y etiqueta de la cabecera): fondo, borde y línea que sale de
+-- la caja. El fondo es el de la ventana con un 22 % del color del borde.
 Theme.status = {
-    done    = { bg = { 0.12, 0.22, 0.10, 0.92 }, border = { 0.45, 0.75, 0.35 }, line = { 0.45, 0.75, 0.35, 0.9 } },
-    inLog   = { bg = { 0.28, 0.21, 0.07, 0.92 }, border = { 0.95, 0.75, 0.25 }, line = { 0.95, 0.75, 0.25, 0.9 } },
-    avail   = { bg = { 0.08, 0.16, 0.24, 0.92 }, border = { 0.45, 0.70, 0.95 }, line = { 0.45, 0.70, 0.95, 0.9 } },
-    pending = { bg = { 0.22, 0.10, 0.08, 0.92 }, border = { 0.75, 0.38, 0.30 }, line = { 0.70, 0.62, 0.52, 0.8 } },
-    unknown = { bg = { 0.15, 0.13, 0.11, 0.92 }, border = { 0.55, 0.50, 0.45 }, line = { 0.55, 0.50, 0.45, 0.8 } },
-    any     = { bg = { 0.10, 0.08, 0.06, 0.95 }, border = { 0.75, 0.65, 0.95 }, line = { 0.75, 0.65, 0.95, 0.8 } },
+    done    = { bg = { 0.133, 0.225, 0.181, 0.95 }, border = { 0.30, 0.69, 0.42 }, line = { 0.30, 0.69, 0.42, 0.85 } },
+    inLog   = { bg = { 0.272, 0.231, 0.153, 0.95 }, border = { 0.93, 0.72, 0.29 }, line = { 0.93, 0.72, 0.29, 0.85 } },
+    avail   = { bg = { 0.146, 0.207, 0.296, 0.95 }, border = { 0.36, 0.61, 0.94 }, line = { 0.36, 0.61, 0.94, 0.85 } },
+    pending = { bg = { 0.247, 0.157, 0.157, 0.95 }, border = { 0.82, 0.38, 0.31 }, line = { 0.62, 0.62, 0.66, 0.8 } },
+    unknown = { bg = { 0.188, 0.201, 0.230, 0.95 }, border = { 0.55, 0.58, 0.64 }, line = { 0.55, 0.58, 0.64, 0.8 } },
+    any     = { bg = { 0.208, 0.194, 0.296, 0.95 }, border = { 0.64, 0.55, 0.94 }, line = { 0.64, 0.55, 0.94, 0.8 } },
 }
 
 -- Iconos del juego para los botones del árbol (si no existen, el botón sigue con texto)
@@ -64,6 +79,9 @@ Theme.ICONS = {
     -- engranaje de las opciones: el primer atlas que exista; si no, el icono de Ingeniería (siempre existe)
     gear = { "questlog-icon-setting", "OptionsIcon-Brown" },
     gearFallback = "Interface\\Icons\\Trade_Engineering",
+    -- lupa del buscador: atlas de la caja de búsqueda del juego; si no, el icono clásico
+    search = "common-search-magnifyingglass",
+    searchFallback = "Interface\\Common\\UI-Searchbox-Icon",
 }
 
 Theme.ATLAS = {
@@ -124,4 +142,123 @@ end
 function Theme.SetColor(fs, key)
     local c = Theme.colors[key]
     if c then fs:SetTextColor(c[1], c[2], c[3]) end
+end
+
+---------------------------------------------------------------------------
+-- Componentes del tema oscuro moderno
+---------------------------------------------------------------------------
+-- Fondo liso con borde de 1 px (textura blanca del juego teñida con SetBackdropColor/BorderColor).
+Theme.WHITE = "Interface\\Buttons\\WHITE8X8"
+Theme.FLAT = {
+    bgFile = Theme.WHITE, edgeFile = Theme.WHITE, edgeSize = 1,
+    insets = { left = 1, right = 1, top = 1, bottom = 1 },
+}
+
+--- Pone el fondo liso a un marco con BackdropTemplate: color de fondo y de borde (tablas {r, g, b[, a]}).
+function Theme.Flat(f, bg, border)
+    f:SetBackdrop(Theme.FLAT)
+    f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+    if border then
+        f:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1)
+    else
+        f:SetBackdropBorderColor(0, 0, 0, 0)
+    end
+end
+
+local BUTTON_STYLES = {
+    primary   = { bg = { UI.accent[1], UI.accent[2], UI.accent[3], 1 }, border = UI.accent, text = UI.accentText },
+    secondary = { bg = UI.buttonBg, border = UI.borderStrong, text = UI.text },
+    ghost     = { bg = { 0, 0, 0, 0 }, text = UI.textDim },
+}
+
+--- Cambia el estilo de un botón de Theme.Button ("primary"|"secondary"|"ghost").
+function Theme.StyleButton(b, kind)
+    local st = BUTTON_STYLES[kind] or BUTTON_STYLES.secondary
+    b.kind = kind
+    Theme.Flat(b, st.bg, st.border)
+    if b.label then b.label:SetTextColor(st.text[1], st.text[2], st.text[3]) end
+end
+
+--- Botón plano. kind: "primary"|"secondary" (por defecto)|"ghost". makeText(parent, template) opcional: crea
+--- el texto (MainFrame pasa el suyo para que siga la opción de tamaño de letra).
+--- Button:SetFontString y Button:Enable/Disable verificados en warcraft.wiki.gg; OnEnable/OnDisable figuran como
+--- scripts de Frame en la página de ScriptRegion:HookScript (sin página propia). WHITE8X8: textura del juego usada en
+--- los ejemplos de la wiki (BackdropTemplate, "Making resizable frames").
+--- Desactivado: medio transparente (el texto del botón es propio y no cambia de color solo).
+function Theme.Button(parent, text, width, kind, makeText)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetSize(width, 22)
+    local label
+    if makeText then
+        label = makeText(b, "GameFontHighlightSmall")
+    else
+        label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    end
+    label:SetPoint("CENTER")
+    label:SetShadowOffset(0, 0)
+    b:SetFontString(label)
+    b.label = label
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetPoint("TOPLEFT", 1, -1)
+    hl:SetPoint("BOTTOMRIGHT", -1, 1)
+    hl:SetColorTexture(UI.hover[1], UI.hover[2], UI.hover[3], UI.hover[4])
+    b:SetScript("OnDisable", function(self) self:SetAlpha(0.4) end)
+    b:SetScript("OnEnable", function(self) self:SetAlpha(1) end)
+    Theme.StyleButton(b, kind)
+    b:SetText(text or "")
+    return b
+end
+
+--- Caja de texto plana (EditBox con BackdropTemplate): fondo oscuro, borde que se ilumina con el foco y texto de
+--- ayuda (`placeholder`) mientras está vacía. leftInset: sitio a la izquierda (p. ej. para una lupa).
+--- EditBox:SetTextInsets, SetFontObject y los scripts OnEditFocusGained/Lost verificados en warcraft.wiki.gg.
+function Theme.Input(parent, placeholder, leftInset, makeText)
+    local box = CreateFrame("EditBox", nil, parent, "BackdropTemplate")
+    box:SetHeight(24)
+    box:SetFontObject("GameFontHighlight")
+    box:SetTextInsets(leftInset or 8, 22, 0, 0)
+    box:SetAutoFocus(false)
+    Theme.Flat(box, UI.input, UI.borderStrong)
+    local hint
+    if makeText then
+        hint = makeText(box, "GameFontDisable")
+    else
+        hint = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    end
+    hint:SetPoint("LEFT", leftInset or 8, 0)
+    hint:SetPoint("RIGHT", -22, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
+    hint:SetTextColor(UI.textMuted[1], UI.textMuted[2], UI.textMuted[3])
+    hint:SetText(placeholder or "")
+    box.placeholder = hint
+    function box:RefreshPlaceholder()
+        local empty = (self:GetText() or "") == ""
+        self.placeholder:SetShown(empty and not self:HasFocus())
+    end
+    box:HookScript("OnEditFocusGained", function(self)
+        self:SetBackdropBorderColor(UI.accent[1], UI.accent[2], UI.accent[3], 0.8)
+        self:RefreshPlaceholder()
+    end)
+    box:HookScript("OnEditFocusLost", function(self)
+        self:SetBackdropBorderColor(UI.borderStrong[1], UI.borderStrong[2], UI.borderStrong[3], 1)
+        self:RefreshPlaceholder()
+    end)
+    return box
+end
+
+--- Dibuja una "X" con dos líneas dentro de `parent` (botones de cerrar y de borrar). Frame:CreateLine verificada.
+function Theme.DrawCross(parent, size, color, thickness)
+    local lines = {}
+    local c = color or UI.textDim
+    local h = size / 2
+    for i, sign in ipairs({ 1, -1 }) do
+        local line = parent:CreateLine(nil, "OVERLAY")
+        line:SetThickness(thickness or 1.5)
+        line:SetColorTexture(c[1], c[2], c[3], 1)
+        line:SetStartPoint("CENTER", parent, -h, -h * sign)
+        line:SetEndPoint("CENTER", parent, h, h * sign)
+        lines[i] = line
+    end
+    return lines
 end

@@ -241,14 +241,7 @@ página del juego (esa sí cierra la ventana, que va por encima). Nada en combat
 CheckButton:SetChecked/SetCheckedTexture verificadas en warcraft.wiki.gg.
 ]]
 local MENU_W, ROW_H, MENU_PAD = 270, 26, 10
-local PLUS = "Interface\\Buttons\\UI-PlusButton-Up"
-local MINUS = "Interface\\Buttons\\UI-MinusButton-Up"
-local MENU_BACKDROP = {
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
+-- Aspecto: el del tema oscuro moderno (UI/Theme.lua: fondo liso, botones planos)
 
 local menu
 
@@ -298,11 +291,9 @@ local function reloadUI()
     if ReloadUI then ReloadUI() end
 end
 
-local function stepButton(parent, texture, id, dir)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(16, 16)
-    b:SetNormalTexture(texture)
-    b:SetHighlightTexture("Interface\\Buttons\\UI-PlusButton-Hilight", "ADD")
+local function stepButton(parent, text, id, dir)
+    local b = ns.Theme.Button(parent, text, 20)
+    b:SetHeight(18)
     b:SetScript("OnClick", function()
         if blocked() then return end
         Options.Step(id, dir)
@@ -323,10 +314,8 @@ end
 function Options.CreateMenu(parent, anchor)
     if menu then return menu end
     menu = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    menu:SetBackdrop(MENU_BACKDROP)
-    local T = ns.Theme.colors
-    menu:SetBackdropColor(T.panelBg[1], T.panelBg[2], T.panelBg[3], 0.97)
-    menu:SetBackdropBorderColor(T.panelBorder[1], T.panelBorder[2], T.panelBorder[3], 1)
+    local UI = ns.Theme.ui
+    ns.Theme.Flat(menu, { UI.titleBar[1], UI.titleBar[2], UI.titleBar[3], 0.98 }, UI.borderStrong)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
     menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 4, -2)
     menu:EnableMouse(true)   -- que los clics no pasen a la ventana de debajo
@@ -361,13 +350,13 @@ function Options.CreateMenu(parent, anchor)
             row.label = newLabel(menu)
             row.label:SetPoint("TOPLEFT", MENU_PAD, y - 4)
             row.label:SetText(L[d.label])
-            row.plus = stepButton(menu, PLUS, d.id, 1)
+            row.plus = stepButton(menu, "+", d.id, 1)
             row.plus:SetPoint("TOPRIGHT", -MENU_PAD, y - 2)
             row.value = newLabel(menu)
             row.value:SetJustifyH("CENTER")
             row.value:SetWidth(d.choices and 110 or 40)
             row.value:SetPoint("RIGHT", row.plus, "LEFT", -2, 0)
-            row.minus = stepButton(menu, MINUS, d.id, -1)
+            row.minus = stepButton(menu, "-", d.id, -1)
             row.minus:SetPoint("RIGHT", row.value, "LEFT", -2, 0)
             row.label:SetPoint("RIGHT", row.minus, "LEFT", -4, 0)
         end
@@ -376,16 +365,14 @@ function Options.CreateMenu(parent, anchor)
     end
 
     menu.rowsBottom = y
-    local reload = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
-    reload:SetSize(MENU_W - 2 * MENU_PAD, 22)
+    local reload = ns.Theme.Button(menu, "", MENU_W - 2 * MENU_PAD, "primary")
     reload:SetPoint("TOPLEFT", MENU_PAD, y - 6)
     reload:SetText(L["OPTIONS_RELOAD"])
     reload:SetScript("OnClick", reloadUI)
     reload:Hide()
     menu.reloadButton = reload
 
-    local game = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
-    game:SetSize(MENU_W - 2 * MENU_PAD, 22)
+    local game = ns.Theme.Button(menu, "", MENU_W - 2 * MENU_PAD)
     game:SetPoint("TOPLEFT", MENU_PAD, y - 6)
     game:SetText(L["OPTIONS_GAME_PAGE"])
     game:SetScript("OnClick", function()
