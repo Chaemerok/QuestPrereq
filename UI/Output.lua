@@ -443,6 +443,73 @@ function Output.WithProgress(rows, done, total, fmt)
     return out
 end
 
+---------------------------------------------------------------------------
+-- Ventana: filtros rápidos de la búsqueda, pantalla de inicio y misiones recientes (puro)
+---------------------------------------------------------------------------
+Output.MATCH_FILTERS = { "all", "available", "blocked", "done" }
+
+--- Filtro al que pertenece un estado de ns:QuestStatus ("en curso" cuenta como disponible: ya la tienes).
+--- Las de estado desconocido solo salen en "all".
+function Output.MatchFilterKey(status)
+    if status == "done" then return "done" end
+    if status == "available" or status == "active" then return "available" end
+    if status == "blocked" then return "blocked" end
+    return nil
+end
+
+--- Filtra los resultados de la búsqueda. statusOf(id) -> estado. Devuelve la lista filtrada (conserva .total y
+--- .hidden) y cuántas hay de cada filtro { all, available, blocked, done }.
+function Output.FilterMatches(matches, statusOf, filter)
+    local out = { total = matches.total, hidden = matches.hidden }
+    local counts = { all = #matches, available = 0, blocked = 0, done = 0 }
+    for _, m in ipairs(matches) do
+        local key = Output.MatchFilterKey(statusOf(m.id))
+        if key then counts[key] = counts[key] + 1 end
+        if filter == nil or filter == "all" or key == filter then out[#out + 1] = m end
+    end
+    return out, counts
+end
+
+--- Mete una misión al principio de la lista de recientes (sin repetir; como mucho `max`).
+function Output.PushRecent(list, id, max)
+    for i = #list, 1, -1 do
+        if list[i] == id then table.remove(list, i) end
+    end
+    table.insert(list, 1, id)
+    for i = #list, (max or 8) + 1, -1 do list[i] = nil end
+    return list
+end
+
+--- Pantalla de inicio (sin misión abierta): las que sigues, las últimas que abriste y unos consejos.
+--- info(id) -> nombre, estado (ns:QuestStatus). Las recientes que ya se siguen no se repiten.
+function Output.HomeRows(tracked, recent, info)
+    local rows = { { kind = "header", depth = 0, state = NO_ICON, text = L["HOME_TITLE"] } }
+    local function add(r) rows[#rows + 1] = r end
+    local function quest(id)
+        local name, status = info(id)
+        add({ kind = "home", depth = 1, state = NO_ICON, questId = id,
+              text = Output.StatusIcon(status or "unknown") .. " " .. (name or ("#" .. tostring(id))) })
+    end
+    local seen = {}
+    if tracked[1] then
+        add({ kind = "group", depth = 0, state = NO_ICON, text = L["HOME_TRACKED"] })
+        for _, id in ipairs(tracked) do seen[id] = true; quest(id) end
+    end
+    local any = false
+    for _, id in ipairs(recent) do
+        if not seen[id] then
+            if not any then add({ kind = "group", depth = 0, state = NO_ICON, text = L["HOME_RECENT"] }) end
+            any = true
+            quest(id)
+        end
+    end
+    add({ kind = "group", depth = 0, state = NO_ICON, text = L["HOME_TIPS"] })
+    for _, key in ipairs({ "HOME_TIP_SEARCH", "HOME_TIP_KEYS", "HOME_TIP_TREE", "HOME_TIP_CHAT" }) do
+        add({ kind = "tip", depth = 1, state = NO_ICON, text = DIM:format(L[key]) })
+    end
+    return rows
+end
+
 --- Página en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
 --- kind = "quest" (por defecto) | "npc" | "object" | "item" | "faction" | "spell".
 function Output.WowheadURL(id, kind)

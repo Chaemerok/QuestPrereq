@@ -74,9 +74,10 @@ local rowScroll, rowContent, treeScroll, treeContent, treeCanvas, treeHint, tree
 local listPool, rowPool, nodePool, linePool, cardPool = {}, {}, {}, {}, {}
 local styleButton
 local searchTimer
+local filterChips = {}                  -- filtros rápidos de la búsqueda (Output.MATCH_FILTERS)
 
 -- Estado
-local matchState = { kind = "hint" }   -- kind: "hint" | "message" | "matches"
+local matchState = { kind = "hint" }   -- kind: "hint" | "message" | "matches"; cursor = elegido con el teclado
 local view = nil                        -- { questId, result, expanded, plan, layout }
 local currentTab = "reqs"               -- "reqs" | "tree" | "plan" | "info"
 local infoView, sideView, sidePanel     -- ficha: pestaña y panel lateral del árbol
@@ -163,6 +164,12 @@ local function createTextRow(parent, pool, i, height, onClick, withToggle)
         b.toggle = false -- explícito: la fila no tiene [+]/[-]
     end
 
+    -- fondo de la fila elegida con las flechas del teclado
+    b.cursorBg = b:CreateTexture(nil, "BACKGROUND")
+    b.cursorBg:SetAllPoints()
+    b.cursorBg:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 0.16)
+    b.cursorBg:Hide()
+
     -- franja de color del estado de la misión (solo filas de resultados)
     b.stripe = b:CreateTexture(nil, "ARTWORK")
     b.stripe:SetWidth(3)
@@ -198,6 +205,7 @@ local function fillTextRow(b, row, text, indent)
         end
         labelX = x + TOGGLE_SIZE + 2
     end
+    b.cursorBg:SetShown(row.cursor == true)
     local c = row.status and CARD_COLORS[row.status]
     if c then
         b.stripe:ClearAllPoints()
@@ -220,6 +228,7 @@ end
 local function onRowClick(self)
     local row = self.data
     if hasWaypoint(row) then return ns:GoTo({ row.starter }) end
+    if row and row.kind == "home" then return MainFrame:OpenQuest(row.questId, false) end
     if row and row.questId and row.kind ~= "header" then
         -- desde ¿Qué falta?, el paso se abre en su Ficha (qué hay que hacer y dónde)
         MainFrame:OpenQuest(row.questId, true, currentTab == "plan" and "info" or nil)
@@ -245,13 +254,15 @@ function MainFrame:GetMatchRows()
         -- estado de cada misión: una vez por búsqueda (se repinta a menudo)
         matchState.status = matchState.status or {}
         local memo = matchState.status
-        for _, e in ipairs(MainFrame:GetGroupedMatches()) do
+        local grouped = MainFrame:GetGroupedMatches()
+        for i, e in ipairs(grouped) do
             local match = e.match
             memo[match.id] = memo[match.id] or ns:QuestStatus(match.id)
             rows[#rows + 1] = { kind = "match", depth = e.depth, questId = match.id, status = memo[match.id],
-                                text = ns:MatchText(match, memo[match.id]),
+                                text = ns:MatchText(match, memo[match.id]), cursor = matchState.cursor == i,
                                 completed = ns.PlayerState.IsQuestCompleted(match.id) }
         end
+        if not grouped[1] then rows[2] = { kind = "header", depth = 0, text = L["FILTER_EMPTY"] } end
         return rows
     elseif matchState.kind == "message" then
         return { { kind = "header", depth = 0, text = matchState.text } }
@@ -259,11 +270,34 @@ function MainFrame:GetMatchRows()
     return { { kind = "header", depth = 0, text = L["WINDOW_HINT"] } }
 end
 
---- Resultados agrupados por línea de misiones ({match, depth}); una vez por búsqueda.
+--- Resultados que deja el filtro rápido (ns.db.listFilter) y cuántos hay de cada filtro. Una vez por búsqueda.
+function MainFrame:GetFilteredMatches()
+    if matchState.kind ~= "matches" then return {}, nil end
+    if not matchState.filtered then
+        matchState.status = matchState.status or {}
+        local memo = matchState.status
+        local function statusOf(id)
+            memo[id] = memo[id] or ns:QuestStatus(id)
+            return memo[id]
+        end
+        matchState.filtered, matchState.counts = ns.Output.FilterMatches(matchState.matches, statusOf, ns.db.listFilter)
+    end
+    return matchState.filtered, matchState.counts
+end
+
+--- Resultados agrupados por línea de misiones ({match, depth}); una vez por búsqueda (y filtro).
 function MainFrame:GetGroupedMatches()
     if matchState.kind ~= "matches" then return {} end
-    matchState.grouped = matchState.grouped or ns:GroupMatches(matchState.matches)
+    matchState.grouped = matchState.grouped or ns:GroupMatches((self:GetFilteredMatches()))
     return matchState.grouped
+end
+
+--- Cambia el filtro rápido de los resultados ("all"|"available"|"blocked"|"done").
+function MainFrame:SetFilter(key)
+    ns.db.listFilter = key
+    matchState.filtered, matchState.grouped, matchState.cards, matchState.cursor = nil, nil, nil, nil
+    if listScroll then listScroll:SetVerticalScroll(0) end
+    self:Render()
 end
 
 --- Tarjetas de los resultados (también las usan los tests). Se calculan una vez por búsqueda.
@@ -390,7 +424,10 @@ local function renderCards(rows)
         card:SetBackdrop(BACKDROP)
         local col = CARD_COLORS[c.status] or COLORS.unknown
         card.stripe:SetColorTexture(col.border[1], col.border[2], col.border[3], 1)
-        if view and view.questId == c.id then   -- la que se está viendo: más clara y con borde blanco
+        if matchState.cursor == i then          -- elegida con las flechas: borde del acento
+            card:SetBackdropColor(UI.borderStrong[1], UI.borderStrong[2], UI.borderStrong[3], 0.4)
+            card:SetBackdropBorderColor(UI.accent[1], UI.accent[2], UI.accent[3], 1)
+        elseif view and view.questId == c.id then   -- la que se está viendo: más clara y con borde blanco
             card:SetBackdropColor(UI.borderStrong[1], UI.borderStrong[2], UI.borderStrong[3], 0.55)
             card:SetBackdropBorderColor(unpack(ns.Theme.colors.selected))
         else
@@ -423,6 +460,20 @@ local function renderList()
         for i = #rows + 1, #listPool do listPool[i]:Hide() end
         for _, card in ipairs(cardPool) do card:Hide() end
         listContent:SetHeight(math.max(1, #rows * LIST_ROW_HEIGHT))
+    end
+    -- filtros rápidos: el elegido resaltado y, con resultados, cuántos hay de cada uno
+    local _, counts = MainFrame:GetFilteredMatches()
+    local current = ns.db.listFilter or "all"
+    local x = 0
+    for _, chip in ipairs(filterChips) do
+        local n = counts and counts[chip.key]
+        local text = chip.key == "all" and L["FILTER_ALL"] or ns.Output.StatusIcon(chip.status)
+        chip:SetText(n and (text .. " " .. n) or text)
+        chip:SetWidth(math.floor((chip.label:GetStringWidth() or 30) + 16))
+        ns.Theme.StyleButton(chip, chip.key == current and "chipOn" or "chip")
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", chip:GetParent(), "TOPLEFT", 10 + x, -40)
+        x = x + chip:GetWidth() + 4
     end
     styleButton:SetText(ns.db.listStyle == "cards" and L["LIST_COMPACT"] or L["LIST_CARDS"])
     if ns.db.showUnavailable then
@@ -490,8 +541,15 @@ end
 --- La primera es la cabecera (nombre de la misión: la ventana no la pinta, ya sale arriba); detrás va una fila
 --- de progreso (requisitos cumplidos o pasos hechos) si hay algo que contar.
 function MainFrame:GetRows()
-    if not view then return {} end
     local O = ns.Output
+    if not view then   -- pantalla de inicio
+        local tracked = {}
+        for i, e in ipairs(ns:GetTracked()) do tracked[i] = e.questId end
+        local provider = ns.Provider.GetActive()
+        return O.HomeRows(tracked, ns.db.recent or {}, function(id)
+            return provider and provider:GetQuestName(id), ns:QuestStatus(id)
+        end)
+    end
     if currentTab == "plan" then
         view.plan = view.plan or ns:BuildPlan(view.result)
         local rows = O.PlanRows(view.result, view.plan,
@@ -1326,8 +1384,22 @@ local function renderTree()
         gap = ROW_H - NODE_H,
         chamfer = 5,
     })
+    -- camino de la misión elegida (sus previas y las que la necesitan) en el acento; el resto, apagado
+    local selected
+    for i, node in ipairs(layout.nodes) do
+        if node.id == view.questId and node.kind ~= "any" and node.kind ~= "virtual" then selected = i; break end
+    end
+    local path = ns.TreeLayout.PathEdges(layout, selected)
+    local highlight = next(path) ~= nil
     for _, r in ipairs(routes) do
         local c = nodeColors(layout.nodes[r.from]).line
+        local onPath = path[r.from .. ">" .. r.to]
+        local thickness = 2
+        if onPath then
+            c, thickness = { UI.accent[1], UI.accent[2], UI.accent[3], 1 }, 3
+        elseif highlight then
+            c = { c[1], c[2], c[3], (c[4] or 1) * 0.35 }
+        end
         for k = 2, #r.points do
             local p0, p1 = r.points[k - 1], r.points[k]
             used = used + 1
@@ -1336,6 +1408,8 @@ local function renderTree()
             line:SetStartPoint("TOPLEFT", treeCanvas, p0[1], -p0[2])
             line:SetEndPoint("TOPLEFT", treeCanvas, p1[1], -p1[2])
             line:SetColorTexture(c[1], c[2], c[3], c[4])
+            line:SetThickness(thickness)
+            line:SetDrawLayer(onPath and "BORDER" or "BACKGROUND")
             line:Show()
         end
     end
@@ -1447,7 +1521,7 @@ local function updateHeader()
         wayButton:Show()
         linkButton:Show()
     else
-        titleText:SetText("")
+        titleText:SetText(L["HOME_TITLE"])
         subtitleText:SetText(L["RIGHT_HINT"])
         statusPill:Hide()
         trackButton:Hide()
@@ -1461,7 +1535,8 @@ local function updateHeader()
         tab.underline:SetShown(selected)
         if view then tab:Enable() else tab:Disable() end
     end
-    if #history > 0 then backButton:Enable() else backButton:Disable() end
+    -- "<": a la misión anterior; sin anterior, a la pantalla de inicio
+    if view then backButton:Enable() else backButton:Disable() end
 end
 
 function MainFrame:Render()
@@ -1470,7 +1545,7 @@ function MainFrame:Render()
     updateHeader()
     local showTree = view ~= nil and currentTab == "tree"
     local showInfo = view ~= nil and currentTab == "info"
-    rowScroll:SetShown(view ~= nil and not showTree and not showInfo)
+    rowScroll:SetShown(not showTree and not showInfo)   -- sin misión: pantalla de inicio
     infoView.scroll:SetShown(showInfo)
     treeScroll:SetShown(showTree)
     treeHint:SetShown(showTree)
@@ -1488,6 +1563,8 @@ function MainFrame:Render()
         else
             renderRows()
         end
+    else
+        renderRows()
     end
     renderSide()
     if copyBox:IsShown() and (not view or copyBox.questId ~= view.questId) then copyBox:Hide() end
@@ -1529,6 +1606,7 @@ function MainFrame:OpenQuest(questId, pushHistory, tab)
         end
         setView(questId, result)
         if tab then currentTab = tab end
+        ns.db.recent = ns.Output.PushRecent(ns.db.recent or {}, questId, 8)
     end
     self:Render()
     self:ApplyScale()
@@ -1538,11 +1616,20 @@ end
 
 function MainFrame:Back()
     local entry = table.remove(history)
-    if not entry then return end
+    if not entry then return self:ShowHome() end
     local result = ns:Evaluate(entry.questId)
     if not result then return end
     setView(entry.questId, result)
     if entry.tab then currentTab = entry.tab end
+    self:Render()
+end
+
+--- Pantalla de inicio: misiones seguidas, vistas hace poco y consejos (Output.HomeRows).
+function MainFrame:ShowHome()
+    if InCombatLockdown() then return end
+    view = nil
+    wipe(history)
+    if rowScroll then rowScroll:SetVerticalScroll(0) end
     self:Render()
 end
 
@@ -1608,6 +1695,35 @@ function MainFrame:Search(text, submit)
         if #matches == 1 and submit then return self:OpenQuest(matches[1].id, false, "tree") end
     end
     self:Render()
+end
+
+--- Flechas del buscador: mueve la elección por los resultados (delta -1 / +1) y la deja a la vista.
+function MainFrame:MoveCursor(delta)
+    local list = self:GetGroupedMatches()
+    local n = #list
+    if n == 0 or delta == 0 then return end
+    local c = math.max(1, math.min(n, (matchState.cursor or 0) + delta))
+    matchState.cursor = c
+    local top, h
+    if ns.db.listStyle == "cards" then
+        top, h = LIST_ROW_HEIGHT + 2 + (c - 1) * (CARD_H + CARD_GAP), CARD_H
+    else
+        top, h = c * LIST_ROW_HEIGHT, LIST_ROW_HEIGHT
+    end
+    local scroll, viewH = listScroll:GetVerticalScroll() or 0, listScroll:GetHeight() or 0
+    local maxScroll = listScroll:GetVerticalScrollRange() or 0
+    if top < scroll then
+        listScroll:SetVerticalScroll(math.max(0, top - 4))
+    elseif top + h > scroll + viewH then
+        listScroll:SetVerticalScroll(math.min(maxScroll, top + h - viewH + 4))
+    end
+    renderList()
+end
+
+--- Misión elegida con el teclado (o nil).
+function MainFrame:GetCursorQuest()
+    local e = matchState.cursor and self:GetGroupedMatches()[matchState.cursor]
+    return e and e.match.id or nil
 end
 
 --- Alterna la lista de resultados entre tarjetas y una línea por misión.
@@ -2027,9 +2143,30 @@ local function createSearchBox(left)
     editBox:SetScript("OnEnterPressed", function(box)
         if searchTimer then searchTimer:Cancel(); searchTimer = nil end
         box:ClearFocus()
+        local chosen = MainFrame:GetCursorQuest()   -- elegida con las flechas → se abre
+        if chosen then return MainFrame:OpenQuest(chosen, true, "tree") end
         MainFrame:Search(box:GetText(), true)
     end)
     editBox:SetScript("OnEscapePressed", function(box) box:ClearFocus() end)
+    -- Flechas arriba/abajo: recorren los resultados. EditBox:SetAltArrowKeyMode verificada (por defecto false:
+    -- las flechas llegan al EditBox); OnArrowPressed(self, key) figura en "Widget script handlers" de la wiki sin
+    -- página propia. TODO(verificar-api): OnArrowPressed; si el cliente no lo admite, se ignora (pcall).
+    editBox:SetAltArrowKeyMode(false)
+    pcall(editBox.SetScript, editBox, "OnArrowPressed", function(_, key)
+        if key == "UP" then MainFrame:MoveCursor(-1) elseif key == "DOWN" then MainFrame:MoveCursor(1) end
+    end)
+
+    -- Filtros rápidos (debajo del buscador): todas / disponibles o en curso / aún no / completadas
+    local status = { available = "available", blocked = "blocked", done = "done" }
+    local tips = { all = "FILTER_ALL", available = "FILTER_AVAILABLE", blocked = "FILTER_BLOCKED", done = "FILTER_DONE" }
+    for i, key in ipairs(ns.Output.MATCH_FILTERS) do
+        local chip = createButton(left, "", 40, "chip")
+        chip:SetHeight(20)
+        chip.key, chip.status = key, status[key] or false
+        chip:SetScript("OnClick", function() MainFrame:SetFilter(key) end)
+        setTooltip(chip, L[tips[key]])
+        filterChips[i] = chip
+    end
 end
 
 -- Cabecera de la misión. Va aparte de MainFrame:Create: Lua 5.1 no deja más de 60 upvalues por función.
@@ -2235,12 +2372,12 @@ function MainFrame:Create()
 
     unavailableButton = createButton(left, "", 100, "ghost")
     unavailableButton:SetHeight(20)
-    unavailableButton:SetPoint("TOPLEFT", 6, -40)
-    unavailableButton:SetPoint("TOPRIGHT", -6, -40)
+    unavailableButton:SetPoint("TOPLEFT", 6, -64)
+    unavailableButton:SetPoint("TOPRIGHT", -6, -64)
     unavailableButton:SetScript("OnClick", function() ns:ToggleUnavailable() end)
 
     listScroll = CreateFrame("ScrollFrame", nil, left, "UIPanelScrollFrameTemplate")
-    listScroll:SetPoint("TOPLEFT", 6, -64)
+    listScroll:SetPoint("TOPLEFT", 6, -88)
     listScroll:SetPoint("BOTTOMRIGHT", -26, 6)
     listContent = CreateFrame("Frame", nil, listScroll)
     listContent:SetSize(leftW - 34, 1)

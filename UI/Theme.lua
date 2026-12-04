@@ -158,9 +158,12 @@ local BUTTON_STYLES = {
     primary   = { bg = { UI.accent[1], UI.accent[2], UI.accent[3], 1 }, border = UI.accent, text = UI.accentText },
     secondary = { bg = UI.buttonBg, border = UI.borderStrong, text = UI.text },
     ghost     = { bg = { 0, 0, 0, 0 }, text = UI.textDim },
+    -- filtros rápidos del buscador: apagado / elegido
+    chip      = { bg = { 1, 1, 1, 0.03 }, border = UI.border, text = UI.textDim },
+    chipOn    = { bg = { UI.accent[1], UI.accent[2], UI.accent[3], 0.16 }, border = UI.accent, text = UI.text },
 }
 
---- Cambia el estilo de un botón de Theme.Button ("primary"|"secondary"|"ghost").
+--- Cambia el estilo de un botón de Theme.Button ("primary"|"secondary"|"ghost"|"chip"|"chipOn").
 function Theme.StyleButton(b, kind)
     local st = BUTTON_STYLES[kind] or BUTTON_STYLES.secondary
     b.kind = kind

@@ -484,3 +484,33 @@ function TreeLayout.Route(layout, geom)
     end
     return out
 end
+
+--- Camino de una caja: las líneas de sus previas (hacia arriba, a cualquier distancia) y de las que la necesitan
+--- (hacia abajo). index = posición de la caja en layout.nodes. Devuelve { ["from>to"] = true } (claves de las
+--- líneas de layout.edges / Route) para resaltarlas; con index nil, una tabla vacía.
+function TreeLayout.PathEdges(layout, index)
+    local out = {}
+    if not index then return out end
+    local function walk(start, forward)
+        local seen, queue = { [start] = true }, { start }
+        local head = 1
+        while queue[head] do
+            local n = queue[head]
+            head = head + 1
+            for _, e in ipairs(layout.edges) do
+                local here, there = e.from, e.to
+                if not forward then here, there = e.to, e.from end
+                if here == n and layout.nodes[there] and layout.nodes[there].kind ~= "virtual" then
+                    out[e.from .. ">" .. e.to] = true
+                    if not seen[there] then
+                        seen[there] = true
+                        queue[#queue + 1] = there
+                    end
+                end
+            end
+        end
+    end
+    walk(index, true)    -- hacia abajo: las que la necesitan
+    walk(index, false)   -- hacia arriba: sus previas
+    return out
+end

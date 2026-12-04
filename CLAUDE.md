@@ -98,14 +98,18 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
                                Árbol: cadena ENTERA de la misión abierta (view.treeAnchor); clic en una caja → la
                                selecciona sin rehacer el árbol (SelectInTree); clic derecho → su ficha en un
                                panel lateral; se mueve sin límites (view.panX/panY) y "C" lo centra.
-                               Requisitos, ¿Qué falta? y Ficha: botones de Wowhead y waypoint por fila
+                               Requisitos, ¿Qué falta? y Ficha: botones de Wowhead y waypoint por fila.
+                               Buscador: filtros rápidos (Output.FilterMatches, db.listFilter) y flechas
+                               (MoveCursor; Enter abre la elegida). Sin misión: pantalla de inicio
+                               (Output.HomeRows: seguidas + db.recent); "<" sin anterior vuelve a ella
   UI/TreeLayout.lua          ← disposición del diagrama de previas (PURO; Sugiyama simplificado: filas por camino
                                más largo, puntos intermedios, baricentro, alternativas imposibles ocultas,
                                variantes con el mismo nombre agrupadas en una caja "(xN)"; raíz virtual que une
                                los finales de la cadena entera y no se dibuja; opts.targetId = la elegida);
                                TreeLayout.Route: líneas en codo en píxeles (tramo horizontal compartido por
-                               caja de llegada, carriles si se solapan)
-  UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines)
+                               caja de llegada, carriles si se solapan); TreeLayout.PathEdges: camino
+                               (previas y siguientes) de la caja elegida, que la ventana pinta en el acento
+  UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines), con el tema
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin
                                desplegables): idioma (deslizador 1–3, `choices`), TomTom/chincheta, escala de la ventana, escala y opacidad del panel

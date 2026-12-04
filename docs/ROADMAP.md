@@ -295,5 +295,14 @@ cadena con sus previas.
         objetivos, separación entre pasos, detalles de cada paso más pequeños), sin coordenadas en la ventana
         (`DescribeStarter(s, true)`: la zona atenuada; para ir está el waypoint), botones de Wowhead y waypoint en
         una columna a la derecha, en gris y apagados hasta pasar el ratón. Probado en el juego (2026-12-04).
-- [ ] Fase 3: filtros rápidos del buscador, pantalla de inicio, teclado, mejoras del árbol y panel de
-      seguimiento con el tema nuevo.
+- [x] Fase 3:
+  - Filtros rápidos bajo el buscador (todas / disponibles o en curso / aún no / completadas, con cuántas hay):
+    `Output.FilterMatches`, `QuestPrereqDB.listFilter`.
+  - Teclado: flechas arriba/abajo recorren los resultados (`MainFrame:MoveCursor`, borde del acento) y Enter abre
+    la elegida. `OnArrowPressed` figura en la wiki sin página propia: se pone con pcall (TODO verificar-api).
+  - Pantalla de inicio sin misión abierta (`Output.HomeRows`): las que sigues, las vistas hace poco
+    (`QuestPrereqDB.recent`, máx. 8) y consejos; "<" sin misión anterior vuelve a ella.
+  - Árbol: al elegir una caja se ilumina su camino (previas y siguientes, `TreeLayout.PathEdges`) y el resto de
+    líneas se apaga.
+  - Panel de seguimiento con el tema: fondo liso, cabecera más clara con raya, botones planos, rayas entre misiones.
+  - [x] Probado en el juego (2026-12-04), flechas del buscador incluidas (OnArrowPressed funciona en Forever).

@@ -26,18 +26,16 @@ ns.Tracker = Tracker
 
 local unpack = unpack or table.unpack -- luacheck: ignore 143 (WoW es 5.1; los tests, 5.3+)
 
-local WIDTH, HEADER_H, PAD, INDENT, MIN_LINE_H, BLOCK_GAP = 270, 22, 8, 12, 14, 6
+local WIDTH, HEADER_H, PAD, INDENT, MIN_LINE_H, BLOCK_GAP = 270, 24, 8, 12, 14, 13
 local REFRESH_DELAY = 0.5
 
-local BACKDROP = {
-    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true, tileSize = 16, edgeSize = 12,
-    insets = { left = 3, right = 3, top = 3, bottom = 3 },
-}
+-- Tema oscuro moderno (UI/Theme.lua): fondo liso con borde de 1 px, cabecera algo más clara con una raya debajo
+local BACKDROP = ns.Theme.FLAT
+local UI = ns.Theme.ui
 
 local frame, header, title, collapseBtn, body
 local linePool = {}
+local separatorPool = {}    -- rayas finas entre misiones
 local lastLines = {}        -- líneas pintadas (también las leen los tests)
 local dirty, pending = false, false
 
@@ -114,8 +112,9 @@ local function getLine(i)
     b.text:SetJustifyH("LEFT")
     b.text:SetWordWrap(true)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(unpack(ns.Theme.colors.highlight))
+    hl:SetPoint("TOPLEFT", -4, 0)
+    hl:SetPoint("BOTTOMRIGHT", 4, 0)
+    hl:SetColorTexture(unpack(UI.hover))
     b:SetScript("OnClick", onLineClick)
     b:SetScript("OnEnter", onLineEnter)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -123,19 +122,40 @@ local function getLine(i)
     return b
 end
 
+local function separator(i)
+    local t = separatorPool[i]
+    if not t then
+        t = body:CreateTexture(nil, "ARTWORK")
+        t:SetHeight(1)
+        t:SetColorTexture(unpack(UI.border))
+        separatorPool[i] = t
+    end
+    return t
+end
+
 local function render(lines)
     title:SetText(L["TRACKER_TITLE"]:format(#ns:GetTracked()))
     collapseBtn:SetText(settings().collapsed and "+" or "-")
     for _, b in ipairs(linePool) do b:Hide() end
+    for _, t in ipairs(separatorPool) do t:Hide() end
     if settings().collapsed or not lines[1] then
         body:Hide()
         frame:SetHeight(HEADER_H + 4)
         return
     end
     body:Show()
-    local y, prevBlock = 0, nil
+    local y, prevBlock, seps = 2, nil, 0
     for i, line in ipairs(lines) do
-        if prevBlock and line.block ~= prevBlock then y = y + BLOCK_GAP end
+        if prevBlock and line.block ~= prevBlock then
+            -- raya fina entre una misión y la siguiente
+            seps = seps + 1
+            local t = separator(seps)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -(y + math.floor(BLOCK_GAP / 2)))
+            t:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, -(y + math.floor(BLOCK_GAP / 2)))
+            t:Show()
+            y = y + BLOCK_GAP
+        end
         prevBlock = line.block
         local b = getLine(i)
         b.data = line
@@ -148,6 +168,8 @@ local function render(lines)
             local path, size, flags = b.text:GetFont()
             if path and size then b.text:SetFont(path, size + delta, flags or "") end
         end
+        b.text:SetShadowOffset(0, 0)
+        if line.kind == "title" then b.text:SetTextColor(UI.text[1], UI.text[2], UI.text[3]) end
         b.text:SetWidth(w)
         b.text:SetText(line.text)
         local h = math.max(MIN_LINE_H, (b.text:GetStringHeight() or MIN_LINE_H) + 2)
@@ -158,7 +180,7 @@ local function render(lines)
         y = y + h
     end
     body:SetHeight(y)
-    frame:SetHeight(HEADER_H + y + PAD + 4)
+    frame:SetHeight(HEADER_H + 4 + y + PAD)
 end
 
 --- Vuelve a calcular y pintar el panel. Sin misiones seguidas se oculta; en combate se deja pendiente.
@@ -201,6 +223,7 @@ function Tracker:ApplyLook()
     local a = ns.Options.Clamp(s.alpha, "alpha")
     frame:SetScale(ns.Options.Clamp(s.scale, "scale"))
     frame:SetBackdropColor(bg[1], bg[2], bg[3], a)
+    if frame.headBg then frame.headBg:SetColorTexture(UI.titleBar[1], UI.titleBar[2], UI.titleBar[3], math.min(0.9, a)) end
     -- el borde se apaga con el fondo, pero sin desaparecer del todo (se ve dónde arrastrar)
     frame:SetBackdropBorderColor(border[1], border[2], border[3], math.max(0.25, math.min(border[4] or 1, a)))
 end
@@ -245,11 +268,8 @@ local function savePosition()
 end
 
 local function smallButton(text, tooltip, onClick)
-    local b = CreateFrame("Button", nil, header)
-    b:SetSize(16, 16)
-    if _G.GameFontNormal then b:SetNormalFontObject(_G.GameFontNormal) end
-    if _G.GameFontHighlight then b:SetHighlightFontObject(_G.GameFontHighlight) end
-    b:SetText(text)
+    local b = ns.Theme.Button(header, text, 20, "ghost")
+    b:SetHeight(20)
     b:SetScript("OnClick", onClick)
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -267,6 +287,18 @@ function Tracker:Create()
     frame:SetBackdrop(BACKDROP)
     frame:SetBackdropColor(unpack(ns.Theme.colors.panelBg))
     frame:SetBackdropBorderColor(unpack(ns.Theme.colors.panelBorder))
+    -- cabecera: un poco más clara, con una raya debajo
+    local headBg = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    headBg:SetPoint("TOPLEFT", 1, -1)
+    headBg:SetPoint("TOPRIGHT", -1, -1)
+    headBg:SetHeight(HEADER_H - 1)
+    headBg:SetColorTexture(UI.titleBar[1], UI.titleBar[2], UI.titleBar[3], 0.9)
+    frame.headBg = headBg
+    local headLine = frame:CreateTexture(nil, "BORDER")
+    headLine:SetPoint("TOPLEFT", 1, -HEADER_H)
+    headLine:SetPoint("TOPRIGHT", -1, -HEADER_H)
+    headLine:SetHeight(1)
+    headLine:SetColorTexture(unpack(UI.border))
     frame:SetWidth(WIDTH)
     frame:SetHeight(HEADER_H + 4)
     frame:SetPoint(s.point or "RIGHT", UIParent, s.point or "RIGHT", s.x or -60, s.y or 120)
@@ -275,9 +307,9 @@ function Tracker:Create()
     frame:SetFrameStrata("MEDIUM")
 
     header = CreateFrame("Frame", nil, frame)
-    header:SetPoint("TOPLEFT", 4, -3)
-    header:SetPoint("TOPRIGHT", -4, -3)
-    header:SetHeight(HEADER_H - 4)
+    header:SetPoint("TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", -1, -1)
+    header:SetHeight(HEADER_H - 1)
     header:EnableMouse(true)
     header:RegisterForDrag("LeftButton")
     header:SetScript("OnDragStart", function()
@@ -288,17 +320,19 @@ function Tracker:Create()
         savePosition()
     end)
 
-    title = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    title:SetPoint("LEFT", PAD - 4, 0)
+    title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    title:SetPoint("LEFT", PAD, 0)
+    title:SetShadowOffset(0, 0)
     ns.Theme.SetColor(title, "tabText")
 
-    local close = smallButton("x", L["TRACKER_CLOSE"], function() Tracker:TogglePanel() end)
+    local close = smallButton("", L["TRACKER_CLOSE"], function() Tracker:TogglePanel() end)
+    ns.Theme.DrawCross(close, 7, UI.textDim)
     close:SetPoint("RIGHT", -2, 0)
     collapseBtn = smallButton("-", L["TRACKER_COLLAPSE"], function() Tracker:ToggleCollapsed() end)
     collapseBtn:SetPoint("RIGHT", close, "LEFT", -2, 0)
 
     body = CreateFrame("Frame", nil, frame)
-    body:SetPoint("TOPLEFT", PAD, -HEADER_H)
+    body:SetPoint("TOPLEFT", PAD, -(HEADER_H + 4))
     body:SetWidth(WIDTH - 2 * PAD)
 end
 

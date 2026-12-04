@@ -463,7 +463,7 @@ describe("Carga completa del addon (mock)", function()
             assert.are.equal("plan", ns.MainFrame:GetTab())
         end)
 
-        it("ventana: botón '¿Qué falta?' muestra el plan y '<' vuelve a los requisitos", function()
+        it("ventana: botón '¿Qué falta?' muestra el plan y '<' sin anterior lleva al inicio", function()
             WoW.install({ level = 10 })
             ns = WoW.loadAddon()
             ns.MainFrame:OpenQuest(900004)
@@ -471,7 +471,11 @@ describe("Carga completa del addon (mock)", function()
             local rows = ns.MainFrame:GetRows()
             assert(rows[1].text:find(ns.L["PLAN_TITLE"]:sub(1, 8), 1, true), rows[1].text)
             ns.MainFrame:Back()
-            assert(ns.MainFrame:GetRows()[1].text:find("900004", 1, true))
+            local home = ns.MainFrame:GetRows()
+            assert.are.equal(ns.L["HOME_TITLE"], home[1].text)
+            local recent
+            for _, r in ipairs(home) do if r.kind == "home" and r.questId == 900004 then recent = r end end
+            assert(recent, "la misión abierta debería salir en 'vistas hace poco'")
         end)
     end)
 

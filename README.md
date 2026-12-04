@@ -5,15 +5,17 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 ## Qué hace
 - **Buscador** con autocompletado: por nombre (español o inglés), zona, mazmorra, banda o clase. Resultados en
   tarjetas con su estado (✔ hecha · ! se puede aceptar · ? en curso · ✘ no cumples los requisitos), agrupados por
-  cadena: la misión final arriba y, con sangría y líneas, las que llevan a ella.
-- **Requisitos** de la misión, marcados como cumplidos o no, y quién la da (zona y coordenadas).
+  cadena: la misión final arriba y, con sangría y líneas, las que llevan a ella. Filtros rápidos por estado
+  (disponibles, aún no, completadas) y teclado: flechas arriba/abajo para elegir y Enter para abrir.
+- **Requisitos** de la misión como lista de comprobación con barra de progreso, y quién la da.
 - **¿Qué falta?**: orden sugerido de misiones para desbloquearla, lo que te bloquea y no es una misión ("te faltan
   3 niveles"), el paso siguiente, agrupar por zona y **seguimiento** con avisos en el chat al entregar misiones.
 - **Árbol** de la cadena entera (las previas y también las que van después): zoom (botones y Ctrl+rueda), se mueve
   libremente y se centra con "C", agrupa variantes por clase/raza y tiene un modo "solo ruta sugerida".
-  Clic: seleccionar una misión (las pestañas pasan a ella sin perder el árbol); clic derecho: su ficha.
-- **Ficha** con aspecto de libro de misiones: dónde se consigue y dónde se entrega, objetivos y recompensas (XP,
-  dinero, objetos con tooltip).
+  Clic: seleccionar una misión (las pestañas pasan a ella sin perder el árbol y se ilumina su camino); clic
+  derecho: su ficha.
+- **Ficha**: dónde se consigue y dónde se entrega, objetivos y recompensas (XP, dinero, objetos con tooltip).
+- **Pantalla de inicio** con las misiones que sigues y las últimas que abriste.
 - **Wowhead y waypoints** en cada fila donde aplique: enlace de Wowhead para copiar y marca en el mapa (con
   **TomTom** si lo tienes; si no, la chincheta del juego). Para objetos que se sueltan, donde están quienes los sueltan.
 - Resumen de requisitos al pinchar un enlace de misión del chat y botón en el minimapa.
