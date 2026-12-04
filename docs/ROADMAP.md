@@ -285,7 +285,15 @@ cadena con sus previas.
       estado nuevos, líneas de cadena en el acento con un punto al llegar a la misión, menú del engranaje plano.
   - [x] Probado en el juego (2026-12-04). `MainFrame:Create` se partió en funciones: Lua 5.1 no admite más de 60
         upvalues por función (test `upvalues_spec`).
-- [ ] Fase 2: Requisitos como lista de comprobación con progreso, "¿Qué falta?" como pasos numerados, estado con
-      franja de color + icono en la lista y el árbol, Ficha y panel lateral en oscuro (sin pergamino).
+- [x] Fase 2: Requisitos como lista de comprobación (casilla de color por requisito) con barra de progreso
+      (`Output.ReqProgress` / `WithProgress`), "¿Qué falta?" con pasos en insignias numeradas unidas por una línea
+      (verde hecho, dorado el siguiente; `step.num/plain/stepState` en `PlanRows`) y barra de pasos hechos, franja
+      de color + icono en tarjetas, lista compacta y cajas del árbol, Ficha y panel lateral en oscuro (sin
+      pergamino, fuentes GameFont*). El nombre de la misión ya no se repite encima de Requisitos / ¿Qué falta?.
+  - [x] Probado en el juego (2026-12-04).
+  - [x] Segunda ronda (tras la captura): más aire (subtítulos pequeños y atenuados, interlineado en el texto de
+        objetivos, separación entre pasos, detalles de cada paso más pequeños), sin coordenadas en la ventana
+        (`DescribeStarter(s, true)`: la zona atenuada; para ir está el waypoint), botones de Wowhead y waypoint en
+        una columna a la derecha, en gris y apagados hasta pasar el ratón. Probado en el juego (2026-12-04).
 - [ ] Fase 3: filtros rápidos del buscador, pantalla de inicio, teclado, mejoras del árbol y panel de
       seguimiento con el tema nuevo.

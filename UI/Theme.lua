@@ -5,16 +5,10 @@ Tema "oscuro moderno" (2026-12-04): superficies lisas casi negras, bordes de 1 p
 (dorado) y colores de estado con icono. Theme.ui = la paleta de la ventana; Theme.status = colores por estado.
 Componentes comunes: Theme.FLAT (fondo liso con borde de 1 px), Theme.Button (botón plano: "primary" con el
 acento, "secondary" con borde, "ghost" sin borde) y Theme.Input (caja de texto plana con texto de ayuda).
-La Ficha conserva por ahora el pergamino y las fuentes del libro de misiones (fase 2 del rediseño).
-
-Texturas y fuentes de la interfaz del propio juego, por nombre (no se copia ningún fichero):
-  atlas  QuestDetailsBackgrounds        pergamino del detalle del registro de misiones
-  atlas  questlog-reward-tile-vertical  fondo de la banda de recompensas
-  atlas  questlog-reward-header-top     borde superior de la banda
-  file   Interface\QuestFrame\UI-QuestItemNameFrame   marco del nombre de un objeto de recompensa
-  fuentes QuestTitleFont (títulos), QuestFont (texto), QuestFont_Huge (cabecera de recompensas)
-Nombres sacados de la interfaz de mainline (QuestMapFrame.xml / QuestInfo.xml). Si un atlas o una fuente no
-existe en el cliente (se comprueba con C_Texture.GetAtlasInfo / _G), se usa un color o la fuente de respaldo.
+Desde la fase 2 la Ficha y el panel lateral también van en oscuro (sin pergamino): Theme.colors guarda los
+tonos de sus textos y de la banda de recompensas, y Theme.FONTS las fuentes del juego que usan (GameFont*).
+Si una fuente no existe en el cliente (se comprueba con _G), se usa la de respaldo; si un atlas no existe
+(C_Texture.GetAtlasInfo), un color liso.
 
 API verificada en warcraft.wiki.gg (2026-12-02): TextureBase:SetAtlas, TextureBase:SetTexture,
 TextureBase:SetColorTexture, FontInstance:GetFont/SetFont/SetTextColor, C_Texture.GetAtlasInfo.
@@ -43,15 +37,16 @@ Theme.ui = {
 local UI = Theme.ui
 
 Theme.colors = {
-    parchment   = { 0.87, 0.80, 0.65, 1 },     -- respaldo del pergamino
-    title       = { 0.10, 0.06, 0.02 },        -- títulos sobre pergamino (casi negro)
-    text        = { 0.20, 0.13, 0.06 },        -- texto sobre pergamino (marrón oscuro)
-    note        = { 0.42, 0.32, 0.20 },        -- notas sobre pergamino
-    band        = { 0.16, 0.10, 0.06, 0.97 },  -- respaldo de la banda de recompensas
-    bandTitle   = { 0.902, 0.788, 0.671 },     -- cabecera de la banda (mismo tono que el juego)
-    bandText    = { 0.96, 0.93, 0.88 },        -- texto en la banda
-    bandNote    = { 0.75, 0.68, 0.58 },
-    border      = { 0.45, 0.33, 0.18 },        -- borde de los paneles de pergamino
+    -- Ficha, panel lateral y pestañas de texto
+    detailBg    = UI.surface,                  -- fondo de la Ficha
+    title       = UI.text,                     -- títulos de sección
+    text        = { 0.800, 0.816, 0.851 },     -- texto
+    note        = UI.textDim,                  -- notas
+    band        = UI.titleBar,                 -- banda de recompensas
+    bandTitle   = UI.accent,                   -- títulos en la banda y en Requisitos / ¿Qué falta?
+    bandText    = UI.text,                     -- texto en la banda y en Requisitos / ¿Qué falta?
+    bandNote    = UI.textDim,
+    border      = UI.border,
     chainLine   = { UI.accent[1], UI.accent[2], UI.accent[3], 0.55 },   -- líneas acodadas de las cadenas
     -- resto de la ventana (y panel de seguimiento, menú de opciones): oscuro moderno
     panelBg     = UI.window,
@@ -84,17 +79,11 @@ Theme.ICONS = {
     searchFallback = "Interface\\Common\\UI-Searchbox-Icon",
 }
 
-Theme.ATLAS = {
-    parchment = "QuestDetailsBackgrounds",
-    band = "questlog-reward-tile-vertical",
-    bandTop = "questlog-reward-header-top",
-}
-Theme.ITEM_NAME_FRAME = "Interface\\QuestFrame\\UI-QuestItemNameFrame"
-
+-- Fuentes de la Ficha y de los títulos de sección (objetos de fuente del juego)
 Theme.FONTS = {
-    title = "QuestTitleFont",
-    text = "QuestFont",
-    band = "QuestFont_Huge",
+    title = "GameFontNormalLarge",
+    text = "GameFontHighlight",
+    band = "GameFontNormalLarge",
 }
 
 local atlasCache = {}
@@ -245,6 +234,30 @@ function Theme.Input(parent, placeholder, leftInset, makeText)
         self:RefreshPlaceholder()
     end)
     return box
+end
+
+--- Dibuja una marca de verificación con dos líneas dentro de `parent` (casillas de Requisitos, pasos hechos).
+function Theme.DrawCheck(parent, size, color, thickness)
+    local c = color or UI.text
+    local pts = { { -0.42, 0.02 }, { -0.12, -0.30 }, { 0.42, 0.32 } }
+    local lines = {}
+    for i = 1, 2 do
+        local line = parent:CreateLine(nil, "OVERLAY")
+        line:SetThickness(thickness or 2)
+        line:SetColorTexture(c[1], c[2], c[3], 1)
+        line:SetStartPoint("CENTER", parent, pts[i][1] * size, pts[i][2] * size)
+        line:SetEndPoint("CENTER", parent, pts[i + 1][1] * size, pts[i + 1][2] * size)
+        lines[i] = line
+    end
+    return lines
+end
+
+--- Cambia el color de las líneas de DrawCheck / DrawCross y las muestra u oculta.
+function Theme.PaintLines(lines, color, shown)
+    for _, line in ipairs(lines) do
+        line:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+        if shown then line:Show() else line:Hide() end
+    end
 end
 
 --- Dibuja una "X" con dos líneas dentro de `parent` (botones de cerrar y de borrar). Frame:CreateLine verificada.

@@ -7,7 +7,7 @@ Ventana principal: dos paneles.
   Izquierda : buscador con autocompletado + lista de resultados (icono completada / pendiente).
   Derecha   : la misión elegida, con pestañas
                 Ficha       → objetivos y recompensas (Output.DetailRows vía ns:DetailRows)
-                Requisitos  → filas de Output.ToRows (árbol de texto plegable con [+]/[-])
+                Requisitos  → filas de Output.ToRows: lista de comprobación con barra de progreso
                 ¿Qué falta? → filas de Output.PlanRows (clic en un paso → su Ficha)
                 Árbol       → diagrama de cajas y líneas (disposición en UI/TreeLayout.lua, pura)
               En el Árbol, clic derecho en una caja abre su ficha en un panel lateral (sin tapar el árbol).
@@ -81,13 +81,11 @@ local view = nil                        -- { questId, result, expanded, plan, la
 local currentTab = "reqs"               -- "reqs" | "tree" | "plan" | "info"
 local infoView, sideView, sidePanel     -- ficha: pestaña y panel lateral del árbol
 local DETAIL_ROW_H, ICON_SIZE, SIDE_W = 24, 24, 380
--- Ficha: puntos de letra sobre GameFontHighlight (texto) y para los títulos de sección
--- (con el tema, los de la ficha van sobre QuestFont/QuestTitleFont: +3 y +2; ver styleDetailLabel)
-local DETAIL_FONT_BUMP, DETAIL_HEADER_BUMP = 4, 7
+-- Ficha: puntos de letra sobre GameFontHighlight para el texto (títulos: GameFontNormalLarge; ver styleDetailLabel)
+local DETAIL_FONT_BUMP = 2
 local DETAIL_SECTION_GAP = 24         -- separación entre secciones de la ficha
 local REWARD_ICON = 38                -- iconos de los objetos de recompensa (banda oscura)
-local NAME_FRAME_GAP = 36             -- tras el nombre de un objeto de recompensa: fin del marco + 6
-local ROW_BUTTON = 24                 -- botones con icono de cada fila (Wowhead y waypoint)
+local ROW_BUTTON = 22                 -- botones con icono de cada fila (Wowhead y waypoint), a la derecha
 local ICON_WOWHEAD = "Interface\\Icons\\INV_Misc_Spyglass_03"   -- icono del juego (no el logo de Wowhead)
 local ICON_WAYPOINT = "Interface\\Icons\\INV_Misc_Map_01"          -- respaldo si no está la chincheta
 local ATLAS_WAYPOINT = "Waypoint-MapPin-ChatIcon"  -- chincheta de mapa del juego (la del waypoint)
@@ -165,6 +163,11 @@ local function createTextRow(parent, pool, i, height, onClick, withToggle)
         b.toggle = false -- explícito: la fila no tiene [+]/[-]
     end
 
+    -- franja de color del estado de la misión (solo filas de resultados)
+    b.stripe = b:CreateTexture(nil, "ARTWORK")
+    b.stripe:SetWidth(3)
+    b.stripe:Hide()
+
     local label = newText(b, "GameFontHighlightSmall")
     label:SetHeight(height)
     label:SetJustifyH("LEFT")
@@ -174,6 +177,11 @@ local function createTextRow(parent, pool, i, height, onClick, withToggle)
     pool[i] = b
     return b
 end
+
+-- Estado de una misión (ns:QuestStatus) → colores de Theme.status (tarjetas y filas de resultados)
+local CARD_COLORS = {
+    done = COLORS.done, active = COLORS.inLog, available = COLORS.avail, blocked = COLORS.pending, unknown = COLORS.unknown,
+}
 
 local function fillTextRow(b, row, text, indent)
     b.data = row
@@ -189,6 +197,17 @@ local function fillTextRow(b, row, text, indent)
             b.toggle:Hide()
         end
         labelX = x + TOGGLE_SIZE + 2
+    end
+    local c = row.status and CARD_COLORS[row.status]
+    if c then
+        b.stripe:ClearAllPoints()
+        b.stripe:SetPoint("TOPLEFT", b, "TOPLEFT", labelX, -3)
+        b.stripe:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", labelX, 3)
+        b.stripe:SetColorTexture(c.border[1], c.border[2], c.border[3], 1)
+        b.stripe:Show()
+        labelX = labelX + 8
+    else
+        b.stripe:Hide()
     end
     b.label:ClearAllPoints()
     b.label:SetPoint("LEFT", b, "LEFT", labelX, 0)
@@ -223,9 +242,14 @@ function MainFrame:GetMatchRows()
         local rows = {
             { kind = "header", depth = 0, text = L["MULTIPLE_FOUND"]:format(m.total or #m, matchState.query, #m) },
         }
+        -- estado de cada misión: una vez por búsqueda (se repinta a menudo)
+        matchState.status = matchState.status or {}
+        local memo = matchState.status
         for _, e in ipairs(MainFrame:GetGroupedMatches()) do
             local match = e.match
-            rows[#rows + 1] = { kind = "match", depth = e.depth, questId = match.id, text = ns:MatchText(match),
+            memo[match.id] = memo[match.id] or ns:QuestStatus(match.id)
+            rows[#rows + 1] = { kind = "match", depth = e.depth, questId = match.id, status = memo[match.id],
+                                text = ns:MatchText(match, memo[match.id]),
                                 completed = ns.PlayerState.IsQuestCompleted(match.id) }
         end
         return rows
@@ -264,10 +288,6 @@ function MainFrame:GetCards()
     return matchState.cards
 end
 
-local CARD_COLORS = {
-    done = COLORS.done, active = COLORS.inLog, available = COLORS.avail, blocked = COLORS.pending, unknown = COLORS.unknown,
-}
-
 local function onCardClick(self)
     if self.questId then MainFrame:OpenQuest(self.questId, true, "tree") end
 end
@@ -283,8 +303,12 @@ local function getCard(i)
     hl:SetPoint("TOPLEFT", 3, -3)
     hl:SetPoint("BOTTOMRIGHT", -3, 3)
     hl:SetColorTexture(unpack(ns.Theme.colors.highlight))
+    card.stripe = card:CreateTexture(nil, "ARTWORK")   -- franja del color del estado
+    card.stripe:SetPoint("TOPLEFT", 1, -1)
+    card.stripe:SetPoint("BOTTOMLEFT", 1, 1)
+    card.stripe:SetWidth(3)
     card.title = newText(card, "GameFontNormal")
-    card.title:SetPoint("TOPLEFT", 8, -7)
+    card.title:SetPoint("TOPLEFT", 12, -7)
     card.title:SetPoint("TOPRIGHT", -8, -7)
     card.title:SetJustifyH("LEFT")
     card.title:SetWordWrap(false)
@@ -365,11 +389,13 @@ local function renderCards(rows)
         card:SetPoint("TOPRIGHT", listContent, "TOPRIGHT", 0, -y)
         card:SetBackdrop(BACKDROP)
         local col = CARD_COLORS[c.status] or COLORS.unknown
-        card:SetBackdropColor(col.bg[1], col.bg[2], col.bg[3], 0.55)
-        if view and view.questId == c.id then
-            card:SetBackdropBorderColor(unpack(ns.Theme.colors.selected))   -- la que se está viendo
+        card.stripe:SetColorTexture(col.border[1], col.border[2], col.border[3], 1)
+        if view and view.questId == c.id then   -- la que se está viendo: más clara y con borde blanco
+            card:SetBackdropColor(UI.borderStrong[1], UI.borderStrong[2], UI.borderStrong[3], 0.55)
+            card:SetBackdropBorderColor(unpack(ns.Theme.colors.selected))
         else
-            card:SetBackdropBorderColor(col.border[1] * 0.6, col.border[2] * 0.6, col.border[3] * 0.6)
+            card:SetBackdropColor(unpack(UI.titleBar))
+            card:SetBackdropBorderColor(unpack(UI.border))
         end
         card.title:SetText(c.title)
         card.level:SetText(c.levelText)
@@ -407,36 +433,46 @@ local function renderList()
     end
 end
 
---- Botón cuadrado con un icono del juego, resaltado al pasar el ratón y tooltip.
---- atlas (opcional): se usa en vez de `texture` si existe en este cliente (sobre fondo oscuro).
+--- Botón de fila (Wowhead, waypoint): icono del juego en gris y medio transparente para que no compita con el
+--- texto; al pasar el ratón recupera el color y se ilumina el fondo. Sin borde (tema plano).
+--- atlas (opcional): se usa en vez de `texture` si existe en este cliente.
+--- TextureBase:SetDesaturated y Region:SetAlpha verificadas en warcraft.wiki.gg (SetDesaturated figura en Forever).
 local function iconButton(parent, texture, tooltip, onClick, atlas)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(ROW_BUTTON, ROW_BUTTON)
-    local border = btn:CreateTexture(nil, "BACKGROUND")
-    border:SetPoint("TOPLEFT", -1, 1)
-    border:SetPoint("BOTTOMRIGHT", 1, -1)
-    border:SetColorTexture(unpack(UI.borderStrong))
+    local hover = btn:CreateTexture(nil, "BACKGROUND")
+    hover:SetAllPoints()
+    hover:SetColorTexture(1, 1, 1, 0.08)
+    hover:Hide()
+    local icon = btn:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 3, -3)
+    icon:SetPoint("BOTTOMRIGHT", -3, 3)
     if atlas and ns.Theme.HasAtlas(atlas) then
-        local fill = btn:CreateTexture(nil, "BORDER")
-        fill:SetAllPoints()
-        fill:SetColorTexture(unpack(ns.Theme.colors.panelBg))
-        local icon = btn:CreateTexture(nil, "ARTWORK")
-        icon:SetPoint("TOPLEFT", 2, -2)
-        icon:SetPoint("BOTTOMRIGHT", -2, 2)
         icon:SetAtlas(atlas)
     else
-        btn:SetNormalTexture(texture)
-        local nt = btn:GetNormalTexture()
-        if nt then nt:SetTexCoord(0.08, 0.92, 0.08, 0.92) end   -- sin el borde del icono
+        icon:SetTexture(texture)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- sin el borde del icono
     end
-    btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    local function rest()
+        icon:SetDesaturated(true)
+        icon:SetAlpha(0.45)
+        hover:Hide()
+    end
+    rest()
+    btn.icon = icon
     btn:SetScript("OnClick", onClick)
     btn:SetScript("OnEnter", function(self)
+        icon:SetDesaturated(false)
+        icon:SetAlpha(1)
+        hover:Show()
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:AddLine(tooltip)
         GameTooltip:Show()
     end)
-    btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    btn:SetScript("OnLeave", function()
+        rest()
+        GameTooltip:Hide()
+    end)
     return btn
 end
 
@@ -451,24 +487,46 @@ end
 -- Panel derecho: pestañas de texto
 ---------------------------------------------------------------------------
 --- Filas de la pestaña de texto actual (Requisitos o ¿Qué falta?). También las usan los tests.
+--- La primera es la cabecera (nombre de la misión: la ventana no la pinta, ya sale arriba); detrás va una fila
+--- de progreso (requisitos cumplidos o pasos hechos) si hay algo que contar.
 function MainFrame:GetRows()
     if not view then return {} end
+    local O = ns.Output
     if currentTab == "plan" then
         view.plan = view.plan or ns:BuildPlan(view.result)
-        return ns.Output.PlanRows(view.result, view.plan,
+        local rows = O.PlanRows(view.result, view.plan,
             { byZone = ns.db.planByZone == true, tracking = ns:IsTracking(view.questId) })
+        local hasSteps = false
+        for _, r in ipairs(rows) do if r.kind == "step" then hasSteps = true end end
+        if not hasSteps then return rows end
+        local done, total = ns.Plan.Progress(view.plan)
+        return O.WithProgress(rows, done, total, L["PLAN_PROGRESS"])
     end
-    return ns.Output.ToRows(view.result, view.expanded)
+    local met, total = O.ReqProgress(view.result)
+    return O.WithProgress(O.ToRows(view.result, view.expanded), met, total, L["REQS_PROGRESS"])
 end
 
--- Requisitos / ¿Qué falta?: filas de altura variable sobre cuero oscuro, letra más grande, secciones con la
--- fuente de misiones, veredicto en una píldora de color y botones de Wowhead y waypoint donde aplique.
+-- Requisitos / ¿Qué falta?: filas de altura variable sobre la superficie oscura. Requisitos es una lista de
+-- comprobación (casilla de color por fila: cumplido / no / sin datos) con una barra de progreso arriba;
+-- ¿Qué falta? numera los pasos en insignias unidas por una línea (verde lo ya hecho, dorado el siguiente).
 local RIGHT_INDENT, RIGHT_ROW_H, RIGHT_TOGGLE = 24, 24, 16
-local RIGHT_TEXT_BUMP, RIGHT_HEAD_BUMP, RIGHT_TITLE_BUMP = 3, 3, 6
+local RIGHT_TEXT_BUMP, RIGHT_SUB_BUMP, RIGHT_HEAD_BUMP = 2, 1, 4
+local STEP_GAP = 10          -- aire entre pasos de ¿Qué falta? (cada paso con sus líneas forma un bloque)
 local SECTION_KINDS = { group = true, zone = true }
 local VERDICT_COLOR = { [true] = "done", [false] = "pending" }
+local STEP_COLOR = { done = "done", available = "avail", active = "inLog", blocked = "pending", unknown = "unknown" }
+local CHECK_BOX, STEP_BADGE = 18, 22
+local PROGRESS_H, BAR_H = 46, 6
+local DONE_TEXT = "|cff808080%s|r"
 local PLUS_TEXTURE = "Interface\\Buttons\\UI-PlusButton-Up"
 local MINUS_TEXTURE = "Interface\\Buttons\\UI-MinusButton-Up"
+
+--- Colores (Theme.status) de la casilla de un requisito según su estado true/false/nil.
+local function boxColors(state)
+    if state == true then return COLORS.done end
+    if state == false then return COLORS.pending end
+    return COLORS.unknown
+end
 
 --- Enlace de Wowhead de una fila de Requisitos/¿Qué falta?: quien da la misión, o la misión.
 local function rightRowLink(row)
@@ -480,6 +538,7 @@ end
 local function getRightRow(i)
     local b = rowPool[i]
     if b then return b end
+    local T = ns.Theme
     b = CreateFrame("Button", nil, rowContent)
     b:RegisterForClicks("LeftButtonUp")
     b:SetScript("OnClick", onRowClick)
@@ -487,12 +546,35 @@ local function getRightRow(i)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b.highlight = b:CreateTexture(nil, "HIGHLIGHT")
     b.highlight:SetAllPoints()
-    b.highlight:SetColorTexture(unpack(ns.Theme.colors.highlight))
+    b.highlight:SetColorTexture(unpack(T.colors.highlight))
     b.pill = b:CreateTexture(nil, "BACKGROUND")      -- fondo del veredicto
     b.pill:Hide()
     b.rule = b:CreateTexture(nil, "ARTWORK")         -- raya bajo los títulos de sección
     b.rule:SetHeight(1)
     b.rule:Hide()
+    -- casilla de requisito: cuadro de color con una marca, una X o "?"
+    b.box = CreateFrame("Frame", nil, b, "BackdropTemplate")
+    b.box:SetSize(CHECK_BOX, CHECK_BOX)
+    b.box.check = T.DrawCheck(b.box, 12, UI.text)
+    b.box.cross = T.DrawCross(b.box, 8, UI.text, 2)
+    b.box.unknown = b.box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.box.unknown:SetPoint("CENTER", 0, 0)
+    b.box.unknown:SetText("?")
+    b.box:Hide()
+    -- insignia de paso: número (o marca si está hecho)
+    b.badge = CreateFrame("Frame", nil, b, "BackdropTemplate")
+    b.badge:SetSize(STEP_BADGE, STEP_BADGE)
+    b.badge.num = newText(b.badge, "GameFontHighlightSmall")
+    b.badge.num:SetPoint("CENTER", 0, 0)
+    b.badge.num:SetShadowOffset(0, 0)
+    b.badge.check = T.DrawCheck(b.badge, 13, UI.text)
+    b.badge:Hide()
+    -- barra de progreso
+    b.bar = b:CreateTexture(nil, "ARTWORK")
+    b.bar:SetColorTexture(unpack(UI.border))
+    b.bar:Hide()
+    b.barFill = b:CreateTexture(nil, "OVERLAY")
+    b.barFill:Hide()
     local toggle = CreateFrame("Button", nil, b)
     toggle:SetSize(RIGHT_TOGGLE, RIGHT_TOGGLE)
     toggle:RegisterForClicks("LeftButtonUp")
@@ -521,102 +603,220 @@ local function getRightRow(i)
     return b
 end
 
+--- ¿Fila de detalle bajo un paso de ¿Qué falta? (quién la da, qué le falta)? Va más pequeña y atenuada.
+local function isSubRow(row)
+    return currentTab == "plan" and (row.depth or 0) >= 2
+end
+
 local function styleRightLabel(b, row)
     local T = ns.Theme
     local size = b.fontSize or 12
-    if row.kind == "header" then
-        T.SetFont(b.label, "title", RIGHT_TITLE_BUMP - 2, b.fontPath, size + RIGHT_TITLE_BUMP, b.fontFlags)
-        T.SetColor(b.label, "bandTitle")
-    elseif SECTION_KINDS[row.kind] then
-        T.SetFont(b.label, "title", RIGHT_HEAD_BUMP - 2, b.fontPath, size + RIGHT_HEAD_BUMP, b.fontFlags)
+    if SECTION_KINDS[row.kind] then
+        T.SetFont(b.label, "title", 0, b.fontPath, size + RIGHT_HEAD_BUMP, b.fontFlags)
         T.SetColor(b.label, "bandTitle")
     else
+        local sub = isSubRow(row)
         if b.fontPath then
-            b.label:SetFont(b.fontPath, size + RIGHT_TEXT_BUMP + T.FontDelta(), b.fontFlags or "")
+            b.label:SetFont(b.fontPath, size + (sub and RIGHT_SUB_BUMP or RIGHT_TEXT_BUMP) + T.FontDelta(),
+                b.fontFlags or "")
         end
-        T.SetColor(b.label, "bandText")
+        T.SetColor(b.label, (row.kind == "progress" or sub) and "note" or "bandText")
     end
+    b.label:SetSpacing(2)
+    b.label:SetShadowOffset(0, 0)
+end
+
+--- Casilla de un requisito (Requisitos) junto al texto.
+local function paintCheckBox(b, row, x, h)
+    local T = ns.Theme
+    local c = boxColors(row.state)
+    b.box:ClearAllPoints()
+    b.box:SetPoint("TOPLEFT", b, "TOPLEFT", x, -math.floor((h - CHECK_BOX) / 2))
+    T.Flat(b.box, c.bg, c.border)
+    T.PaintLines(b.box.check, c.border, row.state == true)
+    T.PaintLines(b.box.cross, c.border, row.state == false)
+    b.box.unknown:SetShown(row.state == nil)
+    b.box.unknown:SetTextColor(c.border[1], c.border[2], c.border[3])
+    b.box:Show()
+end
+
+--- Insignia de un paso (¿Qué falta?): hecho = marca verde, siguiente = dorado, resto = color de su estado.
+--- Devuelve la y de su borde de arriba dentro de la fila.
+local function paintStepBadge(b, row, x, h)
+    local T = ns.Theme
+    local top = math.floor((h - STEP_BADGE) / 2)
+    b.badge:ClearAllPoints()
+    b.badge:SetPoint("TOPLEFT", b, "TOPLEFT", x, -top)
+    local st = row.stepState
+    if st == "next" then
+        T.Flat(b.badge, UI.accent, UI.accent)
+        b.badge.num:SetTextColor(UI.accentText[1], UI.accentText[2], UI.accentText[3])
+    else
+        local c = COLORS[STEP_COLOR[st] or "unknown"]
+        T.Flat(b.badge, c.bg, c.border)
+        b.badge.num:SetTextColor(UI.text[1], UI.text[2], UI.text[3])
+    end
+    T.PaintLines(b.badge.check, COLORS.done.border, st == "done")
+    b.badge.num:SetText(st == "done" and "" or tostring(row.num))
+    b.badge:Show()
+    return top
+end
+
+--- Barra de progreso bajo el texto de la fila "progress".
+local function paintProgress(b, row, x, width)
+    local barW = math.max(20, width - x - 12)
+    local frac = (row.total and row.total > 0) and math.min(1, row.done / row.total) or 0
+    b.bar:ClearAllPoints()
+    b.bar:SetPoint("TOPLEFT", b, "TOPLEFT", x, -(PROGRESS_H - BAR_H - 10))
+    b.bar:SetSize(barW, BAR_H)
+    b.bar:Show()
+    local c = frac >= 1 and COLORS.done.border or UI.accent
+    b.barFill:ClearAllPoints()
+    b.barFill:SetPoint("TOPLEFT", b.bar, "TOPLEFT", 0, 0)
+    b.barFill:SetSize(math.max(1, barW * frac), BAR_H)
+    b.barFill:SetColorTexture(c[1], c[2], c[3], 1)
+    b.barFill:SetShown(frac > 0)
+end
+
+-- Línea que une las insignias de los pasos (texturas de rowContent)
+local timelinePool = {}
+local function timelineSegment(i, x, fromY, toY, done)
+    local t = timelinePool[i]
+    if not t then
+        t = rowContent:CreateTexture(nil, "BACKGROUND")
+        timelinePool[i] = t
+    end
+    local c = done and COLORS.done.border or UI.borderStrong
+    t:SetColorTexture(c[1], c[2], c[3], done and 0.7 or 1)
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", rowContent, "TOPLEFT", x - 1, -fromY)
+    t:SetSize(2, math.max(1, toY - fromY))
+    t:Show()
 end
 
 local function renderRows()
     local rows = MainFrame:GetRows()
+    local NO_ICON = ns.Output.NO_ICON
     local width = math.max(200, rightW - 40)
     rowContent:SetWidth(width)
     local y = 0
+    local segments, prevStep = 0, nil
     for i, row in ipairs(rows) do
         local b = getRightRow(i)
         b.data = row
-        local section = SECTION_KINDS[row.kind]
-        if (section or row.kind == "verdict") and i > 1 then y = y + 12 end
-        styleRightLabel(b, row)
-        local x = 6 + (row.depth or 0) * RIGHT_INDENT
-        -- [+]/[-] con los botones del juego
-        b.toggle:ClearAllPoints()
-        if row.collapsible then
-            b.toggle:SetNormalTexture(row.expanded and MINUS_TEXTURE or PLUS_TEXTURE)
-            b.toggle:Show()
+        if row.kind == "header" then
+            b:Hide()   -- el nombre de la misión ya está en la cabecera de la ventana
         else
-            b.toggle:Hide()
+            local section = SECTION_KINDS[row.kind]
+            if section then prevStep = nil end   -- la línea de pasos no cruza los títulos (zonas)
+            if (section or row.kind == "verdict") and y > 0 then y = y + 12 end
+            if row.kind == "step" and prevStep then y = y + STEP_GAP end
+            styleRightLabel(b, row)
+            local x = 6 + (row.depth or 0) * RIGHT_INDENT
+            -- [+]/[-] con los botones del juego
+            b.toggle:ClearAllPoints()
+            if row.collapsible then
+                b.toggle:SetNormalTexture(row.expanded and MINUS_TEXTURE or PLUS_TEXTURE)
+                b.toggle:Show()
+            else
+                b.toggle:Hide()
+            end
+            local markX = x + RIGHT_TOGGLE + 4
+            local isStep = row.kind == "step" and row.num ~= nil
+            local hasBox = not isStep and row.state ~= NO_ICON and row.kind ~= "verdict" and row.kind ~= "progress"
+            local markW = (isStep and STEP_BADGE) or (hasBox and CHECK_BOX) or 0
+            local labelX = markW > 0 and (markX + markW + 8) or markX
+            -- botones: Wowhead (misión o quien la da) y waypoint (quien la da)
+            -- (false y no nil: un campo nil de un marco no debe depender de lo que devuelva su metatabla)
+            b.rowLink = rightRowLink(row) or false
+            b.wayPoint = false
+            if b.rowLink then
+                b.wayPoint = (row.starter and rowWaypoint(row)) or ns:WaypointForLink(b.rowLink) or false
+            end
+            local buttons = (b.rowLink and 1 or 0) + (b.wayPoint and 1 or 0)
+            local buttonsW = buttons * (ROW_BUTTON + 4)
+            local maxW = math.max(60, width - labelX - buttonsW - 16)
+            b.label:SetWidth(maxW)
+            local text
+            if isStep then
+                text = row.done and DONE_TEXT:format(row.plain) or row.plain
+            elseif row.kind == "starter" and row.starter then
+                text = ns.Output.DescribeStarter(row.starter, true)   -- sin coordenadas: botón del waypoint
+            elseif hasBox then
+                text = row.text           -- el estado lo dice la casilla
+            else
+                text = row.text and ns.Output.RowText(row) or ""
+            end
+            b.label:SetText(text or "")
+            local textH = b.label:GetStringHeight() or 0
+            local textW = math.min(b.label:GetStringWidth() or maxW, maxW)
+            local h = math.max(isSubRow(row) and 22 or RIGHT_ROW_H, textH + 10, buttons > 0 and (ROW_BUTTON + 2) or 0,
+                markW + 6)
+            if row.kind == "progress" then h = PROGRESS_H end
+            local top = row.kind == "progress" and 6 or math.floor((h - textH) / 2)
+            b.label:ClearAllPoints()
+            b.label:SetPoint("TOPLEFT", b, "TOPLEFT", labelX, -top)
+            b.toggle:SetPoint("TOPLEFT", b, "TOPLEFT", x, -math.floor((h - RIGHT_TOGGLE) / 2))
+            -- botones en una columna a la derecha
+            local bx, by = width - buttonsW, -math.floor((h - ROW_BUTTON) / 2)
+            b.wowhead:ClearAllPoints()
+            b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
+            b.wowhead:SetShown(b.rowLink and true or false)
+            if b.rowLink then bx = bx + ROW_BUTTON + 4 end
+            b.way:ClearAllPoints()
+            b.way:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
+            b.way:SetShown(b.wayPoint and true or false)
+            -- casilla, insignia y barra
+            b.box:Hide()
+            b.badge:Hide()
+            if hasBox then paintCheckBox(b, row, markX, h) end
+            if isStep then
+                local badgeTop = y + paintStepBadge(b, row, markX, h)
+                local cx = markX + STEP_BADGE / 2
+                if prevStep then
+                    segments = segments + 1
+                    timelineSegment(segments, cx, prevStep.bottom, badgeTop, prevStep.done)
+                end
+                prevStep = { bottom = badgeTop + STEP_BADGE, done = row.stepState == "done" }
+            end
+            if row.kind == "progress" then
+                paintProgress(b, row, markX, width)
+            else
+                b.bar:Hide()
+                b.barFill:Hide()
+            end
+            -- veredicto: píldora del color del estado
+            if row.kind == "verdict" then
+                local c = ns.Theme.status[VERDICT_COLOR[row.state] or "inLog"]
+                b.pill:ClearAllPoints()
+                b.pill:SetPoint("TOPLEFT", b, "TOPLEFT", labelX - 8, -2)
+                b.pill:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", labelX + textW + 10, 2)
+                b.pill:SetColorTexture(c.bg[1], c.bg[2], c.bg[3], 0.9)
+                b.pill:Show()
+            else
+                b.pill:Hide()
+            end
+            -- títulos de sección: raya debajo
+            if section then
+                b.rule:ClearAllPoints()
+                b.rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", labelX, 1)
+                b.rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 1)
+                b.rule:SetColorTexture(unpack(UI.border))
+                b.rule:Show()
+            else
+                b.rule:Hide()
+            end
+            local clickable = (row.questId and row.kind ~= "header") or hasWaypoint(row)
+            b.highlight:SetShown(clickable and true or false)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", rowContent, "TOPLEFT", 0, -y)
+            b:SetSize(width, h)
+            b:Show()
+            y = y + h
         end
-        local labelX = x + RIGHT_TOGGLE + 4
-        -- botones: Wowhead (misión o quien la da) y waypoint (quien la da)
-        -- (false y no nil: un campo nil de un marco no debe depender de lo que devuelva su metatabla)
-        b.rowLink = rightRowLink(row) or false
-        b.wayPoint = false
-        if b.rowLink then
-            b.wayPoint = (row.starter and rowWaypoint(row)) or ns:WaypointForLink(b.rowLink) or false
-        end
-        local buttons = (b.rowLink and 1 or 0) + (b.wayPoint and 1 or 0)
-        local maxW = math.max(60, width - labelX - buttons * (ROW_BUTTON + 6) - 8)
-        b.label:SetWidth(maxW)
-        b.label:SetText(row.text and ns.Output.RowText(row) or "")
-        local textH = b.label:GetStringHeight() or 0
-        local textW = math.min(b.label:GetStringWidth() or maxW, maxW)
-        local h = math.max(RIGHT_ROW_H, textH + 10, buttons > 0 and (ROW_BUTTON + 4) or 0)
-        if row.kind == "header" then h = h + 4 end
-        local top = math.floor((h - textH) / 2)
-        b.label:ClearAllPoints()
-        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", labelX, -top)
-        b.toggle:SetPoint("TOPLEFT", b, "TOPLEFT", x, -math.floor((h - RIGHT_TOGGLE) / 2))
-        local bx, by = labelX + textW + 8, -math.floor((h - ROW_BUTTON) / 2)
-        b.wowhead:ClearAllPoints()
-        b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
-        b.wowhead:SetShown(b.rowLink and true or false)
-        if b.rowLink then bx = bx + ROW_BUTTON + 6 end
-        b.way:ClearAllPoints()
-        b.way:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
-        b.way:SetShown(b.wayPoint and true or false)
-        -- veredicto: píldora del color del estado
-        if row.kind == "verdict" then
-            local c = ns.Theme.status[VERDICT_COLOR[row.state] or "inLog"]
-            b.pill:ClearAllPoints()
-            b.pill:SetPoint("TOPLEFT", b, "TOPLEFT", labelX - 8, -2)
-            b.pill:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", labelX + textW + 10, 2)
-            b.pill:SetColorTexture(c.bg[1], c.bg[2], c.bg[3], 0.9)
-            b.pill:Show()
-        else
-            b.pill:Hide()
-        end
-        -- títulos de sección: raya debajo
-        if section or row.kind == "header" then
-            local c = ns.Theme.colors.chainLine
-            b.rule:ClearAllPoints()
-            b.rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", labelX, 1)
-            b.rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 1)
-            b.rule:SetColorTexture(c[1], c[2], c[3], 0.45)
-            b.rule:Show()
-        else
-            b.rule:Hide()
-        end
-        local clickable = (row.questId and row.kind ~= "header") or hasWaypoint(row)
-        b.highlight:SetShown(clickable and true or false)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", rowContent, "TOPLEFT", 0, -y)
-        b:SetSize(width, h)
-        b:Show()
-        y = y + h
     end
     for i = #rows + 1, #rowPool do rowPool[i]:Hide() end
+    for i = segments + 1, #timelinePool do timelinePool[i]:Hide() end
     rowContent:SetHeight(math.max(1, y + 8))
 end
 
@@ -624,25 +824,25 @@ end
 -- Ficha (objetivos y recompensas): pestaña "Ficha" y panel lateral del árbol
 ---------------------------------------------------------------------------
 --- Ficha en un scroll: { scroll, content, pool }. Filas de altura variable (el texto se parte).
---- withParchment: pone el pergamino detrás del scroll (la pestaña; el panel lateral lleva el suyo).
-local function createDetailView(parent, withParchment)
+--- withBackground: pone la superficie lisa detrás del scroll (la pestaña; el panel lateral lleva la suya).
+local function createDetailView(parent, withBackground)
     local T = ns.Theme
     local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
     local content = CreateFrame("Frame", nil, scroll)
     content:SetSize(1, 1)
     scroll:SetScrollChild(content)
-    if withParchment then
+    if withBackground then
         local bg = scroll:CreateTexture(nil, "BACKGROUND")
-        bg:SetPoint("TOPLEFT", scroll, "TOPLEFT", -4, 4)
-        bg:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 24, -4)
-        T.AtlasOr(bg, T.ATLAS.parchment, T.colors.parchment)
+        bg:SetPoint("TOPLEFT", scroll, "TOPLEFT", -5, 3)
+        bg:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 25, -4)
+        bg:SetColorTexture(unpack(T.colors.detailBg))
     end
-    -- banda oscura de recompensas (se coloca al pintar)
+    -- banda de recompensas, un poco más clara, con una raya del acento arriba (se coloca al pintar)
     local band = content:CreateTexture(nil, "BACKGROUND")
-    T.AtlasOr(band, T.ATLAS.band, T.colors.band)
+    band:SetColorTexture(unpack(T.colors.band))
     local bandTop = content:CreateTexture(nil, "BORDER")
-    T.AtlasOr(bandTop, T.ATLAS.bandTop, T.colors.border)
-    bandTop:SetHeight(6)
+    bandTop:SetColorTexture(UI.accent[1], UI.accent[2], UI.accent[3], 0.6)
+    bandTop:SetHeight(1)
     band:Hide()
     bandTop:Hide()
     return { scroll = scroll, content = content, pool = {}, band = band, bandTop = bandTop }
@@ -669,9 +869,17 @@ local function getDetailRow(dv, i)
         if hasWaypoint(row) then ns:GoTo({ row.starter }) end
     end)
     b.icon = b:CreateTexture(nil, "ARTWORK")
-    -- marco del nombre de un objeto de recompensa (como en el libro de misiones)
+    -- resaltado de las filas con botones (para ver a qué fila pertenecen) y raya bajo los títulos
+    b.highlight = b:CreateTexture(nil, "HIGHLIGHT")
+    b.highlight:SetAllPoints()
+    b.highlight:SetColorTexture(1, 1, 1, 0.04)
+    b.rule = b:CreateTexture(nil, "ARTWORK")
+    b.rule:SetHeight(1)
+    b.rule:SetColorTexture(unpack(UI.border))
+    b.rule:Hide()
+    -- fondo del nombre de un objeto de recompensa (liso, a la altura del icono)
     b.nameFrame = b:CreateTexture(nil, "BACKGROUND")
-    b.nameFrame:SetTexture(ns.Theme.ITEM_NAME_FRAME)
+    b.nameFrame:SetColorTexture(1, 1, 1, 0.05)
     b.nameFrame:Hide()
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.fontPath, b.fontSize, b.fontFlags = b.label:GetFont()
@@ -690,29 +898,30 @@ local function getDetailRow(dv, i)
     return b
 end
 
---- Fuente y color de una fila de la ficha: pergamino o banda de recompensas (UI/Theme.lua).
---- Sobre el pergamino, sin sombra (con sombra la letra se emborrona); en la banda oscura, con sombra.
+--- Fuente y color de una fila de la ficha (UI/Theme.lua). Títulos de sección en el acento; subtítulos
+--- ("Se consigue de:") pequeños y atenuados; el texto largo de los objetivos con más interlineado. Sin sombra.
+--- FontString:SetSpacing verificada en warcraft.wiki.gg.
 local function styleDetailLabel(b, row, inBand)
     local T = ns.Theme
+    local size = b.fontSize or 12
     if row.kind == "header" then
-        T.SetFont(b.label, inBand and "band" or "title", 2, b.fontPath, (b.fontSize or 12) + DETAIL_HEADER_BUMP,
-            b.fontFlags)
-        T.SetColor(b.label, inBand and "bandTitle" or "title")
+        T.SetFont(b.label, inBand and "band" or "title", 0, b.fontPath, size + 4, b.fontFlags)
+        T.SetColor(b.label, "bandTitle")
+    elseif row.kind == "label" then
+        T.SetFont(b.label, "text", 0, b.fontPath, size, b.fontFlags)
+        T.SetColor(b.label, "note")
     else
-        T.SetFont(b.label, "text", 3, b.fontPath, (b.fontSize or 12) + DETAIL_FONT_BUMP, b.fontFlags)
+        T.SetFont(b.label, "text", DETAIL_FONT_BUMP, b.fontPath, size, b.fontFlags)
         if row.kind == "note" then
-            T.SetColor(b.label, inBand and "bandNote" or "note")
+            T.SetColor(b.label, "note")
+        elseif row.kind == "text" then
+            T.SetColor(b.label, "text")
         else
-            T.SetColor(b.label, inBand and "bandText" or "text")
+            T.SetColor(b.label, "bandText")
         end
     end
-    if inBand then
-        b.label:SetShadowColor(0, 0, 0, 1)
-        b.label:SetShadowOffset(1, -1)
-    else
-        b.label:SetShadowColor(0, 0, 0, 0)
-        b.label:SetShadowOffset(0, 0)
-    end
+    b.label:SetSpacing(row.kind == "text" and 4 or 2)
+    b.label:SetShadowOffset(0, 0)
 end
 
 --- Pinta las filas de una ficha. width = anchura útil del contenido.
@@ -732,6 +941,8 @@ local function renderDetail(dv, rows, width)
             y = y + 10
         end
         styleDetailLabel(b, row, inBand)
+        -- aire antes de cada subtítulo ("Se entrega a:", "Elige uno:") que no va justo tras el título
+        if row.kind == "label" and i > 1 and rows[i - 1].kind ~= "header" then y = y + 10 end
         local x = 4 + (row.depth or 0) * (INDENT + 4)
         local iconSize = (inBand and row.itemId) and REWARD_ICON or ICON_SIZE
         if row.texture then
@@ -746,40 +957,46 @@ local function renderDetail(dv, rows, width)
         end
         b.wayPoint = row.link and rowWaypoint(row) or false
         local buttons = (row.link and 1 or 0) + (b.wayPoint and 1 or 0)
-        local framed = inBand and row.itemId and row.texture
-        local maxW = math.max(40, width - x - buttons * (ROW_BUTTON + 6) - 6 - (framed and NAME_FRAME_GAP or 0))
+        local buttonsW = buttons * (ROW_BUTTON + 4)
+        local maxW = math.max(40, width - x - buttonsW - 16)
         b.label:SetWidth(maxW)
         b.label:SetText(row.text)
         local textH = b.label:GetStringHeight() or 0
-        local h = math.max(row.texture and (iconSize + 6) or DETAIL_ROW_H, textH + 8,
+        local h = math.max(row.texture and (iconSize + 6) or DETAIL_ROW_H, textH + 10,
             buttons > 0 and ROW_BUTTON + 4 or 0)
+        if row.kind == "header" and not inBand then h = h + 6 end   -- sitio para la raya
         b.label:ClearAllPoints()
         -- texto centrado en vertical junto a un icono; si no, arriba
-        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", x, row.texture and -math.max(3, (h - textH) / 2) or -4)
-        -- objetos de recompensa: marco detrás del nombre
+        b.label:SetPoint("TOPLEFT", b, "TOPLEFT", x, row.texture and -math.max(3, (h - textH) / 2) or -5)
         local textW = math.min(b.label:GetStringWidth() or maxW, maxW)
-        -- botones justo detrás del texto: Wowhead y, si hay sitio en el mapa, waypoint
-        local bx = x + textW + 8
+        -- objetos de recompensa: fondo liso detrás del nombre (desde el icono hasta 8 px tras el texto)
         if inBand and row.itemId and row.texture then
-            -- el marco empieza 12 px antes del final del icono (x - 8 - 12) y mide textW + 50: termina en
-            -- x + textW + 30; los botones van después, para que no se mezclen con él (probado en el juego)
             b.nameFrame:ClearAllPoints()
-            b.nameFrame:SetPoint("LEFT", b.icon, "RIGHT", -12, 0)
-            b.nameFrame:SetSize(textW + 50, iconSize + 26)
+            b.nameFrame:SetPoint("LEFT", b.icon, "RIGHT", 0, 0)
+            b.nameFrame:SetSize(textW + 16, iconSize)
             b.nameFrame:Show()
-            bx = x + textW + NAME_FRAME_GAP
         else
             b.nameFrame:Hide()
         end
-        local by = -math.max(1, (math.min(h, iconSize + 6) - ROW_BUTTON) / 2)
-        if not row.texture then by = -1 end
+        -- botones en una columna a la derecha, centrados en la fila (o en el icono)
+        local by = -math.max(1, math.floor((math.min(h, row.texture and (iconSize + 6) or h) - ROW_BUTTON) / 2))
+        local bx = width - buttonsW
         b.wowhead:ClearAllPoints()
         b.wowhead:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
         b.wowhead:SetShown(row.link ~= nil)
-        if row.link then bx = bx + ROW_BUTTON + 6 end
+        if row.link then bx = bx + ROW_BUTTON + 4 end
         b.way:ClearAllPoints()
         b.way:SetPoint("TOPLEFT", b, "TOPLEFT", bx, by)
         b.way:SetShown(b.wayPoint and true or false)
+        b.highlight:SetShown(buttons > 0)
+        if row.kind == "header" and not inBand then
+            b.rule:ClearAllPoints()
+            b.rule:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", x, 2)
+            b.rule:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 2)
+            b.rule:Show()
+        else
+            b.rule:Hide()
+        end
         b:SetSize(width, h)
         placed[i] = { b = b, y = y }
         y = y + h
@@ -941,8 +1158,12 @@ local function getNodeBox(i)
     box:SetScript("OnClick", onNodeClick)
     box:SetScript("OnEnter", onNodeEnter)
     box:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    box.stripe = box:CreateTexture(nil, "ARTWORK")   -- franja del color del estado
+    box.stripe:SetPoint("TOPLEFT", 1, -1)
+    box.stripe:SetPoint("BOTTOMLEFT", 1, 1)
+    box.stripe:SetWidth(4)
     box.label = newText(box, "GameFontHighlightSmall")
-    box.label:SetPoint("TOPLEFT", 6, -4)
+    box.label:SetPoint("TOPLEFT", 10, -4)
     box.label:SetPoint("BOTTOMRIGHT", -6, 4)
     box.label:SetJustifyH("CENTER")
     box.label:SetJustifyV("MIDDLE")
@@ -1059,19 +1280,26 @@ local function renderTree()
         local cx, cy = center(node.col, node.row)
         box:SetSize(w, h)
         box:SetPoint("CENTER", treeCanvas, "TOPLEFT", cx, -cy)
-        backdrop(box, nodeColors(node))
+        local c = nodeColors(node)
         if node.kind == "any" then
+            backdrop(box, c)
+            box.stripe:Hide()
             box.label:SetText(L["TREE_ANY"])
             return
         end
+        -- caja neutra con borde tenue y franja del color del estado; la seleccionada, más clara y con borde blanco
+        box:SetBackdrop(BACKDROP)
+        box.stripe:SetColorTexture(c.border[1], c.border[2], c.border[3], 1)
+        box.stripe:Show()
         local text = ("%s %s"):format(ns.Output.StatusIcon(nodeStatus(node)), node.name or ("#" .. node.id))
         if node.variants then text = text .. (" |cffaaaaaa(x%d)|r"):format(node.variants) end
-        local selected = node.id == view.questId
-        if selected then   -- la seleccionada: texto y borde dorados, fondo más claro
+        if node.id == view.questId then
             text = "|cffffd100" .. text .. "|r"
-            local c = nodeColors(node)
-            box:SetBackdropColor(math.min(1, c.bg[1] * 1.8), math.min(1, c.bg[2] * 1.8), math.min(1, c.bg[3] * 1.8), 1)
+            box:SetBackdropColor(0.16, 0.17, 0.205, 1)
             box:SetBackdropBorderColor(unpack(ns.Theme.colors.selected))
+        else
+            box:SetBackdropColor(UI.titleBar[1], UI.titleBar[2], UI.titleBar[3], 0.97)
+            box:SetBackdropBorderColor(c.border[1] * 0.55, c.border[2] * 0.55, c.border[3] * 0.55, 1)
         end
         box.label:SetText(text)
     end
@@ -1929,18 +2157,14 @@ local function createSidePanel(right)
     sidePanel:SetPoint("BOTTOMRIGHT", treeScroll, "BOTTOMRIGHT", -44, 2)
     sidePanel:SetWidth(SIDE_W)
     sidePanel:SetFrameLevel(treeScroll:GetFrameLevel() + 30)
-    -- aspecto de libro de misiones: pergamino con borde marrón (UI/Theme.lua)
+    -- panel oscuro un poco más claro que el árbol, con borde (UI/Theme.lua)
     local T = ns.Theme
-    sidePanel:SetBackdrop(BACKDROP)
-    sidePanel:SetBackdropColor(0, 0, 0, 0)
-    sidePanel:SetBackdropBorderColor(unpack(T.colors.border))
-    local sideBg = sidePanel:CreateTexture(nil, "BACKGROUND")
-    sideBg:SetPoint("TOPLEFT", 3, -3)
-    sideBg:SetPoint("BOTTOMRIGHT", -3, 3)
-    T.AtlasOr(sideBg, T.ATLAS.parchment, T.colors.parchment)
+    T.Flat(sidePanel, UI.titleBar, UI.borderStrong)
     sidePanel:EnableMouse(true) -- que los clics no lleguen al árbol de debajo
-    local sideClose = createButton(sidePanel, "X", 24)
+    local sideClose = createButton(sidePanel, "", 24, "ghost")
     sideClose:SetPoint("TOPRIGHT", -6, -6)
+    T.DrawCross(sideClose, 9, UI.textDim)
+    setTooltip(sideClose, L["CLOSE"])
     sideClose:SetScript("OnClick", function() MainFrame:ShowDetail(nil) end)
     sidePanel.title = newText(sidePanel, "GameFontNormalLarge")
     local tPath, tSize, tFlags = sidePanel.title:GetFont()
@@ -2140,6 +2364,11 @@ end
 --- Para los tests: botones de la lista (tarjetas y filas del estilo compacto).
 function MainFrame:GetListButtons()
     return cardPool, listPool
+end
+
+--- Para los tests: filas pintadas de Requisitos / ¿Qué falta? y cajas del árbol.
+function MainFrame:GetRowButtons()
+    return rowPool, nodePool
 end
 
 function MainFrame:GetTreeTools()

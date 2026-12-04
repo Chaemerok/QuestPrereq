@@ -328,8 +328,8 @@ function ns:DetailRows(questId)
 end
 
 --- Texto de una coincidencia para listas: "[icono] Nombre (nivel) [id] - Zona".
-function ns:MatchText(m)
-    local text = ("%s %s (%s) [%d]"):format(ns.Output.StatusIcon(self:QuestStatus(m.id)),
+function ns:MatchText(m, status)   -- status: el de ns:QuestStatus si ya se tiene
+    local text = ("%s %s (%s) [%d]"):format(ns.Output.StatusIcon(status or self:QuestStatus(m.id)),
         m.name, m.level and tostring(m.level) or "?", m.id)
     if m.via then text = text .. " |cff999999- " .. m.via .. "|r" end
     return text

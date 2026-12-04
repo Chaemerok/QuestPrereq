@@ -142,4 +142,25 @@ describe("Output.StatusIcon (4 estados)", function()
         assert.are.equal("|A:QuestNormal:14:14|a", ns.Output.StatusIcon("available"))
         assert(ns.Output.StatusIcon("active"):find("?", 1, true), "sin atlas: texto")
     end)
+
 end)
+
+describe("Output.ReqProgress / WithProgress", function()
+    it("ReqProgress cuenta los requisitos cumplidos y WithProgress mete la fila detrás de la cabecera", function()
+        local ns = H.load({ "Locales/enUS.lua", "UI/Output.lua" })
+        local result = { checks = { { kind = "level", ok = true }, { kind = "race", ok = false },
+                                    { kind = "skill", ok = nil }, { kind = "preAll", ok = true } } }
+        local met, total = ns.Output.ReqProgress(result)
+        assert.are.equal(2, met)
+        assert.are.equal(4, total)
+        local rows = { { kind = "header", text = "X" }, { kind = "check", text = "Y" } }
+        local withP = ns.Output.WithProgress(rows, met, total, ns.L["REQS_PROGRESS"])
+        assert.are.equal(3, #withP)
+        assert.are.equal("header", withP[1].kind)
+        assert.are.equal("progress", withP[2].kind)
+        assert.are.equal(ns.L["REQS_PROGRESS"]:format(2, 4), withP[2].text)
+        assert.are.equal(rows[2], withP[3])
+        assert.are.equal(rows, ns.Output.WithProgress(rows, 0, 0, ns.L["REQS_PROGRESS"]))
+    end)
+end)
+

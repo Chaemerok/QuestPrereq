@@ -10,7 +10,8 @@ salvo ToChat.
   ToTooltipLines(result)   -> resumen corto para el tooltip de un enlace de misión
 
 fila = {
-  kind      = "header"|"status"|"check"|"checkItem"|"group"|"quest"|"breadcrumb"|"verdict",
+  kind      = "header"|"status"|"check"|"checkItem"|"group"|"quest"|"breadcrumb"|"verdict"
+              (|"progress": la añade WithProgress para la ventana),
   depth     = 0..n,                 -- nivel de sangría
   state     = true|false|nil|NO_ICON,
   text      = "...",
@@ -150,11 +151,23 @@ local function questLabel(name, id)
     return ("%s [%d]"):format(name or "?", id)
 end
 
+-- Texto secundario de la ventana (Theme.ui.textDim)
+local DIM = "|cff8b93a3%s|r"
+Output.DIM = DIM
+
 --- "Ana <Herrera> - Tanaris (40.3, 60.5) (+2 more)" / "Item: Carta" / "Cofre (object) - ..."
-local function describeStarter(s)
+--- short (ventana): sin coordenadas (para eso está el botón del waypoint) y con lo secundario atenuado:
+--- "Ana <Herrera> · Tanaris".
+local function describeStarter(s, short)
     if s.kind == "item" then return L["STARTER_ITEM"]:format(s.name) end
     local text = s.name
     if s.kind == "object" then text = L["STARTER_OBJECT"]:format(s.name) end
+    if short then
+        if s.subName then text = text .. " " .. DIM:format("<" .. s.subName .. ">") end
+        if s.zoneId then text = text .. DIM:format("  \194\183  " .. (s.zoneName or ("#" .. tostring(s.zoneId)))) end
+        if s.more then text = text .. " " .. DIM:format(L["STARTER_MORE"]:format(s.more)) end
+        return text
+    end
     if s.subName then text = text .. " <" .. s.subName .. ">" end
     if s.zoneId then
         text = text .. " - " .. (s.zoneName or ("#" .. tostring(s.zoneId)))
@@ -368,18 +381,25 @@ function Output.PlanRows(result, plan, opts)
                 add({ kind = "zone", depth = 0, state = NO_ICON, text = "|cffffd100" .. name .. "|r" })
             end
         end
-        local text = ("%d. %s"):format(i, questLabel(step.name, step.id))
+        -- plain: sin número ni icono (la ventana los pinta aparte); text: lo de siempre (chat)
+        local plain = questLabel(step.name, step.id)
+        local text
         if step.done then
-            text = Output.StatusIcon("done") .. " " .. GREY:format(text)
+            text = Output.StatusIcon("done") .. " " .. GREY:format(("%d. %s"):format(i, plain))
         else
+            if step.minLevel and step.minLevel > 1 then
+                plain = plain .. " " .. DIM:format("(" .. L["PLAN_LEVEL"]:format(step.minLevel) .. ")")
+            end
+            if step.alternatives then plain = plain .. " " .. DIM:format("(" .. L["PLAN_CHOICE"]:format(step.alternatives) .. ")") end
+            if step.inLog then plain = plain .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
+            if step.unknown then plain = plain .. " " .. L["CHAIN_NO_DATA"] end
+            if plan.next == step then plain = plain .. " |cff00ff00" .. L["PLAN_NEXT"] .. "|r" end
+            text = ("%d. %s"):format(i, plain)
             if step.status then text = Output.StatusIcon(step.status) .. " " .. text end
-            if step.minLevel and step.minLevel > 1 then text = text .. " (" .. L["PLAN_LEVEL"]:format(step.minLevel) .. ")" end
-            if step.alternatives then text = text .. " (" .. L["PLAN_CHOICE"]:format(step.alternatives) .. ")" end
-            if step.inLog then text = text .. " |cff00ff00" .. L["PLAN_IN_LOG"] .. "|r" end
-            if step.unknown then text = text .. " " .. L["CHAIN_NO_DATA"] end
-            if plan.next == step then text = text .. " |cff00ff00" .. L["PLAN_NEXT"] .. "|r" end
         end
-        add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text, done = step.done })
+        local stepState = step.done and "done" or (plan.next == step and "next") or step.status or "unknown"
+        add({ kind = "step", depth = 1, state = NO_ICON, questId = step.id, text = text, done = step.done,
+              num = i, plain = plain, stepState = stepState })
         if not step.done then
             if step.starter then
                 add({ kind = "starter", depth = 2, state = NO_ICON, text = describeStarter(step.starter),
@@ -401,6 +421,26 @@ function Output.PlanRows(result, plan, opts)
         add({ kind = "verdict", depth = 0, state = nil, color = "ffffff00", text = L["PLAN_UNKNOWN"] })
     end
     return rows
+end
+
+--- Requisitos cumplidos: (cumplidos, total) de result.checks (los desconocidos cuentan como no cumplidos).
+function Output.ReqProgress(result)
+    local met, total = 0, 0
+    for _, c in ipairs(result.checks or {}) do
+        total = total + 1
+        if c.ok == true then met = met + 1 end
+    end
+    return met, total
+end
+
+--- Ventana: mete una fila de progreso ({kind = "progress", done, total}) detrás de la cabecera.
+--- Sin nada que contar (total 0), las filas no cambian.
+function Output.WithProgress(rows, done, total, fmt)
+    if not total or total <= 0 then return rows end
+    local out = { rows[1] }
+    out[2] = { kind = "progress", depth = 0, state = NO_ICON, done = done, total = total, text = fmt:format(done, total) }
+    for i = 2, #rows do out[#out + 1] = rows[i] end
+    return out
 end
 
 --- Página en Wowhead (sección Forever; patrón verificado 2026-12-01 con quest=3528).
@@ -431,7 +471,8 @@ local OBJ_LABEL = { npc = "OBJ_NPC", object = "OBJ_OBJECT", item = "OBJ_ITEM", r
 ---   ctx      = { npcName, objectName, itemName, factionName, itemIcon = fn(id), money = fn(cobre) | nil,
 ---                where = { starts = {starter}, ends = {starter} } }  (Starters.Describe; un starter de tipo
 ---                "item" puede llevar drops = {starter} = quién suelta el objeto)
---- fila = { kind = "header"|"text"|"line"|"note", text, link = {kind, id} | nil, itemId, texture, depth }
+--- fila = { kind = "header"|"label"|"text"|"line"|"note", text,   (label = subtítulo: "Se consigue de:")
+---          link = {kind, id} | nil, itemId, texture, depth }
 --- La cabecera de recompensas lleva section = "rewards" (la ventana pinta desde ahí la banda oscura).
 ---   link → botón de Wowhead; itemId → tooltip del objeto al pasar el ratón.
 function Output.DetailRows(quest, details, rewards, progress, ctx)
@@ -446,7 +487,7 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
 
     -- Dónde se consigue y dónde se entrega
     local function where(list, title)
-        add({ kind = "text", text = title, depth = 1 })
+        add({ kind = "label", text = title, depth = 1 })
         if not list or not list[1] then
             add({ kind = "note", text = L["DETAIL_NO_DATA"], depth = 2 })
             return
@@ -456,14 +497,14 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
                 add({ kind = "note", text = L["STARTER_MORE"]:format(#list - MAX_WHERE), depth = 2 })
                 break
             end
-            add({ kind = "line", text = describeStarter(s), depth = 2, link = { kind = s.kind, id = s.id },
+            add({ kind = "line", text = describeStarter(s, true), depth = 2, link = { kind = s.kind, id = s.id },
                   itemId = s.kind == "item" and s.id or nil, starter = s })
             for j, d in ipairs(s.drops or {}) do
                 if j > MAX_WHERE then
                     add({ kind = "note", text = L["STARTER_MORE"]:format(#s.drops - MAX_WHERE), depth = 3 })
                     break
                 end
-                add({ kind = "line", text = L["DETAIL_DROPPED_BY"]:format(describeStarter(d)), depth = 3,
+                add({ kind = "line", text = L["DETAIL_DROPPED_BY"]:format(describeStarter(d, true)), depth = 3,
                       link = { kind = d.kind, id = d.id }, starter = d })
             end
         end
@@ -484,7 +525,7 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
     end
     local objectives = details and details.objectives or {}
     for _, o in ipairs(objectives) do
-        local label = L[OBJ_LABEL[o.kind] or "OBJ_EVENT"]
+        local label = DIM:format(L[OBJ_LABEL[o.kind] or "OBJ_EVENT"])
         local r = { kind = "line", depth = 1 }
         if o.kind == "npc" then
             r.text, r.link = ("%s: %s"):format(label, nameOf(ctx.npcName, o.id)), { kind = "npc", id = o.id }
@@ -521,7 +562,7 @@ function Output.DetailRows(quest, details, rewards, progress, ctx)
     end
     local function items(list, title)
         if not list then return end
-        add({ kind = "text", text = title, depth = 1 })
+        add({ kind = "label", text = title, depth = 1 })
         for k, it in ipairs(list) do
             if it.pending then
                 add({ kind = "note", text = L["DETAIL_ITEM_LOADING"]:format(k), depth = 2 })

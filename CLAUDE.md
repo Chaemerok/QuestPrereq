@@ -88,8 +88,8 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
                                cadena; el Árbol dibuja la cadena entera con una raíz virtual (ns:TreeChain) (PURO)
   UI/Theme.lua               ← tema "oscuro moderno": Theme.ui (paleta de la ventana, un acento dorado),
                                Theme.status (colores por estado), componentes Theme.Flat / Theme.Button
-                               ("primary"|"secondary"|"ghost") / Theme.Input / Theme.DrawCross. La Ficha conserva
-                               aún el pergamino y las fuentes del libro de misiones (Theme.colors, Theme.ATLAS)
+                               ("primary"|"secondary"|"ghost") / Theme.Input / Theme.DrawCross / Theme.DrawCheck.
+                               Ficha y panel lateral también en oscuro (Theme.colors, Theme.FONTS = GameFont*)
   UI/Output.lua              ← result → filas (ToRows) / líneas / tooltip / ficha (DetailRows) (puro) + salida a chat
   UI/MainFrame.lua           ← ventana de dos paneles: buscador + resultados (en bloques por cadena, con líneas
                                acodadas) | misión con pestañas Ficha / Requisitos / ¿Qué falta? / Árbol
@@ -171,7 +171,8 @@ Principios:
   `Theme.colors`, `Theme.AtlasOr`, `Theme.SetFont`). Botones y cajas de texto nuevos: `Theme.Button` y
   `Theme.Input` (nada de `UIPanelButtonTemplate` / `InputBoxTemplate`). Atlas y fuentes del juego siempre con
   respaldo (`HasAtlas` / `_G[fuente]`).
-  Sobre pergamino, texto sin sombra (`SetShadowColor(0,0,0,0)`); se emborrona.
+  Texto sin sombra (`SetShadowOffset(0,0)`) en las zonas planas. Estado de una misión: franja de color
+  (`Theme.status[...].border`) + icono, no el fondo entero teñido.
 
 ## Comandos
 ```bash

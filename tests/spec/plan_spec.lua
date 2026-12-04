@@ -254,7 +254,8 @@ describe("Output.PlanRows", function()
 
     it("marca el siguiente paso y los bloqueos de cada paso con cuánto falta", function()
         local all = text(rows(3, { level = 1 }))
-        assert(all:find("A [1] (" .. ns.L["PLAN_LEVEL"]:format(2) .. ") |cff00ff00" .. ns.L["PLAN_NEXT"], 1, true), all)
+        local level = ns.Output.DIM:format("(" .. ns.L["PLAN_LEVEL"]:format(2) .. ")")
+        assert(all:find("A [1] " .. level .. " |cff00ff00" .. ns.L["PLAN_NEXT"], 1, true), all)
         assert(all:find(ns.L["PLAN_MISSING"]:format(1), 1, true), all)   -- paso A: nivel 2, tienes 1
         assert(all:find(ns.L["PLAN_MISSING"]:format(5), 1, true), all)   -- objetivo: nivel 6
     end)
@@ -288,4 +289,23 @@ describe("Output.PlanRows", function()
         assert(text(ns.Output.PlanRows(r, ns.Plan.Build(r, pr))):find(ns.L["PLAN_BLOCKED"], 1, true))
         assert(text(rows(1, { level = 5 })):find(ns.L["CAN_ACCEPT"], 1, true))
     end)
+
+    it("ventana: cada paso lleva su número, texto sin número ni icono y estado (hecho / siguiente)", function()
+        local player = H.fakePlayer({ level = 1, completed = { 1 } })
+        local result = ns.Requirements.Evaluate(quests[3], player, provider)
+        local p = ns.Plan.Build(result, provider, player, { keep = { [1] = true, [2] = true, [3] = true } })
+        local steps = {}
+        for _, r in ipairs(ns.Output.PlanRows(result, p)) do
+            if r.kind == "step" then steps[#steps + 1] = r end
+        end
+        assert.are.equal(3, #steps)
+        assert.are.same({ 1, 2, 3 }, { steps[1].num, steps[2].num, steps[3].num })
+        assert.are.equal("done", steps[1].stepState)
+        assert.are.equal("A [1]", steps[1].plain)
+        assert.are.equal("next", steps[2].stepState)
+        assert.is_nil(steps[2].plain:find("2.", 1, true))
+        assert(steps[2].plain:find(ns.L["PLAN_NEXT"], 1, true), steps[2].plain)
+        assert.are_not.equal("next", steps[3].stepState)
+    end)
 end)
+
