@@ -45,13 +45,16 @@ local FIELDS = {
 }
 
 -- Campos para el índice de búsqueda (ForEachQuest), en este orden.
-local INDEX_FIELDS = { "name", "questLevel", "zoneOrSort", "requiredClasses", "requiredRaces" }
+-- startedBy / finishedBy: PNJ que la dan y que la recogen, para buscar por el nombre del PNJ.
+local INDEX_FIELDS = { "name", "questLevel", "zoneOrSort", "requiredClasses", "requiredRaces", "startedBy",
+                       "finishedBy" }
 -- Solo las previas, para el índice inverso de misiones siguientes (Logic/Followers.lua).
 local PREREQ_FIELDS = { "preQuestGroup", "preQuestSingle" }
 
 -- Campos de NPC / objeto del mundo (src/types/Npc.t.lua, Object.t.lua).
 local NPC_FIELDS = { "name", "subName", "zoneID", "spawns" }
 local OBJECT_FIELDS = { "name", "zoneID", "spawns" }
+local NPC_NAME_FIELDS = { "name" }
 
 local lib          -- LibQuestieDB, se resuelve en Init()
 local warnedContract = false
@@ -190,6 +193,12 @@ function QuestieDBProvider:GetNpc(id)
     return { id = id, name = r[1], subName = sub, zoneId = num(r[3]), spawns = spawnList(r[4]) }
 end
 
+--- Solo el nombre de un PNJ (sin spawns: la búsqueda pide miles de nombres al construir su índice).
+function QuestieDBProvider:GetNpcName(id)
+    local r = getAll("Npc", id, NPC_NAME_FIELDS)
+    return r and r[1] or nil
+end
+
 --- Objeto del mundo normalizado: { id, name, zoneId, spawns }
 function QuestieDBProvider:GetObject(id)
     local r = getAll("Object", id, OBJECT_FIELDS)
@@ -284,47 +293,68 @@ function QuestieDBProvider:GetItemSources(id)
     return nil
 end
 
--- Índice inverso misión → objetos de recompensa (QuestieDB solo tiene objeto → misiones: Item.questRewards).
--- Se construye por tramos (RewardIndexStep) para no congelar el juego: unos 20-25k objetos.
--- No distingue objetos fijos de "elige uno" (la API pública no lo dice).
-local rewardIndex, rewardIds, rewardPos, rewardDone = {}, nil, 1, false
+-- Un solo recorrido por tramos de todos los objetos (unos 20-25k) llena dos índices:
+--  - misión → objetos de recompensa (QuestieDB solo tiene objeto → misiones: Item.questRewards). No distingue
+--    objetos fijos de "elige uno" (la API pública no lo dice).
+--  - lista para buscar misiones por el nombre de un objeto (Logic/Search.lua): los que son recompensa
+--    (questRewards), los que pide la misión (relatedQuests: objetivos y objetos que se entregan; ver las
+--    correcciones de QuestieDB, p.ej. Healing Potion → 715) y los que la empiezan (startQuest).
+local ITEM_INDEX_FIELDS = { "name", "questRewards", "relatedQuests", "startQuest" }
+local rewardIndex, itemSearch, itemIds, itemPos, itemDone = {}, {}, nil, 1, false
 
 --- Procesa hasta `budget` objetos del índice. @return true cuando el índice está completo.
 function QuestieDBProvider:RewardIndexStep(budget)
-    if rewardDone then return true end
+    if itemDone then return true end
     local Item = lib and lib.Item
-    if not rewardIds then
+    if not itemIds then
         local ok, ids = false, nil
-        if Item and Item.GetAllIds and Item.questRewards then ok, ids = pcall(Item.GetAllIds) end
+        if Item and Item.GetAllIds and Item.GetAll then ok, ids = pcall(Item.GetAllIds) end
         if not ok or type(ids) ~= "table" then
-            rewardDone = true
+            itemDone = true
             return true
         end
-        rewardIds = ids -- compartida por QuestieDB: solo lectura
+        itemIds = ids -- compartida por QuestieDB: solo lectura
     end
-    local last = math.min(#rewardIds, rewardPos + (budget or 2000) - 1)
-    for i = rewardPos, last do
-        local itemId = rewardIds[i]
-        local ok, quests = pcall(Item.questRewards, itemId)
-        if ok and type(quests) == "table" then
-            for _, q in ipairs(quests) do
+    local getRaw = Item.GetRaw
+    local last = math.min(#itemIds, itemPos + (budget or 2000) - 1)
+    for i = itemPos, last do
+        local itemId = itemIds[i]
+        local ok, r = pcall(Item.GetAll, itemId, ITEM_INDEX_FIELDS)
+        if ok and type(r) == "table" then
+            local rewards, related, starts = list(r[2]), list(r[3]), positive(r[4])
+            for _, q in ipairs(rewards or {}) do
                 local bucket = rewardIndex[q]
                 if not bucket then bucket = {}; rewardIndex[q] = bucket end
                 bucket[#bucket + 1] = itemId
             end
+            if str(r[1]) and (rewards or related or starts) then
+                local e = { id = itemId, name = r[1], rewards = rewards, related = related, starts = starts }
+                if getRaw then
+                    local okRaw, raw = pcall(getRaw, itemId, "name")
+                    if okRaw and str(raw) and raw ~= r[1] then e.altName = raw end
+                end
+                itemSearch[#itemSearch + 1] = e
+            end
         end
     end
-    rewardPos = last + 1
-    if rewardPos > #rewardIds then
-        rewardDone, rewardIds = true, nil
+    itemPos = last + 1
+    if itemPos > #itemIds then
+        itemDone, itemIds = true, nil
     end
-    return rewardDone
+    return itemDone
 end
 
 --- Objetos que QuestieDB dice que da la misión: { ready = bool, items = {itemIds} | nil }.
 function QuestieDBProvider:GetQuestRewardItems(questId)
-    if not rewardDone then return { ready = false } end
+    if not itemDone then return { ready = false } end
     return { ready = true, items = rewardIndex[questId] }
+end
+
+--- Objetos para buscar misiones por su nombre: { {id, name, altName?, rewards?, related?, starts?}, ... },
+--- o nil mientras el índice no esté completo (RewardIndexStep).
+function QuestieDBProvider:GetItemSearchList()
+    if not itemDone then return nil end
+    return itemSearch
 end
 
 --- Todos los IDs de misión (tabla compartida de QuestieDB: solo lectura). Para índices por tramos.
@@ -347,7 +377,7 @@ end
 
 --- Solo para tests.
 function QuestieDBProvider._ResetRewardIndex()
-    rewardIndex, rewardIds, rewardPos, rewardDone = {}, nil, 1, false
+    rewardIndex, itemSearch, itemIds, itemPos, itemDone = {}, {}, nil, 1, false
 end
 
 --- fn(id, nombre, nivel, info) con info = { zoneId, classes, races, altName } para el índice de búsqueda.
@@ -368,7 +398,9 @@ function QuestieDBProvider:ForEachQuest(fn)
         local okAll, r = pcall(Quest.GetAll, id, INDEX_FIELDS)
         if okAll and type(r) == "table" and type(r[1]) == "string" and r[1] ~= "" then
             local info = { zoneId = positive(r[3]), classes = num(r[4]),
-                           races = raceSet(r[5], lib.Enum and lib.Enum.raceMaskById) }
+                           races = raceSet(r[5], lib.Enum and lib.Enum.raceMaskById),
+                           starterNpcs = type(r[6]) == "table" and list(r[6][1]) or nil,
+                           enderNpcs = type(r[7]) == "table" and list(r[7][1]) or nil }
             if getRaw then
                 local okRaw, raw = pcall(getRaw, id, "name")
                 if okRaw and type(raw) == "string" and raw ~= "" and raw ~= r[1] then info.altName = raw end

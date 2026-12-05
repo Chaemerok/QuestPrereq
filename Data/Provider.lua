@@ -9,9 +9,11 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:Init()              -> nil       (opcional, se llama en PLAYER_LOGIN)
     provider:GetQuest(id)        -> quest normalizado | nil   (formato en CLAUDE.md)
     provider:ForEachQuest(fn)    -> nil   llama fn(id, name, level, info) por cada misión conocida;
-                                          info = { zoneId, classes, races, altName } (opcional, para la búsqueda)
+                                          info = { zoneId, classes, races, altName, starterNpcs, enderNpcs }
+                                          (opcional, para la búsqueda; *Npcs = IDs de PNJ que la dan / recogen)
   Opcionales (quién da la misión, ver Logic/Starters.lua):
     provider:GetNpc(id)          -> { id, name, subName, zoneId (AreaId), spawns = {[AreaId]={{x,y},...}} } | nil
+    provider:GetNpcName(id)      -> string | nil   (solo el nombre; si falta, la búsqueda usa GetNpc)
     provider:GetObject(id)       -> { id, name, zoneId, spawns } | nil
     provider:GetItemName(id)     -> string | nil
     provider:GetZoneAliases(id)  -> { "nombre en inglés", ... } | nil   (AreaId → nombres para buscar)
@@ -20,6 +22,8 @@ Interfaz que debe implementar cada proveedor de datos:
                                     (itemId) | "event" (solo texto). Para la ficha; no va en GetQuest.
     provider:RewardIndexStep(n)  -> boolean  (construye por tramos el índice misión → objetos; true = listo)
     provider:GetQuestRewardItems(id) -> { ready = bool, items = {itemIds} | nil }
+    provider:GetItemSearchList() -> { {id, name, altName, rewards, related, starts}, ... } | nil   (objetos
+                                    para buscar misiones por objeto; nil hasta que RewardIndexStep termine)
     provider:GetItemSources(id)  -> { npcs = {ids}, objects = {ids} } | nil   (quién suelta un objeto)
     provider:GetAllQuestIds()    -> { ids } | nil   (para índices por tramos; el compuesto une los de todos)
     provider:GetQuestPrereqs(id) -> { preAll, preAny } | nil   (solo las previas, sin cachear la misión;
@@ -85,8 +89,8 @@ local function buildComposite(list)
     end
 
     -- Métodos opcionales: el primer proveedor que los tenga y devuelva algo.
-    for _, method in ipairs({ "GetNpc", "GetObject", "GetItemName", "GetZoneAliases", "GetQuestDetails",
-                            "GetQuestRewardItems", "RewardIndexStep", "GetItemSources", "GetQuestPrereqs" }) do
+    for _, method in ipairs({ "GetNpc", "GetNpcName", "GetObject", "GetItemName", "GetZoneAliases", "GetQuestDetails",
+                            "GetQuestRewardItems", "RewardIndexStep", "GetItemSearchList", "GetItemSources", "GetQuestPrereqs" }) do
         composite[method] = function(self, id)
             for _, p in ipairs(self.providers) do
                 if p[method] then

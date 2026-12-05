@@ -1283,6 +1283,13 @@ function MainFrame:OnFollowersReady()
     if frame:IsShown() and currentTab == "tree" then self:Render() end
 end
 
+--- El índice de objetos ya está (buscar por objeto): se repite la búsqueda que hubiera en la lista.
+function MainFrame:OnItemIndexReady()
+    if not (frame and frame:IsShown()) or InCombatLockdown() then return end
+    local query = matchState and matchState.query
+    if query and query ~= "" then self:Search(query, false) end
+end
+
 --- Tamaño del diagrama sin escalar (unidades del lienzo).
 local function treeSize(layout)
     return layout.cols * COL_W - (COL_W - NODE_W) + TREE_PAD * 2,

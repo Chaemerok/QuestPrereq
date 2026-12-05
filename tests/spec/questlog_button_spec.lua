@@ -34,7 +34,7 @@ describe("Registro de misiones: botón Cadena", function()
     it("al pulsarlo abre la ventana en el Árbol de la misión que se está viendo", function()
         loadWithQuestLog(900003)
         local open = spy.on(ns.MainFrame, "OpenQuest")
-        ns.QuestLogButton.GetButton():GetScript("OnClick")()
+        ns.QuestLogButton.GetButton():GetScript("OnClick")(ns.QuestLogButton.GetButton())
         assert.spy(open).was_called_with(match._, 900003, false, "tree")
         assert.is_true(ns.MainFrame:IsShown())
         assert.are.equal("tree", ns.MainFrame:GetTab())
@@ -51,8 +51,52 @@ describe("Registro de misiones: botón Cadena", function()
     it("en combate no abre nada", function()
         loadWithQuestLog(900003)
         _G.InCombatLockdown = function() return true end
-        ns.QuestLogButton.GetButton():GetScript("OnClick")()
+        ns.QuestLogButton.GetButton():GetScript("OnClick")(ns.QuestLogButton.GetButton())
         assert.is_falsy(ns.MainFrame:IsShown())
+    end)
+end)
+
+-- Mismo botón en la ventana de la misión que ofrece un PNJ (QuestFrameDetailPanel, entre Aceptar y Rechazar).
+describe("Ventana del PNJ: botón Cadena", function()
+    local ns
+
+    local function loadWithQuestFrame(offered)
+        WoW.install({ level = 10, completed = { 900001 }, offeredQuest = offered })
+        _G.QuestFrame = CreateFrame("Frame")
+        _G.QuestFrameDetailPanel = CreateFrame("Frame")
+        _G.QuestFrameAcceptButton = CreateFrame("Button")
+        ns = WoW.loadAddon()
+    end
+
+    after_each(function()
+        _G.QuestFrame, _G.QuestFrameDetailPanel, _G.QuestFrameAcceptButton = nil, nil, nil
+    end)
+
+    it("se pone al entrar en el juego y abre el Árbol de la misión ofrecida", function()
+        loadWithQuestFrame(900003)
+        local b = ns.QuestLogButton.GetOfferButton()
+        assert.is_truthy(b)
+        assert.are.equal(ns.L["QUESTLOG_BUTTON"], b:GetText())
+        local open = spy.on(ns.MainFrame, "OpenQuest")
+        b:GetScript("OnClick")(b)
+        assert.spy(open).was_called_with(match._, 900003, false, "tree")
+        assert.has_no.errors(function() b:GetScript("OnEnter")(b) end)
+    end)
+
+    it("sin misión ofrecida (GetQuestID 0) no hace nada", function()
+        loadWithQuestFrame(nil)
+        local b = ns.QuestLogButton.GetOfferButton()
+        local open = spy.on(ns.MainFrame, "OpenQuest")
+        b:GetScript("OnClick")(b)
+        assert.spy(open).was_not_called()
+        assert.is_nil(ns.QuestLogButton.OfferedQuestId())
+    end)
+
+    it("sin la ventana del PNJ no se pone ni falla", function()
+        WoW.install({ level = 10 })
+        ns = WoW.loadAddon()
+        assert.is_nil(ns.QuestLogButton.GetOfferButton())
+        assert.is_false(ns.QuestLogButton.InstallQuestFrame())
     end)
 end)
 

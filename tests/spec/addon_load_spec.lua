@@ -39,6 +39,47 @@ describe("Carga completa del addon (mock)", function()
         assert.are.equal("Misión de QuestieDB", p:GetQuest(500).name)
     end)
 
+    it("búsqueda por el PNJ que da o recoge la misión, con su papel", function()
+        local H = require("tests.helpers")
+        WoW.install({ level = 10 })
+        _G.LibQuestieDB = H.fakeQuestieDB({
+            [500] = { name = "Encargo", questLevel = 5, startedBy = { { 800 } }, finishedBy = { { 801 } } },
+            [501] = { name = "Respuesta", questLevel = 6, startedBy = { { 801 } }, finishedBy = { { 801 } } },
+        }, { npcs = { [800] = { name = "Mariscal McBride" }, [801] = { name = "Guardia Thomas" } } })
+        ns = WoW.loadAddon()
+        local m = ns:Find("mcbride")
+        local t = ns:Find("thomas")
+        _G.LibQuestieDB = nil
+        assert.are.equal(500, m[1].id)
+        assert.are.equal(ns.L["VIA_NPC_STARTER"]:format("Mariscal McBride"), m[1].via)
+        local via = {}
+        for _, r in ipairs(t) do via[r.id] = r.via end
+        assert.are.equal(ns.L["VIA_NPC_ENDER"]:format("Guardia Thomas"), via[500])
+        assert.are.equal(ns.L["VIA_NPC_BOTH"]:format("Guardia Thomas"), via[501])
+    end)
+
+    it("búsqueda por objeto (recompensa y objeto que pide la misión)", function()
+        local H = require("tests.helpers")
+        WoW.install({ level = 10 })
+        _G.LibQuestieDB = H.fakeQuestieDB({
+            [500] = { name = "El golpe decisivo", questLevel = 5 },
+            [501] = { name = "Armas nuevas", questLevel = 6 },
+        }, { items = { [701] = { name = "Molleja de buitre", relatedQuests = { 500 } },
+                       [702] = { name = "Espada del héroe", questRewards = { 501 } } } })
+        ns = WoW.loadAddon()
+        ns.MainFrame:Toggle()
+        ns.MainFrame:Search("molleja", false)
+        ns.MainFrame:OnItemIndexReady()   -- repite la búsqueda de la lista
+        local via = {}
+        for _, r in ipairs(ns.MainFrame:GetMatchRows()) do if r.questId then via[r.questId] = true end end
+        local m = ns:Find("espada")
+        _G.LibQuestieDB = nil
+        assert.is_true(via[500])
+        assert.are.equal(501, m[1].id)
+        assert.are.equal(ns.L["VIA_ITEM_REWARD"]:format("Espada del héroe"), m[1].via)
+        assert.are.equal(ns.L["VIA_ITEM_NEEDED"]:format("Molleja de buitre"), ns:Find("molleja")[1].via)
+    end)
+
     it("ficha: si el juego no da objetos, salen los de QuestieDB (índice construido por tramos)", function()
         local H = require("tests.helpers")
         WoW.install({ level = 10 })

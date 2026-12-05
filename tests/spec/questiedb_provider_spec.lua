@@ -157,8 +157,20 @@ describe("QuestieDBProvider", function()
         assert.are.same({ "Primera", 5, { zoneId = 1584, altName = "First" } }, seen[10])
         -- nivel 0 → nil; zoneOrSort negativo (categoría) no es zona; alias igual al nombre no se pasa
         assert.are.same({ "Skyborne", nil, { races = { [95] = true, [96] = true } } }, seen[20])
-        assert.are.same({ "Segunda", 8, { classes = 1, races = { [1] = true, [3] = true } } }, seen[11])
+        assert.are.same({ "Segunda", 8, { classes = 1, races = { [1] = true, [3] = true }, starterNpcs = { 500 } } },
+            seen[11])
         assert.is_nil(seen[21])                   -- nombre vacío se omite
+        -- quién la recoge (finishedBy[1]); sin PNJ que la recoja ({}), nada
+        assert.are.same({ 500 }, seen[30][3].enderNpcs)
+        assert.is_nil(seen[10][3].starterNpcs)
+    end)
+
+    it("GetNpcName: solo el nombre del PNJ (para buscar por PNJ)", function()
+        load(H.fakeQuestieDB(quests, { npcs = { [500] = { name = "Mariscal McBride" }, [501] = { name = "" } } }))
+        ns.Provider.Initialize()
+        assert.are.equal("Mariscal McBride", P:GetNpcName(500))
+        assert.is_nil(P:GetNpcName(501))
+        assert.is_nil(P:GetNpcName(999))
     end)
 
     describe("GetQuestDetails", function()
@@ -225,6 +237,41 @@ describe("QuestieDBProvider", function()
             local c = ns.Provider.GetActive()
             while not c:RewardIndexStep(1) do end
             assert.are.same({ 701, 702 }, c:GetQuestRewardItems(30).items)
+        end)
+    end)
+
+    describe("índice de objetos para buscar (recompensas, objetos que pide y que la empiezan)", function()
+        before_each(function()
+            load(H.fakeQuestieDB(quests, { items = {
+                [701] = { name = "Espada", questRewards = { 30 } },
+                [702] = { name = "Molleja de buitre", relatedQuests = { 10, 11 } },
+                [703] = { name = "Nada" },
+                [704] = { name = "Carta arrugada", startQuest = 31 },
+                [705] = { name = "", relatedQuests = { 10 } },
+            } }))
+            P._ResetRewardIndex()
+            ns.Provider.Initialize()
+        end)
+
+        it("no está hasta terminar; solo los objetos que tienen que ver con misiones", function()
+            assert.is_nil(P:GetItemSearchList())
+            while not P:RewardIndexStep(2) do end
+            local byId = {}
+            for _, e in ipairs(P:GetItemSearchList()) do byId[e.id] = e end
+            assert.are.same({ 30 }, byId[701].rewards)
+            assert.are.same({ 10, 11 }, byId[702].related)
+            assert.are.equal("Molleja de buitre", byId[702].name)
+            assert.are.equal(31, byId[704].starts)
+            assert.is_nil(byId[703])
+            assert.is_nil(byId[705])   -- sin nombre
+            -- el mismo recorrido llena el índice de recompensas
+            assert.are.same({ 701 }, P:GetQuestRewardItems(30).items)
+        end)
+
+        it("el compuesto lo reenvía", function()
+            local c = ns.Provider.GetActive()
+            while not c:RewardIndexStep(3) do end
+            assert.are.equal(3, #c:GetItemSearchList())
         end)
     end)
 

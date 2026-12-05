@@ -75,7 +75,11 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
   Data/StaticProvider.lua    ← proveedor con datos propios
   Data/StaticQuests.lua
   Game/PlayerState.lua       ← ÚNICO sitio que llama a la API del juego para el personaje
-  Logic/Search.lua           ← nombre → IDs (normaliza acentos/mayúsculas, coincidencia parcial)
+  Logic/Search.lua           ← nombre → IDs (normaliza acentos/mayúsculas, coincidencia parcial); también por
+                               zona, clase y PNJ que da o recoge la misión (info.starterNpcs/enderNpcs del
+                               índice + resolver.NpcName; m.viaKind → "Nombre (la da)" en ns:Find) y por objeto
+                               (recompensa, lo pide o la empieza: GetItemSearchList, del mismo recorrido por
+                               tramos que el índice de recompensas, RewardIndexStep; resolver.ItemEntries)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido, bloqueos, agrupar por zona y pasos
                                conservados del seguimiento (opts.keep) (PURO)
@@ -112,6 +116,7 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
   UI/Tracker.lua             ← panel de seguimiento en pantalla (líneas de Output.TrackerLines), con el tema
   UI/Tooltip.lua             ← resumen de requisitos al pinchar un enlace de misión del chat
   UI/QuestLogButton.lua      ← botón "Cadena" junto a "Volver" en los detalles del registro de misiones del juego
+                               y entre "Aceptar" y "Rechazar" en la ventana del PNJ (QuestFrameDetailPanel, GetQuestID)
                                (QuestMapFrame.DetailsFrame.BackFrame.BackButton, sin tocar nada de Blizzard): tooltip
                                con el paso de la cadena (Plan.Build opts.withDone + Output.ChainTip) y clic → Árbol
   UI/Options.lua             ← página en Opciones → AddOns (Settings API, con pcall; casillas y deslizadores, sin

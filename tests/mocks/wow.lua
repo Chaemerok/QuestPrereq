@@ -63,6 +63,8 @@ function M.install(opts)
     _G.CreateFrame = function() local f = frameStub(); M.frames[#M.frames + 1] = f; return f end
     _G.UIParent = frameStub()
     _G.UISpecialFrames = {}
+    -- misión que ofrece el PNJ en su ventana (0 = ninguna, como el juego fuera de QUEST_DETAIL)
+    _G.GetQuestID = function() return opts.offeredQuest or 0 end
     _G.tinsert = table.insert
     _G.SlashCmdList = {}
     _G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end

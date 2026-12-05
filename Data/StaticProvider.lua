@@ -18,7 +18,8 @@ end
 
 function StaticProvider:ForEachQuest(fn)
     for id, q in pairs(ns.StaticQuests) do
-        fn(id, q.name, q.level, { zoneId = q.zone, classes = q.classes, races = q.races })
+        fn(id, q.name, q.level, { zoneId = q.zone, classes = q.classes, races = q.races,
+                                  starterNpcs = q.starters and q.starters.npcs or nil })
     end
 end
 

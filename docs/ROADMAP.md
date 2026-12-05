@@ -313,3 +313,18 @@ cadena con sus previas.
       vienen después; al pulsarlo abre la ventana en el Árbol de esa misión. Marcos sacados de la rama `forever`
       de wow-ui-source (Forever carga `Mainline/QuestMapFrame.xml`).
   - [x] Probado en el juego (2026-12-04).
+
+- [x] El mismo botón en la ventana de la misión que ofrece un PNJ, entre "Aceptar" y "Rechazar"
+      (`QuestFrameDetailPanel`, misión con `GetQuestID()`).
+  - [x] Probado en el juego (2026-12-05).
+
+## Búsqueda por PNJ
+- [x] Buscar por el nombre del PNJ que da o recoge misiones: el índice de búsqueda lee `startedBy` / `finishedBy`
+      (QuestieDB) y el nombre de cada PNJ una vez (`GetNpcName`); el resultado dice su papel
+      ("Mariscal McBride (la da)" / "(la recoge)" / "(la da y la recoge)"). Las coincidencias por nombre de misión
+      van antes.
+  - [x] Probado en el juego (2026-12-05).
+- [x] Buscar por objeto: recompensas (`questRewards`), objetos que pide la misión (`relatedQuests`, p.ej. Molleja
+      de buitre) y objetos que la empiezan (`startQuest`). Sale del mismo recorrido por tramos que el índice de
+      recompensas de la Ficha; mientras no termina, se busca sin objetos y al terminar la lista se repite sola.
+  - [ ] Probar en el juego (¿`relatedQuests` de Forever trae todos los componentes?).

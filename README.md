@@ -3,7 +3,7 @@
 Addon para **World of Warcraft: Forever** que te dice qué necesitas para aceptar una misión: nivel, cadena previa, raza/clase, profesión, reputación y misiones excluyentes, comparado con tu personaje.
 
 ## Qué hace
-- **Buscador** con autocompletado: por nombre (español o inglés), zona, mazmorra, banda o clase. Resultados en
+- **Buscador** con autocompletado: por nombre (español o inglés), zona, mazmorra, banda, clase, el PNJ que da o recoge la misión o un objeto (recompensa, objeto que pide o que la empieza). Resultados en
   tarjetas con su estado (✔ hecha · ! se puede aceptar · ? en curso · ✘ no cumples los requisitos), agrupados por
   cadena: la misión final arriba y, con sangría y líneas, las que llevan a ella. Filtros rápidos por estado
   (disponibles, aún no, completadas) y teclado: flechas arriba/abajo para elegir y Enter para abrir.
@@ -18,7 +18,8 @@ Addon para **World of Warcraft: Forever** que te dice qué necesitas para acepta
 - **Pantalla de inicio** con las misiones que sigues y las últimas que abriste.
 - **Wowhead y waypoints** en cada fila donde aplique: enlace de Wowhead para copiar y marca en el mapa (con
   **TomTom** si lo tienes; si no, la chincheta del juego). Para objetos que se sueltan, donde están quienes los sueltan.
-- **Registro de misiones**: botón "Cadena" junto a "Volver" en los detalles de una misión: te dice en qué paso
+- **Registro de misiones y ventana del PNJ**: botón "Cadena" junto a "Volver" en los detalles de una misión y entre
+  "Aceptar" y "Rechazar" cuando un PNJ te la ofrece: te dice en qué paso
   de su cadena estás y abre su Árbol.
 - Resumen de requisitos al pinchar un enlace de misión del chat y botón en el minimapa.
 - En **inglés y español**: usa el idioma del juego (inglés si no es ninguno de los dos) o el que elijas en las

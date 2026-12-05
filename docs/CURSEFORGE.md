@@ -21,7 +21,7 @@ Each requirement is marked as met, not met, or unknown, for your current charact
 
 ## The quest window
 
-- **Search** by quest name in English or Spanish, or by zone, dungeon, raid or class. Results are grouped by chain and can be filtered to available, blocked or completed. You can move through them with the arrow keys.
+- **Search** by quest name in English or Spanish, or by zone, dungeon, raid, class, the NPC who gives or takes the quest, or an item: its rewards, the items it asks for (such as a quest drop you need to collect) and items that start it. Results are grouped by chain and can be filtered to available, blocked or completed. You can move through them with the arrow keys.
 - **Requirements**: a clear checklist with a progress bar.
 - **What's missing**: a suggested order of quests to unlock your goal. It also lists anything holding you back that isn't a quest, such as levels, skill points or reputation, and how much you still need.
 - **Tree**: an interactive diagram of the whole chain, covering what comes before and what comes after. Select any quest to highlight its path, and right-click it to see its details.
@@ -29,7 +29,7 @@ Each requirement is marked as met, not met, or unknown, for your current charact
 
 ## Quest log integration
 
-Open any quest in the game's quest log and you'll find a **Chain** button next to *Back*. Hover over it to see where the quest sits in its chain, for example *Step 4 of 7*, and how many quests follow it. Click it to open that chain in the Tree.
+Open any quest in the game's quest log and you'll find a **Chain** button next to *Back*. The same button appears between *Accept* and *Decline* when an NPC offers you a quest. Hover over it to see where the quest sits in its chain, for example *Step 4 of 7*, and how many quests follow it. Click it to open that chain in the Tree.
 
 ## Waypoints and Wowhead links
 

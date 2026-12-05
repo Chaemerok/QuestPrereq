@@ -5,7 +5,9 @@ Búsqueda de misiones por nombre. Lua puro (testeable).
 - Insensible a mayúsculas y acentos (UTF-8)
 - Ignora puntuación
 - Puntuación: exacta > empieza por > contiene la frase > contiene todas las palabras
-- También por nombre en inglés (alias) y por zona/mazmorra/banda/clase (ver categoryTags)
+- También por nombre en inglés (alias), por zona/mazmorra/banda/clase, por el PNJ que la da o la recoge y por objeto
+  (recompensa, objeto que pide o que la empieza)
+  (ver categoryTags)
 ]]
 
 local Search = {}
@@ -40,10 +42,11 @@ function Search.Normalize(s)
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
-local index = nil
+local index, byId = nil, nil
+local itemIndex = nil
 
 function Search.InvalidateIndex()
-    index = nil
+    index, byId, itemIndex = nil, nil, nil
 end
 
 -- Una misión que admite más de estas clases se considera "para todos", no "de clase".
@@ -60,6 +63,10 @@ resolver (opcional, lo construye Core con la API del juego y el proveedor):
   resolver.ZoneNames(zoneId)    -> { "Profundidades de Roca Negra", "blackrock depths", ... } | nil
   resolver.ClassNames(classId)  -> { "Chamán", "SHAMAN" } | nil
   resolver.NumClasses           -> nº de classID a recorrer
+  resolver.ItemEntries()        -> lista de objetos para buscar por objeto (ver buildItemIndex) | nil si aún no
+                                   está (se vuelve a pedir en cada búsqueda hasta que llegue)
+  resolver.NpcName(npcId)       -> "Mariscal McBride" | nil (PNJ que da o recoge la misión: info.starterNpcs /
+                                   info.enderNpcs). Etiqueta con kind = "starter" | "ender" | "both".
 ]]
 local function categoryTags(info, resolver, cache)
     if not (info and resolver) then return nil end
@@ -88,6 +95,26 @@ local function categoryTags(info, resolver, cache)
             end
         end
     end
+    if resolver.NpcName and (info.starterNpcs or info.enderNpcs) then
+        local roles, order = {}, {}
+        local function addRole(ids, role)
+            for _, npcId in ipairs(ids or {}) do
+                if not roles[npcId] then order[#order + 1] = npcId; roles[npcId] = role
+                elseif roles[npcId] ~= role then roles[npcId] = "both" end
+            end
+        end
+        addRole(info.starterNpcs, "starter")
+        addRole(info.enderNpcs, "ender")
+        for _, npcId in ipairs(order) do
+            local key = "n" .. npcId
+            if cache[key] == nil then
+                local name = resolver.NpcName(npcId)
+                cache[key] = (type(name) == "string" and name ~= "") and { name, Search.Normalize(name) } or false
+            end
+            local c = cache[key]
+            if c and c[2] ~= "" then tags[#tags + 1] = { norm = c[2], label = c[1], kind = roles[npcId] } end
+        end
+    end
     if tags[1] then return tags end
     return nil
 end
@@ -107,6 +134,26 @@ local function buildIndex(provider, resolver)
         end
     end)
     return list
+end
+
+--- Objetos que tienen que ver con misiones: { {id, name, altName?, rewards?, related?, starts?}, ... }
+--- → { {norm, alt, label, quests = { {questId, kind}, ... }}, ... }; kind = "reward" | "item" (lo pide) | "starts".
+local function buildItemIndex(list)
+    local out = {}
+    for _, e in ipairs(list) do
+        local quests = {}
+        for _, q in ipairs(e.rewards or {}) do quests[#quests + 1] = { q, "reward" } end
+        for _, q in ipairs(e.related or {}) do quests[#quests + 1] = { q, "item" } end
+        if e.starts then quests[#quests + 1] = { e.starts, "starts" } end
+        local norm = Search.Normalize(e.name)
+        if norm ~= "" and quests[1] then
+            local item = { norm = norm, label = e.name, quests = quests }
+            local alt = e.altName and Search.Normalize(e.altName)
+            if alt and alt ~= "" and alt ~= norm then item.alt = alt end
+            out[#out + 1] = item
+        end
+    end
+    return out
 end
 
 --- Puntuación de un texto normalizado: exacta 100 > empieza por 75 > contiene la frase 50 > todas las palabras 25.
@@ -131,7 +178,7 @@ local function score(entry, query, words)
     end
     if best > 0 then return best end
     for _, tag in ipairs(entry.tags or {}) do
-        if scoreText(tag.norm, query, words) > 0 then return CATEGORY_SCORE, tag.label end
+        if scoreText(tag.norm, query, words) > 0 then return CATEGORY_SCORE, tag.label, tag.kind end
     end
     return 0
 end
@@ -145,26 +192,47 @@ end
 
 --- @param resolver table|nil  ver categoryTags (zona/clase); sin él solo se busca por nombre
 --- @param filter table|nil    { raceId, classId }: oculta las misiones de otra raza o clase (cuenta en .hidden)
---- @return table lista de {id, name, level, score, via}; via = zona/clase por la que coincidió (si no fue por nombre);
+--- @return table lista de {id, name, level, score, via, viaKind}; via = zona/clase/PNJ por la que coincidió (si no
+---         fue por nombre); viaKind = "starter" | "ender" | "both" si fue por un PNJ que la da o la recoge,
+---         "reward" | "item" | "starts" si fue por un objeto (recompensa, lo pide, la empieza);
 ---         campos .total = nº de coincidencias visibles, .hidden = nº ocultas por el filtro (nil sin filtro)
 function Search.Find(provider, text, maxResults, resolver, filter)
     maxResults = maxResults or 10
     local query = Search.Normalize(text)
     if query == "" then return { total = 0 } end
 
-    if not index then index = buildIndex(provider, resolver) end
+    if not index then
+        index, byId = buildIndex(provider, resolver), {}
+        for _, entry in ipairs(index) do byId[entry.id] = entry end
+    end
+    if not itemIndex and resolver and resolver.ItemEntries then
+        local list = resolver.ItemEntries()
+        if list then itemIndex = buildItemIndex(list) end
+    end
 
     local words = {}
     for w in query:gmatch("%S+") do words[#words + 1] = w end
 
-    local hits, hidden = {}, 0
+    local hits, hidden, seen = {}, 0, {}
+    local function add(entry, s, via, viaKind)
+        seen[entry.id] = true
+        if filter and not available(entry, filter) then
+            hidden = hidden + 1
+        else
+            hits[#hits + 1] = { id = entry.id, name = entry.name, level = entry.level, score = s, via = via,
+                                viaKind = viaKind }
+        end
+    end
     for _, entry in ipairs(index) do
-        local s, via = score(entry, query, words)
-        if s > 0 then
-            if filter and not available(entry, filter) then
-                hidden = hidden + 1
-            else
-                hits[#hits + 1] = { id = entry.id, name = entry.name, level = entry.level, score = s, via = via }
+        local s, via, viaKind = score(entry, query, words)
+        if s > 0 then add(entry, s, via, viaKind) end
+    end
+    -- por objeto (recompensa, lo pide o la empieza): cada misión una vez, si no coincidió ya por otra cosa
+    for _, item in ipairs(itemIndex or {}) do
+        if scoreText(item.norm, query, words) > 0 or (item.alt and scoreText(item.alt, query, words) > 0) then
+            for _, qk in ipairs(item.quests) do
+                local entry = byId[qk[1]]
+                if entry and not seen[entry.id] then add(entry, CATEGORY_SCORE, item.label, qk[2]) end
             end
         end
     end

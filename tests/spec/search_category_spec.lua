@@ -126,3 +126,133 @@ describe("Search: ocultar misiones de otra raza o clase", function()
         assert.are.equal("1,2,5", ids(r))
     end)
 end)
+
+-- Búsqueda por PNJ que da o recoge la misión (info.starterNpcs / info.enderNpcs + resolver.NpcName).
+describe("Search por PNJ", function()
+    local S
+    local entries = {
+        { 1, "Lobos en el bosque", 5, { starterNpcs = { 100 }, enderNpcs = { 100 } } },
+        { 2, "Entrega el informe", 6, { starterNpcs = { 101 }, enderNpcs = { 100 } } },
+        { 3, "El encargo", 7, { starterNpcs = { 100 }, enderNpcs = { 102 } } },
+        { 4, "Otra cosa", 8, { starterNpcs = { 102 } } },
+        { 5, "Mariscal McBride", 9, { starterNpcs = { 100 } } },  -- se llama como el PNJ: gana el nombre
+    }
+    local provider = { name = "Fake" }
+    function provider:ForEachQuest(fn)
+        for _, e in ipairs(entries) do fn(e[1], e[2], e[3], e[4]) end
+    end
+    local npcs = { [100] = "Mariscal McBride", [101] = "Guardia Thomas", [102] = "Tío Lobo" }
+    local calls = 0
+    local resolver = { NpcName = function(id) calls = calls + 1; return npcs[id] end }
+
+    before_each(function()
+        local ns = H.load({ "Logic/Search.lua" })
+        S = ns.Search
+        S.InvalidateIndex()
+        calls = 0
+    end)
+
+    local function byId(r)
+        local out = {}
+        for _, m in ipairs(r) do out[m.id] = m end
+        return out
+    end
+
+    it("encuentra las misiones que da o recoge, con su papel", function()
+        local r = byId(S.Find(provider, "mcbride", 20, resolver))
+        assert.are.equal("both", r[1].viaKind)
+        assert.are.equal("ender", r[2].viaKind)
+        assert.are.equal("starter", r[3].viaKind)
+        assert.are.equal("Mariscal McBride", r[3].via)
+        assert.is_nil(r[4])
+        -- la que se llama igual que el PNJ coincide por nombre, no por PNJ
+        assert.is_nil(r[5].viaKind)
+        assert.is_nil(r[5].via)
+    end)
+
+    it("el nombre de cada PNJ se pide una sola vez", function()
+        S.Find(provider, "thomas", 20, resolver)
+        assert.are.equal(3, calls)
+        assert.are.equal(2, S.Find(provider, "thomas", 20, resolver)[1].id)
+    end)
+
+    it("las coincidencias por nombre de misión van antes que las de PNJ", function()
+        local r = S.Find(provider, "lobo", 20, resolver)
+        assert.are.equal(1, r[1].id)       -- "Lobos en el bosque" (nombre)
+        assert.are.equal(4, r[#r].id)      -- la da "Tío Lobo"
+        assert.are.equal("starter", r[#r].viaKind)
+    end)
+end)
+
+-- Búsqueda por objeto: recompensa, objeto que pide la misión o que la empieza (resolver.ItemEntries).
+describe("Search por objeto", function()
+    local S
+    local entries = {
+        { 1, "El golpe decisivo", 10, { races = { [1] = true } } },
+        { 2, "El vigor del buitre", 12 },
+        { 3, "Armas para la guardia", 15 },
+        { 4, "Un hallazgo extraño", 8 },
+        { 5, "Molleja de buitre", 9 },   -- se llama como el objeto: gana el nombre
+    }
+    local provider = { name = "Fake" }
+    function provider:ForEachQuest(fn)
+        for _, e in ipairs(entries) do fn(e[1], e[2], e[3], e[4]) end
+    end
+    local items = {
+        { id = 701, name = "Molleja de buitre", altName = "Buzzard Gizzard", related = { 1, 2, 5, 999 } },
+        { id = 702, name = "Espada de la guardia", rewards = { 3 } },
+        { id = 703, name = "Carta arrugada", starts = 4 },
+        { id = 704, name = "Escudo de la guardia", rewards = { 3 } },
+    }
+    local ready = true
+    local resolver = { ItemEntries = function() return ready and items or nil end }
+
+    before_each(function()
+        local ns = H.load({ "Logic/Search.lua" })
+        S = ns.Search
+        S.InvalidateIndex()
+        ready = true
+    end)
+
+    local function byId(r)
+        local out = {}
+        for _, m in ipairs(r) do out[m.id] = m end
+        return out
+    end
+
+    it("objeto que pide la misión (componente)", function()
+        local r = byId(S.Find(provider, "molleja", 20, resolver))
+        assert.are.equal("item", r[1].viaKind)
+        assert.are.equal("Molleja de buitre", r[1].via)
+        assert.are.equal("item", r[2].viaKind)
+        assert.is_nil(r[999])            -- misión desconocida: no sale
+        assert.is_nil(r[5].viaKind)      -- coincide por su propio nombre
+    end)
+
+    it("por el nombre en inglés del objeto", function()
+        assert.are.equal("item", byId(S.Find(provider, "buzzard gizzard", 20, resolver))[2].viaKind)
+    end)
+
+    it("recompensa (una sola vez aunque coincidan dos objetos) y objeto que la empieza", function()
+        local r = S.Find(provider, "de la guardia", 20, resolver)
+        local n = 0
+        for _, m in ipairs(r) do if m.id == 3 then n = n + 1 end end
+        assert.are.equal(1, n)
+        -- "Armas para la guardia" coincide por nombre (todas las palabras), antes que por objeto
+        assert.are.equal("reward", byId(S.Find(provider, "espada", 20, resolver))[3].viaKind)
+        assert.are.equal("starts", byId(S.Find(provider, "carta", 20, resolver))[4].viaKind)
+    end)
+
+    it("respeta el filtro de raza y clase", function()
+        local r = S.Find(provider, "molleja", 20, resolver, { raceId = 2 })
+        assert.is_nil(byId(r)[1])
+        assert.are.equal(1, r.hidden)
+    end)
+
+    it("si el índice de objetos aún no está, busca sin él y lo usa en cuanto llega", function()
+        ready = false
+        assert.is_nil(byId(S.Find(provider, "espada", 20, resolver))[3])
+        ready = true
+        assert.is_truthy(byId(S.Find(provider, "espada", 20, resolver))[3])
+    end)
+end)

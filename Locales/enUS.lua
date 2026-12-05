@@ -118,7 +118,7 @@ L["HOME_TITLE"] = "Home"
 L["HOME_TRACKED"] = "Tracking"
 L["HOME_RECENT"] = "Recently viewed"
 L["HOME_TIPS"] = "Tips"
-L["HOME_TIP_SEARCH"] = "Type part of a quest name, a zone or a class on the left. The chips filter the results by status."
+L["HOME_TIP_SEARCH"] = "Type part of a quest, zone, class, quest NPC or item name on the left. The chips filter the results by status."
 L["HOME_TIP_KEYS"] = "In the search box: up and down arrows move through the results, Enter opens the selected one."
 L["HOME_TIP_TREE"] = "In the Tree: click a box to select it (its path lights up), right-click to see its details."
 L["HOME_TIP_CHAT"] = "Click a quest link in chat to see what it needs, or type /qp <name>."
@@ -238,7 +238,7 @@ L["LIST_COMPACT"] = "List"
 -- Ventana: barra de título, buscador y cabecera de la misión
 L["CLOSE"] = "Close"
 L["BACK"] = "Back"
-L["SEARCH_PLACEHOLDER"] = "Search quest, zone or class"
+L["SEARCH_PLACEHOLDER"] = "Search quest, zone, NPC or item"
 L["SEARCH_CLEAR"] = "Clear search"
 L["HEADER_LEVEL"] = "Level %d"
 L["HEADER_DONE"] = "Completed"
@@ -303,6 +303,14 @@ L["QUESTLOG_FIRST"] = "No previous quests"
 L["QUESTLOG_LAST"] = "Last quest of the chain"
 L["QUESTLOG_AFTER"] = "%s more quests come after it"
 L["QUESTLOG_HINT"] = "Click: open its chain in the Tree"
+
+-- Búsqueda por PNJ que da o recoge la misión y por objeto (recompensa, lo pide, la empieza)
+L["VIA_NPC_STARTER"] = "%s (quest giver)"
+L["VIA_NPC_ENDER"] = "%s (turn-in)"
+L["VIA_NPC_BOTH"] = "%s (giver and turn-in)"
+L["VIA_ITEM_REWARD"] = "%s (reward)"
+L["VIA_ITEM_NEEDED"] = "%s (required)"
+L["VIA_ITEM_STARTS"] = "%s (starts it)"
 
 -- Hasta ADDON_LOADED (ahí se aplica el idioma elegido), los textos van en el idioma del juego.
 ns:ApplyLanguage("auto")

@@ -87,12 +87,33 @@ local function searchResolver(provider)
             return names
         end,
         ClassNames = ns.PlayerState.GetClassNames,
+        -- objetos para buscar por objeto: hasta que el índice (por tramos) termine, nil y se pone en marcha
+        ItemEntries = function()
+            local list = provider.GetItemSearchList and provider:GetItemSearchList()
+            if not list then
+                ns:EnsureRewardIndex()
+                list = provider:GetItemSearchList()   -- por si ya terminó (p.ej. con pocos objetos)
+            end
+            return list
+        end,
+        NpcName = function(npcId)
+            if provider.GetNpcName then
+                local name = provider:GetNpcName(npcId)
+                if name then return name end
+            end
+            local npc = provider.GetNpc and provider:GetNpc(npcId)
+            return npc and npc.name
+        end,
     }
 end
 
 --- Busca por nombre (español o inglés), zona, mazmorra, banda o clase. Salvo db.showUnavailable,
 --- oculta las misiones que el personaje no puede hacer por raza o clase (el nº va en .hidden).
 --- @return lista de coincidencias (ver Search.Find) | nil, "NO_PROVIDER"
+local VIA_KEYS = {
+    starter = "VIA_NPC_STARTER", ender = "VIA_NPC_ENDER", both = "VIA_NPC_BOTH",
+    reward = "VIA_ITEM_REWARD", item = "VIA_ITEM_NEEDED", starts = "VIA_ITEM_STARTS",
+}
 function ns:Find(text, maxResults)
     local provider = ns.Provider.GetActive()
     if not provider then return nil, "NO_PROVIDER" end
@@ -100,7 +121,13 @@ function ns:Find(text, maxResults)
     if not self.db.showUnavailable then
         filter = { raceId = ns.PlayerState.GetRaceId(), classId = ns.PlayerState.GetClassId() }
     end
-    return ns.Search.Find(provider, text, maxResults or self.db.maxResults, searchResolver(provider), filter)
+    local matches = ns.Search.Find(provider, text, maxResults or self.db.maxResults, searchResolver(provider), filter)
+    -- coincidencia por un PNJ ("Nombre (la da)") o por un objeto ("Molleja de buitre (la pide)")
+    for _, m in ipairs(matches) do
+        local key = m.viaKind and VIA_KEYS[m.viaKind]
+        if key and m.via then m.via = L[key]:format(m.via) end
+    end
+    return matches
 end
 
 --- Resultados de búsqueda agrupados por línea de misiones (Logic/Chains.lua):
@@ -185,18 +212,23 @@ function ns:CardFor(questId, memo)
     return card
 end
 
---- Construye en segundo plano (por tramos, un tramo por frame) el índice misión → objetos de QuestieDB
---- y, al terminar, repinta la ficha abierta.
+--- Construye en segundo plano (por tramos, un tramo por frame; se para en combate y sigue en la próxima petición) el índice de
+--- objetos de QuestieDB (misión → recompensas y objetos para buscar por objeto) y, al terminar, repinta la
+--- ficha abierta y repite la búsqueda de la ventana.
 local REWARD_INDEX_BUDGET = 2000
-local indexing = false
+local indexing, indexDone = false, false
 function ns:EnsureRewardIndex()
     local provider = ns.Provider.GetActive()
-    if indexing or not (provider and provider.RewardIndexStep) then return end
+    if indexing or indexDone or not (provider and provider.RewardIndexStep) then return end
     indexing = true
     local function step()
-        if provider:RewardIndexStep(REWARD_INDEX_BUDGET) then
-            indexing = false
+        if InCombatLockdown() then indexing = false; return end   -- se sigue en la próxima petición
+        local done = provider:RewardIndexStep(REWARD_INDEX_BUDGET)
+        if done == nil then indexing, indexDone = false, true; return end  -- ningún proveedor tiene el índice
+        if done then
+            indexing, indexDone = false, true
             if ns.MainFrame and ns.MainFrame.RefreshDetail then ns.MainFrame:RefreshDetail() end
+            if ns.MainFrame and ns.MainFrame.OnItemIndexReady then ns.MainFrame:OnItemIndexReady() end
         else
             C_Timer.After(0, step)
         end
