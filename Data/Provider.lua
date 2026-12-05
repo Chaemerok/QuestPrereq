@@ -9,8 +9,9 @@ Interfaz que debe implementar cada proveedor de datos:
     provider:Init()              -> nil       (opcional, se llama en PLAYER_LOGIN)
     provider:GetQuest(id)        -> quest normalizado | nil   (formato en CLAUDE.md)
     provider:ForEachQuest(fn)    -> nil   llama fn(id, name, level, info) por cada misión conocida;
-                                          info = { zoneId, classes, races, altName, starterNpcs, enderNpcs }
-                                          (opcional, para la búsqueda; *Npcs = IDs de PNJ que la dan / recogen)
+                                          info = { zoneId, classes, races, altName, starterNpcs, enderNpcs,
+                                          itemIds } (opcional, para la búsqueda; *Npcs = IDs de PNJ que la dan /
+                                          recogen; itemIds = objetos de sus objetivos, el que da y los que pide)
   Opcionales (quién da la misión, ver Logic/Starters.lua):
     provider:GetNpc(id)          -> { id, name, subName, zoneId (AreaId), spawns = {[AreaId]={{x,y},...}} } | nil
     provider:GetNpcName(id)      -> string | nil   (solo el nombre; si falta, la búsqueda usa GetNpc)

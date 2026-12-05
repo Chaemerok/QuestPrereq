@@ -163,6 +163,18 @@ describe("QuestieDBProvider", function()
         -- quién la recoge (finishedBy[1]); sin PNJ que la recoja ({}), nada
         assert.are.same({ 500 }, seen[30][3].enderNpcs)
         assert.is_nil(seen[10][3].starterNpcs)
+        -- objetos de la misión: objetivos [3] y objetos que se usan [6] (de la ficha, quest 30), sin repetir
+        assert.are.same({ 3001, 3002 }, seen[30][3].itemIds)
+        assert.is_nil(seen[10][3].itemIds)
+    end)
+
+    it("ForEachQuest: objeto que da la misión al empezar y objetos que hacen falta para empezarla", function()
+        load(H.fakeQuestieDB({ [40] = { name = "Una peste", sourceItemId = 4001, requiredSourceItems = { 4002, 4001 },
+                                        objectives = { nil, nil, { { 4003, nil, 0 } } } } }))
+        ns.Provider.Initialize()
+        local info
+        P:ForEachQuest(function(id, _, _, i) if id == 40 then info = i end end)
+        assert.are.same({ 4003, 4001, 4002 }, info.itemIds)
     end)
 
     it("GetNpcName: solo el nombre del PNJ (para buscar por PNJ)", function()

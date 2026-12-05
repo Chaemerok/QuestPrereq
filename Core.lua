@@ -96,6 +96,9 @@ local function searchResolver(provider)
             end
             return list
         end,
+        ItemName = function(itemId)
+            return provider.GetItemName and provider:GetItemName(itemId)
+        end,
         NpcName = function(npcId)
             if provider.GetNpcName then
                 local name = provider:GetNpcName(npcId)

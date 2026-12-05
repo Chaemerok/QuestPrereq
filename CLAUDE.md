@@ -79,7 +79,9 @@ Todo proveedor implementa la misma interfaz (ver `Data/Provider.lua`; son opcion
                                zona, clase y PNJ que da o recoge la misión (info.starterNpcs/enderNpcs del
                                índice + resolver.NpcName; m.viaKind → "Nombre (la da)" en ns:Find) y por objeto
                                (recompensa, lo pide o la empieza: GetItemSearchList, del mismo recorrido por
-                               tramos que el índice de recompensas, RewardIndexStep; resolver.ItemEntries)
+                               tramos que el índice de recompensas, RewardIndexStep; resolver.ItemEntries) y
+                               los objetos de la propia misión (info.itemIds: objetivos, el que da y los que pide;
+                               Item.relatedQuests de QuestieDB está incompleto; resolver.ItemName)
   Logic/Requirements.lua     ← evalúa requisitos (PURO, sin API de WoW → testeable)
   Logic/Plan.lua             ← "¿Qué me falta?": orden sugerido, bloqueos, agrupar por zona y pasos
                                conservados del seguimiento (opts.keep) (PURO)

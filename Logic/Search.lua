@@ -65,6 +65,8 @@ resolver (opcional, lo construye Core con la API del juego y el proveedor):
   resolver.NumClasses           -> nº de classID a recorrer
   resolver.ItemEntries()        -> lista de objetos para buscar por objeto (ver buildItemIndex) | nil si aún no
                                    está (se vuelve a pedir en cada búsqueda hasta que llegue)
+  resolver.ItemName(itemId)     -> "Jarra de termitas vacía" | nil (objetos de la propia misión: info.itemIds).
+                                   Etiqueta con kind = "item".
   resolver.NpcName(npcId)       -> "Mariscal McBride" | nil (PNJ que da o recoge la misión: info.starterNpcs /
                                    info.enderNpcs). Etiqueta con kind = "starter" | "ender" | "both".
 ]]
@@ -113,6 +115,17 @@ local function categoryTags(info, resolver, cache)
             end
             local c = cache[key]
             if c and c[2] ~= "" then tags[#tags + 1] = { norm = c[2], label = c[1], kind = roles[npcId] } end
+        end
+    end
+    if resolver.ItemName and info.itemIds then
+        for _, itemId in ipairs(info.itemIds) do
+            local key = "i" .. itemId
+            if cache[key] == nil then
+                local name = resolver.ItemName(itemId)
+                cache[key] = (type(name) == "string" and name ~= "") and { name, Search.Normalize(name) } or false
+            end
+            local c = cache[key]
+            if c and c[2] ~= "" then tags[#tags + 1] = { norm = c[2], label = c[1], kind = "item" } end
         end
     end
     if tags[1] then return tags end

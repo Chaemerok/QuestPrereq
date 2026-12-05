@@ -249,6 +249,21 @@ describe("Search por objeto", function()
         assert.are.equal(1, r.hidden)
     end)
 
+    it("objetos de la propia misión (info.itemIds + resolver.ItemName), aunque el objeto no diga nada", function()
+        local quests = { { 6, "Una peste en la Cruzada", 20, { itemIds = { 801, 802 } } } }
+        local p2 = { name = "Fake2" }
+        function p2:ForEachQuest(fn) for _, e in ipairs(quests) do fn(e[1], e[2], e[3], e[4]) end end
+        local names = { [801] = "Jarra de termitas vacía", [802] = "Jarra de termitas llena" }
+        local calls = 0
+        local res = { ItemName = function(id) calls = calls + 1; return names[id] end }
+        local r = S.Find(p2, "jarra de termitas vacia", 20, res)
+        assert.are.equal(6, r[1].id)
+        assert.are.equal("item", r[1].viaKind)
+        assert.are.equal("Jarra de termitas vacía", r[1].via)
+        assert.are.equal(1, #S.Find(p2, "termitas", 20, res))   -- una vez aunque coincidan los dos objetos
+        assert.are.equal(2, calls)                               -- cada nombre se pide una vez
+    end)
+
     it("si el índice de objetos aún no está, busca sin él y lo usa en cuanto llega", function()
         ready = false
         assert.is_nil(byId(S.Find(provider, "espada", 20, resolver))[3])

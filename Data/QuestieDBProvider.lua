@@ -46,8 +46,10 @@ local FIELDS = {
 
 -- Campos para el índice de búsqueda (ForEachQuest), en este orden.
 -- startedBy / finishedBy: PNJ que la dan y que la recogen, para buscar por el nombre del PNJ.
+-- objectives / sourceItemId / requiredSourceItems: objetos de la misión, para buscar por objeto (Item.relatedQuests
+-- de QuestieDB está incompleto: "Jarra de termitas vacía" no la tiene).
 local INDEX_FIELDS = { "name", "questLevel", "zoneOrSort", "requiredClasses", "requiredRaces", "startedBy",
-                       "finishedBy" }
+                       "finishedBy", "objectives", "sourceItemId", "requiredSourceItems" }
 -- Solo las previas, para el índice inverso de misiones siguientes (Logic/Followers.lua).
 local PREREQ_FIELDS = { "preQuestGroup", "preQuestSingle" }
 
@@ -105,6 +107,28 @@ end
 local function spawnList(v)
     if type(v) ~= "table" or next(v) == nil then return nil end
     return v
+end
+
+--- Objetos de una misión para la búsqueda, sin repetir: los de sus objetivos (objectives[3]), los que se usan en
+--- un objetivo (objectives[6], {spellId, texto, itemId}), el que da al empezar (sourceItemId) y los que hacen
+--- falta para empezarla (requiredSourceItems). nil si ninguno.
+local function questItemIds(objectives, sourceItem, requiredItems)
+    local out, seen = {}, {}
+    local function add(id)
+        if type(id) == "number" and id > 0 and not seen[id] then seen[id] = true; out[#out + 1] = id end
+    end
+    if type(objectives) == "table" then
+        for _, e in ipairs(type(objectives[3]) == "table" and objectives[3] or {}) do
+            if type(e) == "table" then add(e[1]) end
+        end
+        for _, e in ipairs(type(objectives[6]) == "table" and objectives[6] or {}) do
+            if type(e) == "table" then add(e[3]) end
+        end
+    end
+    add(sourceItem)
+    for _, id in ipairs(type(requiredItems) == "table" and requiredItems or {}) do add(id) end
+    if out[1] then return out end
+    return nil
 end
 
 --- requiredRaces (máscara de QuestieDB) → { [raceId] = true }.
@@ -400,7 +424,8 @@ function QuestieDBProvider:ForEachQuest(fn)
             local info = { zoneId = positive(r[3]), classes = num(r[4]),
                            races = raceSet(r[5], lib.Enum and lib.Enum.raceMaskById),
                            starterNpcs = type(r[6]) == "table" and list(r[6][1]) or nil,
-                           enderNpcs = type(r[7]) == "table" and list(r[7][1]) or nil }
+                           enderNpcs = type(r[7]) == "table" and list(r[7][1]) or nil,
+                           itemIds = questItemIds(r[8], r[9], r[10]) }
             if getRaw then
                 local okRaw, raw = pcall(getRaw, id, "name")
                 if okRaw and type(raw) == "string" and raw ~= "" and raw ~= r[1] then info.altName = raw end

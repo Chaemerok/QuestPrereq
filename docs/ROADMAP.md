@@ -327,4 +327,7 @@ cadena con sus previas.
 - [x] Buscar por objeto: recompensas (`questRewards`), objetos que pide la misión (`relatedQuests`, p.ej. Molleja
       de buitre) y objetos que la empiezan (`startQuest`). Sale del mismo recorrido por tramos que el índice de
       recompensas de la Ficha; mientras no termina, se busca sin objetos y al terminar la lista se repite sola.
-  - [ ] Probar en el juego (¿`relatedQuests` de Forever trae todos los componentes?).
+  - [x] Probado en el juego (2026-12-05): la molleja sí; "Jarra de termitas vacía" no salía ("Una peste en la
+        Cruzada"): `relatedQuests` está incompleto. Ahora también los objetos de la propia misión (índice de
+        búsqueda: `objectives` [3] y [6], `sourceItemId`, `requiredSourceItems`).
+  - [x] Probado en el juego (2026-12-05), jarra de termitas incluida.
